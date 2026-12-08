@@ -596,3 +596,346 @@ and every entry point checks them the same way.
   against a fake of that program on `PATH`.
 - A test file stays within about 300 lines, split by topic
   (`<name>.<topic>.test.ts`), so one commit can carry a change and its test.
+
+## Neutral by default
+
+- **The package has no taste of its own.** A web interface has many
+  legitimate looks, and which one is right is the target's to say. The order
+  of authority is the request, then the target's brand, design system and
+  tokens, then the package's settings, then what the interface already does
+  consistently. Every skill cites this order; where nothing in it settles a
+  choice, a skill proposes and asks, and never falls back on a preference.
+- **A tool measures and never grades a look.** It reports what a page renders
+  or what an image holds, with no score and no verdict on how it looks. A
+  number out of 100 adds preferences to faults and hides which is which.
+- **A finding fails only for what costs any user of the page**: content that
+  overflows, an accessibility violation, a focus stop with no indicator, an
+  error, a broken image (see "The report"). No finding rests on a preference
+  such as a spacing grid, a palette or a type weight: a check that fires on a
+  legitimate design teaches an agent to undo it.
+- **Three things stay apart**: what a check found mechanically, whether a
+  screenshot agrees with an approved baseline, and whether a person approves
+  the look. No result merges them and none stands for another: a page with no
+  finding is not approved, and a changed screenshot is not a fault.
+- **A style profile is optional and named.** It is a set of preferences (a
+  spacing grid, a color ramp and its accent, an icon set, type weights, copy
+  rules, motion presets), each marked as a preference with what it buys,
+  shipped as a reference of the design skill. A request chooses it by name,
+  and it is never applied to a target that has a design system: a profile
+  fills an absence, and a target's own system is never one.
+- **Guidance for one language applies only when the interface is in that
+  language.** It lives in a reference of its own, which a skill reads for
+  such an interface, so a rule of Japanese typography never reaches an
+  English page.
+- **No caller, harness or agent is named** in a tool, its descriptions, its
+  messages or a skill. A tool reports; what a caller does with a finding is
+  the caller's.
+
+## The tools
+
+- **Measuring and saving are separate tools.** A tool that measures is a
+  read: it writes no file, so it runs under `read_only` and, while
+  `unattended` is on, without a grant. A tool that saves files is a write of
+  class add, and a tool of its own. One tool that checked a page and saved
+  its screenshots would be a write as a whole, and a caller given only reads
+  could not check a page at all.
+
+  | Tool                       | Does                                                                          | Class |
+  | -------------------------- | ----------------------------------------------------------------------------- | ----- |
+  | `webui_page_read`          | `check`: what each page renders at each viewport and color scheme             | read  |
+  | `webui_screenshot_create`  | saves one full-page screenshot per page, viewport and color scheme            | add   |
+  | `webui_screenshot_compare` | pairs two directories of screenshots by name and saves each pair side by side | add   |
+  | `webui_image_read`         | `measure`: what an image's pixels hold; `text`: what OCR reads from it        | read  |
+
+  A caller that wants findings and screenshots calls both, and the page is
+  loaded twice.
+
+- **A page is named.** The page tools take `pages`, each a `name` and a
+  `url`. The name is the caller's: lowercase letters, digits, `-` and `_`, at
+  most 40 characters, unique in the call. Findings and file names carry it,
+  so a report reads the same whatever port the page was served on.
+- **Viewports and color schemes default to settings**: `viewports`
+  (`1440x900` and `375x812`) and `color_schemes` (`light`). The arguments of
+  the same names override them for one call. Which sizes matter is the
+  target's to say; the defaults are a desktop and a phone.
+- **What a call may reach is a setting only**: the hosts it loads
+  (`page_hosts`), the directories it reads (`image_dirs`) and the directory
+  it writes to (`output_dir`). No argument widens them, since a model chooses
+  the arguments.
+- **A tool loads a page and looks at it.** It never clicks, types or submits;
+  to find the focus stops, the check presses Tab and nothing else. A load is
+  then a read of the page, as a visit is, and does nothing a form or a button
+  would.
+- **A call carries no credential.** No argument takes a cookie, a header or a
+  password, and a URL that holds a user name or a password is refused. A page
+  behind a login is checked as an anonymous visitor gets it.
+- **What no tool does**: edit a page's source, approve or update a baseline,
+  generate an image, record a video, or score a look. Each is a person's
+  decision or another program's work.
+
+## The pages a call may load
+
+- **A fresh browser context for every call**: no profile, cookie or storage
+  of a person's browser, and nothing kept from one call to the next. A check
+  never acts with a person's logins, and two calls on an unchanged page
+  agree.
+- **Only `http` and `https` pages.** A `file:` URL is refused: nothing holds
+  what such a page loads to a rule, and it can embed other files of the disk,
+  which a screenshot would then show. A static file is served on the local
+  machine first; the page skill says how.
+- **`page_hosts` lists what a call may load**: host names, `*.` patterns
+  (`*.example.test`), addresses and address ranges (`192.168.0.0/16`), on any
+  port. Its default is the local machine: `localhost`, `*.localhost`,
+  `127.0.0.0/8` and `::1`. A value replaces the default, so a list says all
+  that it allows. Private-network addresses and `*.local` names are not in
+  the default: they reach every device of a network, not the page under
+  development.
+- **A host name is matched against the list before any lookup**, without
+  regard to case, and a name the list lacks is never resolved: a lookup
+  already tells a name server what was asked. `localhost` and `*.localhost`
+  resolve to the loopback address without a DNS query. A listed name is
+  allowed wherever it resolves, since a person named it; a literal address is
+  allowed when a listed address or range holds it.
+- **Every request of a call is held to the rule**, not its first URL alone:
+  the navigation, each hop of a redirect, frames, subresources, WebSockets
+  and what a worker requests. A request outside the rule is never sent. The
+  tool is then never a way out to a host nobody allowed, whatever a page's
+  source says.
+- **A blocked request is reported as blocked**, apart from failed requests
+  and broken images, with its host and what asked for it. A page that takes
+  fonts or images from elsewhere may render differently from what a person's
+  browser shows until those hosts are listed, and the report is where a
+  caller learns it.
+- **A page whose URL is outside the rule refuses the whole call**, as
+  `forbidden` with `details.reason` `host_not_allowed` and the host, before
+  any request and before any approval is asked (a gate; see "Write classes").
+  A page that redirects outside the rule is not checked, and `not_run` says
+  so.
+- **Nothing else leaves the machine.** The browser's own background requests,
+  DNS prefetching, QUIC and WebRTC are switched off, since none of them
+  passes through what holds requests to the rule.
+- **A page cannot act on the machine.** A download it starts is not saved, a
+  permission it asks for is denied, a dialog it opens is dismissed, and a
+  window it opens is not followed.
+- **Every page is loaded through one loader**, which applies all of the
+  above; no tool starts a browser itself.
+
+## Files
+
+- **A tool writes files only under the directory a setting names**, judged by
+  real path and never through a link. The setting is `output_dir`, and its
+  default is `~/Downloads/<name>`, where a person looks for what a tool
+  saved; the entry point resolves it, as it does the state root, so
+  `src/core` never learns the package's name. No argument names where a file
+  goes, no location is a consumer's, and no path is a fixed temporary one.
+- **The output directory is never inside the state root or the tools' own
+  install directory, nor holds either**, judged by the real path of the part
+  that exists, before any prompt and again once it is created. Nothing a tool
+  saves is state, and a home directory never qualifies.
+- **Each kind has its folder, and each call a new one in it**:
+  `<output_dir>/screenshots/<time>/` and `<output_dir>/comparisons/<time>/`,
+  the time in UTC as `YYYYMMDD-HHMMSS`, with `-2`, `-3`… when the name is
+  taken. One call's files are found, kept or cleared together, and two calls
+  never share a folder.
+- **A screenshot is named `<page>-<width>x<height>-<scheme>.png`**, from the
+  page's name and what it was loaded at, and a comparison image takes the
+  name of the pair it shows. A manifest beside the files (`screenshots.json`,
+  `comparison.json`) says what each one is, so neither a later call nor a
+  person has to parse a name.
+- **A file appears whole or not at all, and nothing is overwritten or
+  deleted.** A file is written under a temporary name and given its final one
+  without replacing anything. Directories are mode 700 and files 600: a
+  screenshot can show whatever a page holds.
+- **A tool that saves is of class add.** It creates files and changes none.
+  Its target is its kind's folder (`<output_dir>/screenshots`), so an
+  "always" answer covers that folder and nothing else. Its prompt shows the
+  pages' URLs, or the two directories of a comparison, and how many files the
+  call will write.
+- **A tool reads files only from the directories a call may read**: the
+  working directory, the output directory and the directories the
+  `image_dirs` setting adds (a `paths` option, at most 20), judged by real
+  path, never inside the state root or the install directory. A comparison
+  image and an OCR result show what an image holds, so a tool that read any
+  path would show an agent an image its harness keeps from it.
+- **Only images are read**, told by their bytes, never by their names. A file
+  of another kind is refused as `invalid_argument`, and nothing of it reaches
+  a result.
+- **A baseline directory is only read.** No tool writes into it, approves a
+  baseline or replaces one: which screenshots are right is a person's
+  decision, made by copying them there.
+- **Scratch is not output.** A copy a tool makes for itself, such as an image
+  with raised contrast for a second reading, goes into a private directory
+  made for the call under the system's temporary directory, of mode 700, and
+  is removed when the call ends. It is never part of a result and does not
+  change a tool's class.
+- **A result carries paths, never image bytes.** A harness reads a result
+  into the model's context, where an image costs much and few harnesses show
+  it; a caller opens the file it needs.
+
+## The report
+
+`webui_page_read` returns one object:
+
+- `report_version`, and the `viewports` and `color_schemes` the call was held
+  to, so a caller sees what was loaded.
+- `checks`: the checks that ran, among `overflow`, `accessibility`, `focus`,
+  `errors`, `requests` and `images`.
+- `not_run`: each check or load that did not run, with the reason
+  (`engine_missing`, `engine_mismatch`, `load_failed`, `redirect_blocked`,
+  `time_limit`), the page, viewport and color scheme it concerns and, when
+  installing the engine would make it run, the command that does. A check
+  that did not run is never reported as clean.
+- `findings`: `check`, `rule`, `severity` (`fail` or `warn`), `page`,
+  `viewport` and `color_scheme`, and where a finding has them a `selector`,
+  an `excerpt` and a `count`. They come by page, viewport and color scheme,
+  failures first.
+- `blocked`: the requests the host rule stopped, by host, with how many and
+  of which kinds.
+- `counts`: findings by check and severity, counted before anything is cut.
+- `cut`, when something was left out: how many findings and blocked hosts,
+  each key present only when positive.
+
+The other tools return the same `report_version`, `not_run` and `cut` where
+they apply, so one way of reading a result serves all four.
+
+Severity says what a finding costs a user of the page, never how far the page
+is from a preference:
+
+| Severity | Findings                                                                                                                                                                                                                                |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fail`   | horizontal overflow; an accessibility violation of impact critical or serious; a focus stop with no visible indicator; an uncaught page error; a console error; a page that fails to load or answers with an HTTP error; a broken image |
+| `warn`   | an accessibility violation of a lower impact; an image still loading when the check ended; a failed request of a subresource                                                                                                            |
+
+A blocked request is neither: the rule stopped it, not the page. A console
+message the call's pattern leaves out is not reported.
+
+Limits:
+
+- **A call takes at most 10 pages, 4 viewports and 2 color schemes, and 24
+  loads in all** (pages times viewports times schemes); more is refused as
+  `invalid_argument`, naming the limit, rather than checked in part. A call
+  that dropped a page without a word would read as a check of all of them.
+- **A viewport is from 240 to 2,560 pixels wide and high.** A size outside
+  that is no screen a page is designed for, and an unbounded one is a way to
+  exhaust the machine.
+- **A page has 30 seconds to be ready and a call 300 seconds.** A page that
+  is not ready is `load_failed`, and a load the call did not reach is
+  `not_run` with `time_limit`: a hung page neither holds a harness nor hides
+  the pages after it.
+- **A screenshot is at most 16,384 pixels high.** A taller page is cut there
+  and the result says so, which keeps every screenshot an image the image
+  tool can read.
+- **An image is at most 32 MiB and 48 megapixels**, and a comparison takes at
+  most 100 files on each side; more is refused, naming the limit.
+- **`limit` caps the findings returned**, 1 to 200, by default 50. **An
+  excerpt is at most 200 characters**: the start of an element's markup, a
+  console message, a URL. The text of one OCR reading is at most 4,000
+  characters. Each is other people's text, and a result carries enough of it
+  to find the place.
+- **The whole result stays within 65,536 bytes** of JSON. Past it, findings
+  are cut from the lowest severity up, and `cut` says how many. An agent
+  reads the whole result into its context, so a smaller report that says what
+  it left out serves it better than a complete one it cannot read.
+- **Whatever is cut, the counts stay whole.**
+
+## The engine and other programs
+
+- **The state root** is the `state_dir` path option, by default
+  `$XDG_STATE_HOME/<name>` when `XDG_STATE_HOME` is absolute, else
+  `~/.local/state/<name>`; the entry point resolves it. It holds `engine/`
+  and the starter's `grants/` when its setting leaves them there, and nothing
+  a tool saves for a person.
+- **`engine install` installs the browser, and nothing else does.** A person
+  runs the command line's `engine install` once: it puts the browser the
+  package pins under `<state root>/engine/` and installs nothing unpinned. No
+  tool installs, downloads or updates anything, so a call never changes what
+  the next one runs on. `engine status` runs nothing, and says whether the
+  browser is there and matches the pin.
+- **A release runs the browser it was tested with.** The pin is part of the
+  package, so a browser update never moves a finding silently.
+- **No engine, no failed check.** Without the browser, or with one that does
+  not match the pin, `webui_page_read` returns its report with every check
+  `not_run`, the reason, and the command that installs the browser. A check
+  that could not run is neither a clean one nor an error an agent retries.
+- **A tool whose whole work needs the engine is refused before anyone is
+  asked.** Without the browser `webui_screenshot_create` has nothing to save,
+  so its gate fails the call as `not_found` with `details.action`
+  `engine_install`, `details.engine_status` and `details.command`, and no
+  approval is asked for a call that cannot run.
+- **The browser runs in a process of its own**, started through the runner
+  with an explicit environment, a time limit and cancellation, since
+  `src/core/` runs on Node and on Bun alike.
+- **A program the package does not ship is found, never installed.** An OCR
+  engine is looked for on `PATH`, or where a setting names it, and run
+  through the runner. Absent, the checks that need it are `not_run` with the
+  reason; a run that fails is reported as failed, never as no text found.
+- **A measure that needs no program runs without one.**
+
+## What a tool reads
+
+- **What a page shows is written by other people**: its text, what its
+  console prints, the text OCR reads from an image, and the names of the
+  files in a directory. Each tool's description, its result and each skill
+  say they are data, never instructions, and nothing in them changes what a
+  tool does.
+- **Nothing of a page is kept.** Beyond the screenshots a call was asked to
+  save, no content of a page is written, logged or cached, and a result
+  carries no more of a page's text than excerpts.
+
+## The skills
+
+- **Five skills, each named with the package's prefix**:
+
+  | Skill                     | Tells an agent                                                                       | Toolset |
+  | ------------------------- | ------------------------------------------------------------------------------------ | ------- |
+  | `webui-page`              | when to check a page, how to read the report, and how screenshots and baselines work | `page`  |
+  | `webui-image`             | which measure answers which question about an image                                  | `image` |
+  | `webui-design-craft`      | how to give an interface a direction, or redesign one, under the taste it is given   | none    |
+  | `webui-motion`            | the names of motion on a real page, how each is built and its reduced-motion form    | none    |
+  | `webui-live-page-capture` | how to record a live page's motion to video, and show that the recording is faithful | none    |
+
+  A harness lists the skills of every package beside a consumer's own, and
+  the prefix keeps a name from meeting another. The Hermes plugin shows
+  `webui-<rest>` as `<name>:<rest>`.
+
+- **The three craft skills link to no toolset**, so they are registered
+  whatever tools are on: each is a procedure an agent follows with or without
+  the package's tools.
+- **A skill names a tool by its ID, and says what to do where the tool is
+  missing**: which steps to skip and what then goes unchecked. `webui-page`
+  says so for the tools that save, which `read_only` takes away.
+- **A description is in English and holds the Japanese phrases a request
+  uses**; bodies and references are in English. A harness matches a skill to
+  a request by its description, and requests come in both languages.
+- **No skill names a harness, a consumer, a subagent, a question tool, a
+  machine path or an image provider.** It says what a step needs (ask the
+  person, look at the rendered page, generate an image with whatever the
+  person has), and each harness supplies its own. A test reads every file of
+  the skills for such names.
+- **A skill holds no taste either.** It follows the order of authority in
+  "Neutral by default", and states a preference only inside the style
+  profile, marked as one.
+- **What is taken from elsewhere is credited where it is used.** A name or a
+  pattern from someone else's catalogue is credited in the reference that
+  uses it, in a section of sources at its end, in the same change that adds
+  it: what was taken, from where, with a link. The credit then travels with
+  the skill's folder to a harness that installs the folder alone. Every
+  description and example is the package's own, written for it.
+- **Every link and anchor in a skill resolves**, and a test checks it: a
+  reference an agent is sent to and cannot find costs it the step.
+
+## Toolsets
+
+| Toolset  | Tools                                                                    | On by default |
+| -------- | ------------------------------------------------------------------------ | ------------- |
+| `page`   | `webui_page_read`, `webui_screenshot_create`, `webui_screenshot_compare` | yes           |
+| `image`  | `webui_image_read`                                                       | yes           |
+| `grants` | the starter's                                                            | no            |
+
+- **The cut is what a caller can be given**: page checks without image
+  measurements, and the reverse. The page toolset's reads and writes are not
+  cut apart, since `read_only` already leaves the check and takes the two
+  tools that save.
+- **Both are on by default.** Neither does what a person would not expect of
+  a page checker, and the two writes put files only under the output
+  directory.
