@@ -53,6 +53,24 @@ Each toolset comes with a skill that tells an agent how to use its tools.
 - **Grants** (`grants`, off by default): delegates bounded writes for jobs
   where no person can answer.
 
+The web UI toolsets and skills are being built, and none is released yet. A
+tool that measures writes no file, so `read_only` leaves every check and takes
+only the tools that save:
+
+| Toolset | What it will do                                                                                                                                                      | Writes                                                 |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `page`  | check what a running page renders (overflow, accessibility findings, focus indicators, errors, broken images), save its screenshots and compare them with a baseline | screenshots and comparison images, under one directory |
+| `image` | measure what an image holds: its colors, where its content sits, its contrast and the text on it                                                                     | no                                                     |
+
+Three more skills need no tool: `webui-design-craft` (giving an interface a
+direction, or redesigning one, under the taste the request and the target
+give), `webui-motion` (the names of motion on a real page, and how each is
+built) and `webui-live-page-capture` (recording a live page's motion to
+video).
+
+The tools measure and never judge a look, and they load only the pages a
+setting allows: by default, those served on the local machine.
+
 [`docs/tools.md`](docs/tools.md) lists every tool with what it does and its
 write class.
 
