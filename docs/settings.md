@@ -80,6 +80,13 @@ bounds. Where each harness reads them:
   env_vars = ["WEB_UI_TOOLS_TOOLSETS"]
   ```
 
+## The package's own settings
+
+| Setting      | Flag           | Variable                  | Meaning                                                                                                                                                                                                        |
+| ------------ | -------------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `state_dir`  | `--state-dir`  | `WEB_UI_TOOLS_STATE_DIR`  | where the engine is kept; default `$XDG_STATE_HOME/web-ui-tools`, else `~/.local/state/web-ui-tools`                                                                                                           |
+| `page_hosts` | `--page-hosts` | `WEB_UI_TOOLS_PAGE_HOSTS` | the hosts a call may load, at most 50, separated by commas: host names, `*.` patterns, addresses and address ranges; default `localhost`, `*.localhost`, `127.0.0.0/8` and `::1`; a value replaces the default |
+
 ## Skills and toolsets
 
 Each toolset comes with a skill that tells an agent how to use its tools. A

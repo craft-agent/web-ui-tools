@@ -169,6 +169,10 @@ describe("package files", () => {
     expect(isPacked(path, pkg.files)).toBe(true)
   })
 
+  test.each(["engine/package.json", "engine/package-lock.json"])("%s is packed", (path) => {
+    expect(isPacked(path, pkg.files)).toBe(true)
+  })
+
   test("the Hermes tests are not packed", () => {
     expect(isPacked("src/hermes/tests", pkg.files)).toBe(false)
   })

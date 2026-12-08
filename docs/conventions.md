@@ -596,6 +596,14 @@ and every entry point checks them the same way.
   against a fake of that program on `PATH`.
 - A test file stays within about 300 lines, split by topic
   (`<name>.<topic>.test.ts`), so one commit can carry a change and its test.
+- **One check runs the real browser, outside `pnpm test`.**
+  `pnpm run check:engine` loads pages it serves itself through the loader,
+  the built driver and the installed engine, and checks what comes back: what
+  a page asked for outside the rule was blocked and reached no server, no
+  WebRTC packet arrived, and no browser process or scratch file is left.
+  Without the engine it says it did not run, and exits 2. A workflow installs
+  the engine and runs it on macOS and on Linux when what it covers changes;
+  it downloads the browser, so it is not among the required checks.
 
 ## Neutral by default
 
@@ -683,37 +691,73 @@ and every entry point checks them the same way.
   what such a page loads to a rule, and it can embed other files of the disk,
   which a screenshot would then show. A static file is served on the local
   machine first; the page skill says how.
-- **`page_hosts` lists what a call may load**: host names, `*.` patterns
-  (`*.example.test`), addresses and address ranges (`192.168.0.0/16`), on any
-  port. Its default is the local machine: `localhost`, `*.localhost`,
-  `127.0.0.0/8` and `::1`. A value replaces the default, so a list says all
-  that it allows. Private-network addresses and `*.local` names are not in
-  the default: they reach every device of a network, not the page under
-  development.
-- **A host name is matched against the list before any lookup**, without
-  regard to case, and a name the list lacks is never resolved: a lookup
-  already tells a name server what was asked. `localhost` and `*.localhost`
-  resolve to the loopback address without a DNS query. A listed name is
-  allowed wherever it resolves, since a person named it; a literal address is
-  allowed when a listed address or range holds it.
+- **A URL a call names is checked before anything is loaded.** One that is no
+  URL, is not `http` or `https`, or holds a user name or a password is
+  refused as `invalid_argument`; one whose host is outside the rule is
+  refused as `forbidden` (below).
+- **`page_hosts` lists what a call may load**, in at most 50 entries, each a
+  host name (`staging.example.test`), a `*.` pattern (`*.example.test`), an
+  address (`192.168.1.10`, `::1`) or an address range (`192.168.0.0/16`,
+  `fd00::/8`), on any port. A pattern holds every name under the one it
+  names, and not that name itself. Its default is the local machine:
+  `localhost`, `*.localhost`, `127.0.0.0/8` and `::1`. A value replaces the
+  default, so a list says all that it allows. Private-network addresses and
+  `*.local` names are not in the default: they reach every device of a
+  network, not the page under development.
+- **An entry that is none of these refuses every call**, as
+  `invalid_argument` naming the entry: a URL, a host with a port, a lone
+  `*`. A list that dropped what it could not read would allow less than a
+  person wrote, and one that guessed would allow more. No entry stands for
+  every name: a tool that loads whatever URL a model writes is the way out
+  the rule exists to close.
+- **A host is compared in the form a URL gives it**: in lower case, an
+  international name in its ASCII form, and an address in its canonical form
+  however it was written (`127.1` and `2130706433` are `127.0.0.1`, and an
+  IPv4 address mapped into IPv6 is that IPv4 address). A spelling then never
+  slips past the list.
+- **A host name is matched against the list before any lookup**, and a name
+  the list lacks is never resolved: a lookup already tells a name server what
+  was asked. `localhost` and `*.localhost` resolve to the loopback address
+  without a DNS query. A listed name is allowed wherever it resolves, since a
+  person named it. A literal address is allowed when a listed address or
+  range holds it, and a name is never allowed for the address it resolves
+  to.
 - **Every request of a call is held to the rule**, not its first URL alone:
   the navigation, each hop of a redirect, frames, subresources, WebSockets
   and what a worker requests. A request outside the rule is never sent. The
   tool is then never a way out to a host nobody allowed, whatever a page's
   source says.
+- **A filtering proxy holds the rule.** The driver runs a proxy on the
+  loopback address and starts the browser with it as its only way out,
+  loopback included. Every `http`, `https`, `ws` and `wss` request then
+  passes through it, whatever made the request, and the proxy asks the host
+  rule before any lookup or connection. Interception inside the browser does
+  not hold the rule: it misses a redirect's later hops, a shared worker, a
+  worker's WebSocket and a beacon sent while a page unloads.
+- **A refused request fails; it is never answered.** The proxy closes the
+  connection of a plain request and refuses a tunnel, so the page sees a
+  request that failed. An answer written by the proxy would reach the page as
+  the site's own.
 - **A blocked request is reported as blocked**, apart from failed requests
-  and broken images, with its host and what asked for it. A page that takes
-  fonts or images from elsewhere may render differently from what a person's
-  browser shows until those hosts are listed, and the report is where a
-  caller learns it.
+  and broken images, with its host and port and, where the browser reported
+  it, the kind of request it was. The proxy sees the host of an `https` or
+  WebSocket request and no more, and some requests show in no event of the
+  page, a shared worker's among them, so a host can be listed with no kind. A
+  page that takes fonts or images from elsewhere may render differently from
+  what a person's browser shows until those hosts are listed, and the report
+  is where a caller learns it.
 - **A page whose URL is outside the rule refuses the whole call**, as
   `forbidden` with `details.reason` `host_not_allowed` and the host, before
   any request and before any approval is asked (a gate; see "Write classes").
   A page that redirects outside the rule is not checked, and `not_run` says
   so.
-- **Nothing else leaves the machine.** The browser's own background requests,
-  DNS prefetching, QUIC and WebRTC are switched off, since none of them
-  passes through what holds requests to the rule.
+- **Nothing else leaves the machine.** What no proxy carries is switched off
+  in the browser: every name the browser would resolve itself fails without a
+  query, QUIC is off, WebRTC sends no packet outside the proxy, which carries
+  none, and the browser's own background requests are off. The check in the
+  real browser shows the requests of a page reaching the proxy alone, and no
+  WebRTC packet arriving. That no DNS query leaves takes a capture a person
+  runs, and no test of the package shows it.
 - **A page cannot act on the machine.** A download it starts is not saved, a
   permission it asks for is denied, a dialog it opens is dismissed, and a
   window it opens is not followed.
@@ -789,8 +833,8 @@ and every entry point checks them the same way.
   `viewport` and `color_scheme`, and where a finding has them a `selector`,
   an `excerpt` and a `count`. They come by page, viewport and color scheme,
   failures first.
-- `blocked`: the requests the host rule stopped, by host, with how many and
-  of which kinds.
+- `blocked`: the requests the host rule stopped, by host and port, with how
+  many and, where the browser reported them, of which kinds.
 - `counts`: findings by check and severity, counted before anything is cut.
 - `cut`, when something was left out: how many findings and blocked hosts,
   each key present only when positive.
@@ -842,17 +886,51 @@ Limits:
 
 - **The state root** is the `state_dir` path option, by default
   `$XDG_STATE_HOME/<name>` when `XDG_STATE_HOME` is absolute, else
-  `~/.local/state/<name>`; the entry point resolves it. It holds `engine/`
-  and the starter's `grants/` when its setting leaves them there, and nothing
-  a tool saves for a person.
-- **`engine install` installs the browser, and nothing else does.** A person
-  runs the command line's `engine install` once: it puts the browser the
-  package pins under `<state root>/engine/` and installs nothing unpinned. No
-  tool installs, downloads or updates anything, so a call never changes what
-  the next one runs on. `engine status` runs nothing, and says whether the
-  browser is there and matches the pin.
+  `~/.local/state/<name>`; the entry point resolves it and hands it to a
+  tool's context. It holds `engine/`, and nothing a tool saves for a person.
+- **`state_dir` moves the engine and nothing else.** The starter's grants
+  keep their own default, under the default state root, and move only with
+  `grants_dir`: a person who puts the engine on another disk has not asked
+  for the grants a scheduled job relies on to be looked for somewhere new.
+- **The engine is a library, the browser it names and a record**, all under
+  `<state root>/engine/`: the library that drives the browser
+  (`playwright-core`), Chromium's headless shell in the build that version of
+  the library names, and a record of what was installed. The library is no
+  dependency of the package: most deliveries run a release's built files and
+  install no dependency, and a person who checks no page carries neither.
+- **`engine install` installs the engine, and nothing else does.** A person
+  runs the command line's `engine install` once. It installs the library with
+  `npm ci` from the lockfile the package ships, running no install script, so
+  the registry's copy is checked against the lockfile's hash. It then runs
+  the library's own installer for the headless shell, starts the browser
+  once, and writes the record last, so an install that stopped half-way reads
+  as none. `npm` is looked for on `PATH` and never installed. No tool
+  installs, downloads or updates anything, so a call never changes what the
+  next one runs on.
+- **The browser's download is checked by its size alone.** The library's
+  installer fetches the build from its own CDN, which redirects to Chrome for
+  Testing's storage, and compares no hash. The documentation says so: the
+  package claims no check it does not make. The installer also fetches a
+  small ffmpeg build of its own, which the engine does not use.
 - **A release runs the browser it was tested with.** The pin is part of the
-  package, so a browser update never moves a finding silently.
+  package: the lockfile, with the library's exact version and hash, and the
+  browser's revision and version as that version of the library gives them,
+  which a test holds to the lockfile. An install whose library names another
+  build is refused, so a browser update never moves a finding silently.
+- **The install ends by starting the browser.** A machine that lacks a system
+  library the browser needs learns it then, with what the browser reported,
+  not at the first check. The command installs no system package: that takes
+  a package manager and root. The builds are for macOS and for Linux with
+  glibc, on arm64 and x64, and elsewhere the command fails before any
+  download.
+- **The driver runs under the Node `engine install` ran under**, which the
+  record names. A plugin host may be another runtime, and a harness may keep
+  a Node of its own, so a `node` looked for on `PATH` at each call would be a
+  different program by harness, or none.
+- **`engine status` reads files and runs nothing.** It says `ready` with the
+  versions, `missing`, or `mismatch` with what it found: another release's
+  engine, a browser or a Node that is gone, an install made on another
+  platform.
 - **No engine, no failed check.** Without the browser, or with one that does
   not match the pin, `webui_page_read` returns its report with every check
   `not_run`, the reason, and the command that installs the browser. A check
@@ -864,7 +942,20 @@ Limits:
   approval is asked for a call that cannot run.
 - **The browser runs in a process of its own**, started through the runner
   with an explicit environment, a time limit and cancellation, since
-  `src/core/` runs on Node and on Bun alike.
+  `src/core/` runs on Node and on Bun alike. That process is the driver, a
+  built file of the package beside its entry points, which loads the library
+  from the engine's directory when it runs.
+- **One call of the loader is one run of the driver**: one JSON request on
+  standard input and one JSON reply on standard output. The page stays in the
+  driver's process, so a check is the steps it asks to have run there (a
+  script of the package's own evaluated in the page, Tab presses, a
+  screenshot into scratch) and what it makes of their results. The driver
+  bounds what it replies: how many entries of each kind, and how long each
+  is.
+- **The browser ends with the driver.** The driver closes it when its work is
+  done or its time is up, and the browser is driven over a pipe, so it ends
+  when the driver is killed. Its profile and every other temporary file are
+  in the call's scratch directory, which the loader removes.
 - **A program the package does not ship is found, never installed.** An OCR
   engine is looked for on `PATH`, or where a setting names it, and run
   through the runner. Absent, the checks that need it are `not_run` with the

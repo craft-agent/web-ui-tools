@@ -1,5 +1,6 @@
 export { ToolError, isAbortError, isToolError, type ErrorCode, type ErrorDetails, type JsonValue } from "./errors"
 export { abortError, exec, type ExecOptions, type ExecResult } from "./exec"
+export { exitFailure, run, type RunOptions } from "./runner"
 export {
   MAX_GRANT_DAYS,
   GRANTS_TOOLSET,
@@ -20,7 +21,76 @@ export {
   type GrantMatch,
   type GrantRefusal,
 } from "./grant"
+export {
+  BROWSER_NAME,
+  BROWSER_REVISION,
+  BROWSER_VERSION,
+  ENGINE_PLATFORMS,
+  LIBRARY_NAME,
+  LIBRARY_VERSION,
+} from "./engine/pin"
+export { engineInstallCommand } from "./engine/command"
+export { installEngine, type InstallOptions } from "./engine/install"
+export {
+  enginePaths,
+  readEngineState,
+  type EnginePaths,
+  type EnginePlatform,
+  type EngineRecord,
+  type EngineState,
+} from "./engine/state"
 export { isWithin } from "./paths"
+export {
+  DEFAULT_PAGE_HOSTS,
+  MAX_PAGE_HOSTS,
+  PAGE_HOSTS_OPTION,
+  hostRuleOf,
+  isLoopbackName,
+  normalizeHost,
+  parseHostRule,
+  ruleHolds,
+  type HostRule,
+} from "./page/hosts"
+export {
+  DRIVER_PROTOCOL,
+  MAX_ENTRIES,
+  MAX_LOADS,
+  MAX_SCREENSHOT_HEIGHT,
+  MAX_STEPS,
+  MAX_TAB_PRESSES,
+  MAX_TEXT,
+  MAX_VALUE_BYTES,
+  MAX_VIEWPORT,
+  MIN_VIEWPORT,
+  driverReplySchema,
+  driverRequestSchema,
+  jsonValueSchema,
+  loadReplySchema,
+  loadSchema,
+  replyEntries,
+  replyText,
+  stepResultSchema,
+  stepSchema,
+  type DriverLoad,
+  type DriverLoadReply,
+  type DriverReply,
+  type DriverRequest,
+  type DriverStep,
+  type DriverStepResult,
+} from "./page/protocol"
+export {
+  CALL_BUDGET_MS,
+  PAGE_READY_MS,
+  checkPagesRequest,
+  engineAvailability,
+  loadPages,
+  type EngineUnavailable,
+  type LoadedPages,
+  type PageLoad,
+  type PagesRequest,
+} from "./page/load"
+export { checkPageUrl } from "./page/url"
+export type { ToolRuntime } from "./runtime"
 export { ANY_TARGET, writeTargets } from "./targets"
 export {
   REQUIRES_USER_INTERACTION,

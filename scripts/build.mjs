@@ -31,3 +31,9 @@ await build({
   entryPoints: ["src/opencode/index.ts"],
   outfile: "dist/opencode.js",
 })
+
+await build({
+  ...shared,
+  entryPoints: ["src/driver/main.ts"],
+  outfile: "dist/driver.js",
+})

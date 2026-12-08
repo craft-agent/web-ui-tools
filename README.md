@@ -76,16 +76,17 @@ write class.
 
 ## Documentation
 
-| Document                           | What it covers                                                                |
-| ---------------------------------- | ----------------------------------------------------------------------------- |
-| [Install](docs/install.md)         | every harness's install steps and what to know after installing               |
-| [Tools](docs/tools.md)             | every tool, by toolset, with what it does and its write class                 |
-| [Settings](docs/settings.md)       | the settings, their flags and variables, and where each harness reads them    |
-| [Permissions](docs/permissions.md) | which calls each harness asks about, and grants for writes no one can approve |
-| [Development](docs/development.md) | adding a tool, declaring its options, and the repository's layout             |
-| [Conventions](docs/conventions.md) | how the tools are named and how they behave                                   |
-| [Releasing](RELEASING.md)          | how a release is made                                                         |
-| [Contributing](CONTRIBUTING.md)    | how to propose a change and get it merged                                     |
+| Document                           | What it covers                                                                 |
+| ---------------------------------- | ------------------------------------------------------------------------------ |
+| [Install](docs/install.md)         | every harness's install steps and what to know after installing                |
+| [Tools](docs/tools.md)             | every tool, by toolset, with what it does and its write class                  |
+| [Settings](docs/settings.md)       | the settings, their flags and variables, and where each harness reads them     |
+| [Engine](docs/engine.md)           | the browser a person installs: its commands, what they download and from where |
+| [Permissions](docs/permissions.md) | which calls each harness asks about, and grants for writes no one can approve  |
+| [Development](docs/development.md) | adding a tool, declaring its options, and the repository's layout              |
+| [Conventions](docs/conventions.md) | how the tools are named and how they behave                                    |
+| [Releasing](RELEASING.md)          | how a release is made                                                          |
+| [Contributing](CONTRIBUTING.md)    | how to propose a change and get it merged                                      |
 
 ## License
 

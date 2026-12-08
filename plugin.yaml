@@ -29,6 +29,12 @@ config_schema:
     description: Single tools to remove by id. Wins over tools and toolsets.
   language:
     description: The language of the approval card, such as ja. Defaults to Hermes's display language, else English.
+  state_dir:
+    type: str
+    description: Where the engine is kept; default under the user's state directory.
+  page_hosts:
+    type: list
+    description: "The hosts a call may load, at most 50: host names, *. patterns, addresses and address ranges. Replaces the default, the local machine."
   require_plugins:
     type: list
     description: The Hermes plugins that must be loaded; while one is not, every write is refused before it is approved.

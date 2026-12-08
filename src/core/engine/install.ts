@@ -1,0 +1,313 @@
+import { randomUUID } from "node:crypto"
+import { constants } from "node:fs"
+import { access, copyFile, rename, rm, stat, writeFile } from "node:fs/promises"
+import { isAbsolute, join } from "node:path"
+import { ToolError, isToolError } from "../errors"
+import type { ExecResult } from "../exec"
+import { NETWORK_PASS, exitFailure, run, type RunOptions } from "../runner"
+import { BROWSER_NAME, BROWSER_REVISION, BROWSER_VERSION, ENGINE_PLATFORMS, LIBRARY_NAME, LIBRARY_VERSION } from "./pin"
+import { ensurePrivateDir } from "./private-dir"
+import {
+  LOCK_FILE,
+  MANIFEST_FILE,
+  RECORD_VERSION,
+  currentPlatform,
+  enginePaths,
+  isBrowserInstalled,
+  isExecutableFile,
+  isObject,
+  readEngineState,
+  readJsonObject,
+  readLibraryVersion,
+  stateRoot,
+  stringOrNull,
+  type EnginePaths,
+  type EnginePlatform,
+  type EngineRecord,
+  type EngineState,
+} from "./state"
+
+/** What `installEngine` needs. */
+export type InstallOptions = {
+  stateDir: string
+  /** The package's own directory that holds the pin: `package.json` and `package-lock.json`. */
+  pinDir: string
+  /** The Node executable to run the library's installer under, and later the driver: an absolute path. */
+  node: string
+  /** The environment the runner reads the passed-through variables from. */
+  env: Readonly<Record<string, string | undefined>>
+  /** The machine to install for; `currentPlatform()` when left out. */
+  platform?: EnginePlatform
+  signal?: AbortSignal
+  /** Told what the install is about to do, one line at a time. */
+  progress?: (message: string) => void
+}
+
+/** What a program is called in messages and how it is run, beside what every program gets. */
+type Program = Pick<RunOptions, "cwd" | "pass" | "set" | "timeoutMs"> & { name: string }
+
+const NPM = "npm"
+const INSTALLER = "The browser installer"
+const BROWSER = "The browser"
+/** How long `npm --version` may take. */
+const NPM_VERSION_TIMEOUT_MS = 15_000
+/** How long `npm ci` may take to fetch and unpack the library. */
+const LIBRARY_TIMEOUT_MS = 5 * 60_000
+/** How long the library's installer may take to download the browser. */
+const BROWSER_DOWNLOAD_TIMEOUT_MS = 15 * 60_000
+/** How long the browser may take to start once. */
+const BROWSER_START_TIMEOUT_MS = 60_000
+/** What `npm ci` is told: the lockfile alone decides, no script runs, and nothing is audited or advertised. */
+const NPM_CI_ARGS = ["ci", "--ignore-scripts", "--no-audit", "--no-fund"] as const
+/** The mode of the record, which names a path of the machine. */
+const RECORD_MODE = 0o600
+/** Said after a browser that would not start, since a missing system library is the usual cause. */
+const START_HINT =
+  "If a system library is missing, the browser's message names it; install it with the system's package manager."
+/**
+ * Starts the browser once and prints its version. The engine's directory
+ * arrives as `process.argv[1]`. Every host name resolves to nothing, so the
+ * start loads no page and reaches no host.
+ */
+const START_SCRIPT = `import { createRequire } from "node:module"
+import { join } from "node:path"
+const { chromium } = createRequire(join(process.argv[1], "package.json"))("playwright-core")
+const browser = await chromium.launch({ headless: true, args: ["--host-resolver-rules=MAP * ~NOTFOUND"] })
+try {
+  process.stdout.write(JSON.stringify({ version: browser.version() }))
+} finally {
+  await browser.close()
+}
+`
+
+function requireSupportedPlatform({ os, arch, glibc }: EnginePlatform): void {
+  if (ENGINE_PLATFORMS.includes(`${os}-${arch}`) && !(os === "linux" && glibc === false)) return
+  throw new ToolError(
+    "not_found",
+    `The engine has no browser build for ${os}-${arch}${glibc === false ? " without glibc" : ""}. The builds are for macOS and for Linux with glibc, on arm64 and x64.`,
+    { details: { os, arch } },
+  )
+}
+
+async function requireReadableFile(path: string): Promise<void> {
+  try {
+    if ((await stat(path)).isFile()) {
+      await access(path, constants.R_OK)
+      return
+    }
+  } catch {
+    // Reported below, the same way as a directory.
+  }
+  throw new ToolError("internal_error", `The engine's pinned file is missing from the package: ${path}.`)
+}
+
+async function requireArguments(options: InstallOptions): Promise<void> {
+  if (!isAbsolute(options.node) || !(await isExecutableFile(options.node))) {
+    throw new ToolError(
+      "invalid_argument",
+      `The Node executable must be an absolute path to a file that can be run: "${options.node}".`,
+    )
+  }
+  await requireReadableFile(join(options.pinDir, MANIFEST_FILE))
+  await requireReadableFile(join(options.pinDir, LOCK_FILE))
+}
+
+function runProgram(argv: readonly string[], options: InstallOptions, program: Program): Promise<ExecResult> {
+  return run(argv, { ...program, env: options.env, signal: options.signal })
+}
+
+async function runChecked(argv: readonly string[], options: InstallOptions, program: Program): Promise<void> {
+  const result = await runProgram(argv, options, program)
+  if (result.code !== 0) throw exitFailure(result, program.name)
+}
+
+async function requireNpm(options: InstallOptions): Promise<void> {
+  try {
+    await runChecked([NPM, "--version"], options, { name: NPM, timeoutMs: NPM_VERSION_TIMEOUT_MS })
+  } catch (error) {
+    if (isToolError(error) && error.code === "not_found") {
+      throw new ToolError(
+        "not_found",
+        "npm was not found on PATH. It comes with Node.js; install it and run the command again.",
+        { cause: error, details: { program: NPM } },
+      )
+    }
+    throw error
+  }
+}
+
+async function replaceWithCopy(from: string, to: string): Promise<void> {
+  await rm(to, { force: true })
+  await copyFile(from, to)
+}
+
+async function installLibrary(options: InstallOptions, paths: EnginePaths): Promise<void> {
+  await replaceWithCopy(join(options.pinDir, MANIFEST_FILE), paths.manifest)
+  await replaceWithCopy(join(options.pinDir, LOCK_FILE), paths.lock)
+  await runChecked([NPM, ...NPM_CI_ARGS], options, {
+    name: NPM,
+    cwd: paths.dir,
+    pass: NETWORK_PASS,
+    timeoutMs: LIBRARY_TIMEOUT_MS,
+  })
+}
+
+/** The browser's revision and version as the installed library names them, null where it does not. */
+async function readBrowserBuild(paths: EnginePaths): Promise<{ revision: string | null; version: string | null }> {
+  const browsers = (await readJsonObject(join(paths.library, "browsers.json")))?.browsers
+  const build = Array.isArray(browsers)
+    ? browsers.find((entry: unknown) => isObject(entry) && entry.name === BROWSER_NAME)
+    : undefined
+  if (!isObject(build)) return { revision: null, version: null }
+  return { revision: stringOrNull(build.revision), version: stringOrNull(build.browserVersion) }
+}
+
+async function requirePinnedLibrary(paths: EnginePaths): Promise<void> {
+  const library_version = await readLibraryVersion(paths)
+  const { revision: browser_revision, version: browser_version } = await readBrowserBuild(paths)
+  if (
+    library_version === LIBRARY_VERSION &&
+    browser_revision === BROWSER_REVISION &&
+    browser_version === BROWSER_VERSION
+  ) {
+    return
+  }
+  const named = (library: string | null, revision: string | null, version: string | null) =>
+    `${LIBRARY_NAME} ${library ?? "none"} with ${BROWSER_NAME} ${version ?? "none"} (revision ${revision ?? "none"})`
+  throw new ToolError(
+    "upstream_error",
+    `The installed library is not the one this release pins: found ${named(library_version, browser_revision, browser_version)}, pinned ${named(LIBRARY_VERSION, BROWSER_REVISION, BROWSER_VERSION)}.`,
+    {
+      details: {
+        found: { library_version, browser_revision, browser_version },
+        pinned: {
+          library_version: LIBRARY_VERSION,
+          browser_revision: BROWSER_REVISION,
+          browser_version: BROWSER_VERSION,
+        },
+      },
+    },
+  )
+}
+
+async function installBrowser(options: InstallOptions, paths: EnginePaths): Promise<void> {
+  await runChecked([options.node, join(paths.library, "cli.js"), "install", "--no-progress", BROWSER_NAME], options, {
+    name: INSTALLER,
+    cwd: paths.dir,
+    pass: NETWORK_PASS,
+    set: { PLAYWRIGHT_BROWSERS_PATH: paths.browsers },
+    timeoutMs: BROWSER_DOWNLOAD_TIMEOUT_MS,
+  })
+  if (!(await isBrowserInstalled(paths))) {
+    throw new ToolError(
+      "upstream_error",
+      `${INSTALLER} finished without installing the pinned build (${BROWSER_NAME} ${BROWSER_REVISION}).`,
+    )
+  }
+}
+
+/** The version the browser reports in the start script's output, or null when it reported none. */
+function startedVersion(stdout: string): string | null {
+  try {
+    const output: unknown = JSON.parse(stdout)
+    return isObject(output) ? stringOrNull(output.version) : null
+  } catch {
+    return null
+  }
+}
+
+async function startBrowserOnce(options: InstallOptions, paths: EnginePaths): Promise<void> {
+  const result = await runProgram([options.node, "--input-type=module", "-e", START_SCRIPT, paths.dir], options, {
+    name: BROWSER,
+    cwd: paths.dir,
+    set: { PLAYWRIGHT_BROWSERS_PATH: paths.browsers },
+    timeoutMs: BROWSER_START_TIMEOUT_MS,
+  })
+  if (result.code !== 0) {
+    const failure = exitFailure(result, BROWSER)
+    const sentence = failure.message.endsWith(".") ? failure.message : `${failure.message}.`
+    throw new ToolError("upstream_error", `${sentence} ${START_HINT}`, { details: failure.details })
+  }
+  const version = startedVersion(result.stdout)
+  if (version === null) {
+    throw new ToolError("upstream_error", `${BROWSER} started but did not report its version.`)
+  }
+  if (version !== BROWSER_VERSION) {
+    throw new ToolError(
+      "upstream_error",
+      `${BROWSER} reports version ${version}, but this release pins ${BROWSER_VERSION}.`,
+      { details: { found: { browser_version: version }, pinned: { browser_version: BROWSER_VERSION } } },
+    )
+  }
+}
+
+async function writeRecord(paths: EnginePaths, record: EngineRecord): Promise<void> {
+  const temporary = join(paths.dir, `${randomUUID()}.tmp`)
+  try {
+    await writeFile(temporary, `${JSON.stringify(record, null, 2)}\n`, { mode: RECORD_MODE, flag: "wx" })
+    await rename(temporary, paths.record)
+  } catch (error) {
+    await rm(temporary, { force: true })
+    throw error
+  }
+}
+
+function notReady(state: EngineState): ToolError {
+  const reason = state.reason === undefined ? "" : `, ${state.reason}`
+  return new ToolError(
+    "upstream_error",
+    `The engine is not ready after the install (${state.status}${reason}); it is not the one this release pins on this machine.`,
+    {
+      details: {
+        status: state.status,
+        reason: state.reason ?? null,
+        library_version: state.library_version,
+        browser_revision: state.browser_revision,
+        browser_version: state.browser_version,
+        node: state.node,
+      },
+    },
+  )
+}
+
+/**
+ * Installs the engine a release pins under `<state root>/engine`: the library
+ * from the pinned lockfile with `npm ci`, running no script, then the browser
+ * with the library's own installer, then starts the browser once. The record
+ * is written last and removed first, so an install that stops reads as
+ * `missing`. Returns the state, which is `ready`.
+ */
+export async function installEngine(options: InstallOptions): Promise<EngineState> {
+  const platform = options.platform ?? currentPlatform()
+  requireSupportedPlatform(platform)
+  const paths = enginePaths(options.stateDir)
+  await requireArguments(options)
+  await requireNpm(options)
+
+  await ensurePrivateDir(stateRoot(options.stateDir))
+  await ensurePrivateDir(paths.dir)
+  await rm(paths.record, { force: true })
+
+  options.progress?.(`Installing ${LIBRARY_NAME} ${LIBRARY_VERSION} from the pinned lockfile…`)
+  await installLibrary(options, paths)
+  await requirePinnedLibrary(paths)
+
+  options.progress?.(`Installing Chromium headless shell ${BROWSER_VERSION}…`)
+  await installBrowser(options, paths)
+
+  options.progress?.("Starting the browser once…")
+  await startBrowserOnce(options, paths)
+
+  await writeRecord(paths, {
+    record_version: RECORD_VERSION,
+    library: { name: LIBRARY_NAME, version: LIBRARY_VERSION },
+    browser: { name: BROWSER_NAME, revision: BROWSER_REVISION, version: BROWSER_VERSION },
+    node: options.node,
+    os: platform.os,
+    arch: platform.arch,
+  })
+
+  const state = await readEngineState(options.stateDir, platform)
+  if (state.status !== "ready") throw notReady(state)
+  return state
+}

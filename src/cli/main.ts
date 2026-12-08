@@ -1,3 +1,4 @@
+import type { EnginePlatform } from "../core"
 import { packageRoot } from "../entry/package-root"
 import { PROJECT } from "../project"
 import { PACKAGE_TOOLS } from "../entry/tools"
@@ -14,6 +15,19 @@ async function readStdin(): Promise<string> {
   return Buffer.concat(chunks).toString("utf8")
 }
 
+/** The machine the engine is installed for; on Linux, whether its C library is glibc, left out when the report cannot be read. */
+function enginePlatform(): EnginePlatform {
+  const platform: EnginePlatform = { os: process.platform, arch: process.arch }
+  if (process.platform !== "linux") return platform
+  try {
+    const header = (process.report?.getReport() as { header?: { glibcVersionRuntime?: unknown } } | undefined)?.header
+    platform.glibc = typeof header?.glibcVersionRuntime === "string"
+  } catch {
+    // The report cannot be read: glibc stays unknown.
+  }
+  return platform
+}
+
 async function main(): Promise<void> {
   const controller = new AbortController()
   for (const signal of CANCEL_SIGNALS) process.once(signal, () => controller.abort())
@@ -28,6 +42,8 @@ async function main(): Promise<void> {
     stdout: (text) => process.stdout.write(text),
     stderr: (text) => process.stderr.write(text),
     signal: controller.signal,
+    node: process.versions.bun === undefined ? process.execPath : undefined,
+    platform: enginePlatform,
   })
   // A description given up on may still hold the process open, and the approval waits for it to end.
   if (argv[0] === "target") process.stdout.write("", () => process.stderr.write("", () => process.exit()))

@@ -1,0 +1,78 @@
+name: Engine
+
+# The check in the real browser: it installs the pinned engine and loads pages
+# through it on macOS and on Linux. It downloads the browser, so it is not
+# among the required checks and runs only when what it covers changes, or by
+# hand. The two lists of paths are the same.
+on:
+  push:
+    branches: [main]
+    paths:
+      - engine/**
+      - src/driver/**
+      - src/core/engine/**
+      - src/core/page/**
+      - src/core/exec.ts
+      - src/core/runner.ts
+      - src/cli/engine.ts
+      - scripts/build.mjs
+      - scripts/check-engine.mjs
+      - .github/workflows/engine.yml
+  pull_request:
+    branches: [main]
+    paths:
+      - engine/**
+      - src/driver/**
+      - src/core/engine/**
+      - src/core/page/**
+      - src/core/exec.ts
+      - src/core/runner.ts
+      - src/cli/engine.ts
+      - scripts/build.mjs
+      - scripts/check-engine.mjs
+      - .github/workflows/engine.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Let Corepack download the pinned pnpm without an interactive prompt.
+  COREPACK_ENABLE_DOWNLOAD_PROMPT: 0
+
+jobs:
+  engine:
+    name: Engine (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Use Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Enable pnpm
+        run: corepack enable
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build
+        run: pnpm run build
+      # The command a person runs: the pinned library from the lockfile, the
+      # browser it names, and one start of that browser.
+      - name: Install the engine
+        run: node dist/cli.js engine install --state-dir "$RUNNER_TEMP/state"
+      - name: Read the engine's state
+        run: node dist/cli.js engine status --state-dir "$RUNNER_TEMP/state"
+      - name: Load pages in the real browser
+        run: node scripts/check-engine.mjs --state-dir "$RUNNER_TEMP/state"
