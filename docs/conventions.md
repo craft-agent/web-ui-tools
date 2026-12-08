@@ -866,14 +866,45 @@ Limits:
   keep their own default, under the default state root, and move only with
   `grants_dir`: a person who puts the engine on another disk has not asked
   for the grants a scheduled job relies on to be looked for somewhere new.
-- **`engine install` installs the browser, and nothing else does.** A person
-  runs the command line's `engine install` once: it puts the browser the
-  package pins under `<state root>/engine/` and installs nothing unpinned. No
-  tool installs, downloads or updates anything, so a call never changes what
-  the next one runs on. `engine status` runs nothing, and says whether the
-  browser is there and matches the pin.
+- **The engine is a library, the browser it names and a record**, all under
+  `<state root>/engine/`: the library that drives the browser
+  (`playwright-core`), Chromium's headless shell in the build that version of
+  the library names, and a record of what was installed. The library is no
+  dependency of the package: most deliveries run a release's built files and
+  install no dependency, and a person who checks no page carries neither.
+- **`engine install` installs the engine, and nothing else does.** A person
+  runs the command line's `engine install` once. It installs the library with
+  `npm ci` from the lockfile the package ships, running no install script, so
+  the registry's copy is checked against the lockfile's hash. It then runs
+  the library's own installer for the headless shell, starts the browser
+  once, and writes the record last, so an install that stopped half-way reads
+  as none. `npm` is looked for on `PATH` and never installed. No tool
+  installs, downloads or updates anything, so a call never changes what the
+  next one runs on.
+- **The browser's download is checked by its size alone.** The library's
+  installer fetches the build from its own CDN, which redirects to Chrome for
+  Testing's storage, and compares no hash. The documentation says so: the
+  package claims no check it does not make. The installer also fetches a
+  small ffmpeg build of its own, which the engine does not use.
 - **A release runs the browser it was tested with.** The pin is part of the
-  package, so a browser update never moves a finding silently.
+  package: the lockfile, with the library's exact version and hash, and the
+  browser's revision and version as that version of the library gives them,
+  which a test holds to the lockfile. An install whose library names another
+  build is refused, so a browser update never moves a finding silently.
+- **The install ends by starting the browser.** A machine that lacks a system
+  library the browser needs learns it then, with what the browser reported,
+  not at the first check. The command installs no system package: that takes
+  a package manager and root. The builds are for macOS and for Linux with
+  glibc, on arm64 and x64, and elsewhere the command fails before any
+  download.
+- **The driver runs under the Node `engine install` ran under**, which the
+  record names. A plugin host may be another runtime, and a harness may keep
+  a Node of its own, so a `node` looked for on `PATH` at each call would be a
+  different program by harness, or none.
+- **`engine status` reads files and runs nothing.** It says `ready` with the
+  versions, `missing`, or `mismatch` with what it found: another release's
+  engine, a browser or a Node that is gone, an install made on another
+  platform.
 - **No engine, no failed check.** Without the browser, or with one that does
   not match the pin, `webui_page_read` returns its report with every check
   `not_run`, the reason, and the command that installs the browser. A check
