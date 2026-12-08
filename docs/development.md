@@ -75,6 +75,12 @@ A tool adds what a grant can also limit by declaring `bounds` and giving
 - `src/opencode/` — the OpenCode plugin, built to `dist/opencode.js`.
 - `src/cli/` — the command line the Hermes plugin calls, built to `dist/cli.js`
   and run by `web-ui-tools-cli`.
+- `src/driver/` — the program that drives the browser, built to
+  `dist/driver.js` and run under Node by the page loader with one request on
+  standard input. It loads its library from the engine's directory, so the
+  build bundles none.
+- `engine/` — the lockfile `engine install` installs that library from;
+  `pnpm run engine:lock` rewrites it when the pin moves.
 - `src/hermes/`, `plugin.yaml` and `__init__.py` — the Hermes plugin.
 - `skills/` — one skill per toolset, `skills/<name>/SKILL.md`, which every
   harness that takes skills loads from the package or plugin root; the native

@@ -17,6 +17,11 @@ tagged `v<version>`; consumers pin a tag or the same npm version.
   into that harness's tools: `src/opencode/` (native plugin), `src/mcp/` (the
   stdio MCP server the other plugins bundle), and `src/cli/`, the command line
   the Hermes plugin (Python, in `src/hermes/`) calls.
+- `src/driver/` — the program the page loader runs under Node to drive the
+  browser, with the proxy that holds the browser to `page_hosts`. It is no
+  entry point: it registers no tool and reads one request on standard input.
+- `engine/` — the pin of the browser engine: the lockfile `engine install`
+  installs the driver's library from.
 - `docs/conventions.md` — the rules every tool follows.
 - `docs/development.md` — how a tool is added, step by step.
 - Tests sit beside the code they test (`*.test.ts`, `bun test`).

@@ -719,19 +719,37 @@ and every entry point checks them the same way.
   and what a worker requests. A request outside the rule is never sent. The
   tool is then never a way out to a host nobody allowed, whatever a page's
   source says.
+- **A filtering proxy holds the rule.** The driver runs a proxy on the
+  loopback address and starts the browser with it as its only way out,
+  loopback included. Every `http`, `https`, `ws` and `wss` request then
+  passes through it, whatever made the request, and the proxy asks the host
+  rule before any lookup or connection. Interception inside the browser does
+  not hold the rule: it misses a redirect's later hops, a shared worker, a
+  worker's WebSocket and a beacon sent while a page unloads.
+- **A refused request fails; it is never answered.** The proxy closes the
+  connection of a plain request and refuses a tunnel, so the page sees a
+  request that failed. An answer written by the proxy would reach the page as
+  the site's own.
 - **A blocked request is reported as blocked**, apart from failed requests
-  and broken images, with its host and what asked for it. A page that takes
-  fonts or images from elsewhere may render differently from what a person's
-  browser shows until those hosts are listed, and the report is where a
-  caller learns it.
+  and broken images, with its host and port and, where the browser reported
+  it, the kind of request it was. The proxy sees the host of an `https` or
+  WebSocket request and no more, and some requests show in no event of the
+  page, a shared worker's among them, so a host can be listed with no kind. A
+  page that takes fonts or images from elsewhere may render differently from
+  what a person's browser shows until those hosts are listed, and the report
+  is where a caller learns it.
 - **A page whose URL is outside the rule refuses the whole call**, as
   `forbidden` with `details.reason` `host_not_allowed` and the host, before
   any request and before any approval is asked (a gate; see "Write classes").
   A page that redirects outside the rule is not checked, and `not_run` says
   so.
-- **Nothing else leaves the machine.** The browser's own background requests,
-  DNS prefetching, QUIC and WebRTC are switched off, since none of them
-  passes through what holds requests to the rule.
+- **Nothing else leaves the machine.** What no proxy carries is switched off
+  in the browser: every name the browser would resolve itself fails without a
+  query, QUIC is off, WebRTC sends no packet outside the proxy, which carries
+  none, and the browser's own background requests are off. The check in the
+  real browser shows the requests of a page reaching the proxy alone, and no
+  WebRTC packet arriving. That no DNS query leaves takes a capture a person
+  runs, and no test of the package shows it.
 - **A page cannot act on the machine.** A download it starts is not saved, a
   permission it asks for is denied, a dialog it opens is dismissed, and a
   window it opens is not followed.
@@ -807,8 +825,8 @@ and every entry point checks them the same way.
   `viewport` and `color_scheme`, and where a finding has them a `selector`,
   an `excerpt` and a `count`. They come by page, viewport and color scheme,
   failures first.
-- `blocked`: the requests the host rule stopped, by host, with how many and
-  of which kinds.
+- `blocked`: the requests the host rule stopped, by host and port, with how
+  many and, where the browser reported them, of which kinds.
 - `counts`: findings by check and severity, counted before anything is cut.
 - `cut`, when something was left out: how many findings and blocked hosts,
   each key present only when positive.
@@ -916,7 +934,20 @@ Limits:
   approval is asked for a call that cannot run.
 - **The browser runs in a process of its own**, started through the runner
   with an explicit environment, a time limit and cancellation, since
-  `src/core/` runs on Node and on Bun alike.
+  `src/core/` runs on Node and on Bun alike. That process is the driver, a
+  built file of the package beside its entry points, which loads the library
+  from the engine's directory when it runs.
+- **One call of the loader is one run of the driver**: one JSON request on
+  standard input and one JSON reply on standard output. The page stays in the
+  driver's process, so a check is the steps it asks to have run there (a
+  script of the package's own evaluated in the page, Tab presses, a
+  screenshot into scratch) and what it makes of their results. The driver
+  bounds what it replies: how many entries of each kind, and how long each
+  is.
+- **The browser ends with the driver.** The driver closes it when its work is
+  done or its time is up, and the browser is driven over a pipe, so it ends
+  when the driver is killed. Its profile and every other temporary file are
+  in the call's scratch directory, which the loader removes.
 - **A program the package does not ship is found, never installed.** An OCR
   engine is looked for on `PATH`, or where a setting names it, and run
   through the runner. Absent, the checks that need it are `not_run` with the
