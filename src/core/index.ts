@@ -50,6 +50,33 @@ export {
   ruleHolds,
   type HostRule,
 } from "./page/hosts"
+export {
+  DRIVER_PROTOCOL,
+  MAX_ENTRIES,
+  MAX_LOADS,
+  MAX_SCREENSHOT_HEIGHT,
+  MAX_STEPS,
+  MAX_TAB_PRESSES,
+  MAX_TEXT,
+  MAX_VALUE_BYTES,
+  MAX_VIEWPORT,
+  MIN_VIEWPORT,
+  driverReplySchema,
+  driverRequestSchema,
+  jsonValueSchema,
+  loadReplySchema,
+  loadSchema,
+  replyEntries,
+  replyText,
+  stepResultSchema,
+  stepSchema,
+  type DriverLoad,
+  type DriverLoadReply,
+  type DriverReply,
+  type DriverRequest,
+  type DriverStep,
+  type DriverStepResult,
+} from "./page/protocol"
 export { checkPageUrl } from "./page/url"
 export { ANY_TARGET, writeTargets } from "./targets"
 export {
