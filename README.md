@@ -1,44 +1,9 @@
-# agent-tool-starter
+# web-ui-tools
 
-A starter for tool packages that coding agents call: one implementation delivered to every harness.
+Web UI tools for coding agents: rendered-page checks, image measurements and design skills.
 
 It runs in OpenCode, Claude Code, Codex, Grok Build, Antigravity, Hermes Agent
 and any other MCP host, and needs [Node.js](https://nodejs.org/) 24 or later.
-
-<!-- starter -->
-
-## Using this starter
-
-This repository is a GitHub template. A project made from it implements its
-tools once in `src/core/`, and the skeleton delivers them to each harness.
-The setup renames everything that names the package in one step.
-
-1. On GitHub, choose **Use this template** and create the repository, then
-   clone it.
-2. Install, then run the setup once, from the clone:
-
-   ```sh
-   corepack enable
-   pnpm install
-   pnpm run setup -- --prefix <prefix> --description "<one line>" --dry-run
-   pnpm run setup -- --prefix <prefix> --description "<one line>"
-   ```
-
-   The setup shows every change and asks before writing; `--dry-run` writes
-   nothing.
-
-3. Rebuild and check, then commit the result:
-
-   ```sh
-   pnpm install
-   pnpm run build && pnpm run manifests
-   pnpm run typecheck && pnpm test && pnpm run smoke
-   ```
-
-[`scripts/setup/README.md`](scripts/setup/README.md) lists the options and
-what the setup changes.
-
-<!-- /starter -->
 
 ## Install
 
@@ -50,8 +15,8 @@ OpenCode takes the package in `opencode.json`:
 
 ```json
 {
-  "plugins": [{ "package": "@craftsamo/agent-tool-starter@<version>" }],
-  "permissions": [{ "action": "example_*", "resource": "*", "effect": "ask" }]
+  "plugins": [{ "package": "@craftsamo/web-ui-tools@<version>" }],
+  "permissions": [{ "action": "webui_*", "resource": "*", "effect": "ask" }]
 }
 ```
 
@@ -59,23 +24,23 @@ The other harnesses install it as a plugin:
 
 ```sh
 # Claude Code
-claude plugin marketplace add craftsamo/agent-tool-starter#v<version>
-claude plugin install agent-tool-starter@agent-tool-starter
+claude plugin marketplace add craft-agent/web-ui-tools#v<version>
+claude plugin install web-ui-tools@web-ui-tools
 
 # Codex
-codex plugin marketplace add craftsamo/agent-tool-starter --ref v<version>
-codex plugin add agent-tool-starter@agent-tool-starter
+codex plugin marketplace add craft-agent/web-ui-tools --ref v<version>
+codex plugin add web-ui-tools@web-ui-tools
 
 # Grok Build
-grok plugin install craftsamo/agent-tool-starter@v<version> --trust
+grok plugin install craft-agent/web-ui-tools@v<version> --trust
 
 # Antigravity
-agy plugin install https://github.com/craftsamo/agent-tool-starter/tree/v<version>
+agy plugin install https://github.com/craft-agent/web-ui-tools/tree/v<version>
 
 # Hermes Agent installs a commit: <sha> is the one the release tag names
-gh api repos/craftsamo/agent-tool-starter/commits/v<version> --jq .sha
-hermes plugins install craftsamo/agent-tool-starter --ref <sha>
-hermes plugins enable agent-tool-starter
+gh api repos/craft-agent/web-ui-tools/commits/v<version> --jq .sha
+hermes plugins install craft-agent/web-ui-tools --ref <sha>
+hermes plugins enable web-ui-tools
 ```
 
 [`docs/install.md`](docs/install.md) covers OpenCode V1, any other MCP host,
@@ -84,13 +49,6 @@ and what each harness needs to know after installing.
 ## Tools and skills
 
 Each toolset comes with a skill that tells an agent how to use its tools.
-
-<!-- example -->
-
-- **Notes** (`notes`): an example toolset, Markdown notes in the working
-  tree's `notes/` folder.
-
-<!-- /example -->
 
 - **Grants** (`grants`, off by default): delegates bounded writes for jobs
   where no person can answer.
