@@ -842,9 +842,12 @@ Limits:
 
 - **The state root** is the `state_dir` path option, by default
   `$XDG_STATE_HOME/<name>` when `XDG_STATE_HOME` is absolute, else
-  `~/.local/state/<name>`; the entry point resolves it. It holds `engine/`
-  and the starter's `grants/` when its setting leaves them there, and nothing
-  a tool saves for a person.
+  `~/.local/state/<name>`; the entry point resolves it and hands it to a
+  tool's context. It holds `engine/`, and nothing a tool saves for a person.
+- **`state_dir` moves the engine and nothing else.** The starter's grants
+  keep their own default, under the default state root, and move only with
+  `grants_dir`: a person who puts the engine on another disk has not asked
+  for the grants a scheduled job relies on to be looked for somewhere new.
 - **`engine install` installs the browser, and nothing else does.** A person
   runs the command line's `engine install` once: it puts the browser the
   package pins under `<state root>/engine/` and installs nothing unpinned. No
