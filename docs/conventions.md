@@ -683,19 +683,37 @@ and every entry point checks them the same way.
   what such a page loads to a rule, and it can embed other files of the disk,
   which a screenshot would then show. A static file is served on the local
   machine first; the page skill says how.
-- **`page_hosts` lists what a call may load**: host names, `*.` patterns
-  (`*.example.test`), addresses and address ranges (`192.168.0.0/16`), on any
-  port. Its default is the local machine: `localhost`, `*.localhost`,
-  `127.0.0.0/8` and `::1`. A value replaces the default, so a list says all
-  that it allows. Private-network addresses and `*.local` names are not in
-  the default: they reach every device of a network, not the page under
-  development.
-- **A host name is matched against the list before any lookup**, without
-  regard to case, and a name the list lacks is never resolved: a lookup
-  already tells a name server what was asked. `localhost` and `*.localhost`
-  resolve to the loopback address without a DNS query. A listed name is
-  allowed wherever it resolves, since a person named it; a literal address is
-  allowed when a listed address or range holds it.
+- **A URL a call names is checked before anything is loaded.** One that is no
+  URL, is not `http` or `https`, or holds a user name or a password is
+  refused as `invalid_argument`; one whose host is outside the rule is
+  refused as `forbidden` (below).
+- **`page_hosts` lists what a call may load**, in at most 50 entries, each a
+  host name (`staging.example.test`), a `*.` pattern (`*.example.test`), an
+  address (`192.168.1.10`, `::1`) or an address range (`192.168.0.0/16`,
+  `fd00::/8`), on any port. A pattern holds every name under the one it
+  names, and not that name itself. Its default is the local machine:
+  `localhost`, `*.localhost`, `127.0.0.0/8` and `::1`. A value replaces the
+  default, so a list says all that it allows. Private-network addresses and
+  `*.local` names are not in the default: they reach every device of a
+  network, not the page under development.
+- **An entry that is none of these refuses every call**, as
+  `invalid_argument` naming the entry: a URL, a host with a port, a lone
+  `*`. A list that dropped what it could not read would allow less than a
+  person wrote, and one that guessed would allow more. No entry stands for
+  every name: a tool that loads whatever URL a model writes is the way out
+  the rule exists to close.
+- **A host is compared in the form a URL gives it**: in lower case, an
+  international name in its ASCII form, and an address in its canonical form
+  however it was written (`127.1` and `2130706433` are `127.0.0.1`, and an
+  IPv4 address mapped into IPv6 is that IPv4 address). A spelling then never
+  slips past the list.
+- **A host name is matched against the list before any lookup**, and a name
+  the list lacks is never resolved: a lookup already tells a name server what
+  was asked. `localhost` and `*.localhost` resolve to the loopback address
+  without a DNS query. A listed name is allowed wherever it resolves, since a
+  person named it. A literal address is allowed when a listed address or
+  range holds it, and a name is never allowed for the address it resolves
+  to.
 - **Every request of a call is held to the rule**, not its first URL alone:
   the navigation, each hop of a redirect, frames, subresources, WebSockets
   and what a worker requests. A request outside the rule is never sent. The
