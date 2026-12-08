@@ -21,6 +21,23 @@ export {
   type GrantMatch,
   type GrantRefusal,
 } from "./grant"
+export {
+  BROWSER_NAME,
+  BROWSER_REVISION,
+  BROWSER_VERSION,
+  ENGINE_PLATFORMS,
+  LIBRARY_NAME,
+  LIBRARY_VERSION,
+} from "./engine/pin"
+export { installEngine, type InstallOptions } from "./engine/install"
+export {
+  enginePaths,
+  readEngineState,
+  type EnginePaths,
+  type EnginePlatform,
+  type EngineRecord,
+  type EngineState,
+} from "./engine/state"
 export { isWithin } from "./paths"
 export {
   DEFAULT_PAGE_HOSTS,
