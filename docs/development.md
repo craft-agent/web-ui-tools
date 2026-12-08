@@ -61,6 +61,29 @@ A tool adds what a grant can also limit by declaring `bounds` and giving
 (`prefix`); see the
 [conventions](conventions.md#writes-no-one-is-there-to-approve).
 
+## Loading a page
+
+A tool that needs a page calls the one loader, `loadPages` in
+`src/core/page/load.ts`, and starts no browser itself. It gives the loads (a
+URL, a viewport, a color scheme) and the steps to run on each page once it is
+ready, and reads their results: the page stays in the driver's process. The
+loader refuses a URL outside `page_hosts` before anything runs, and without a
+usable engine it starts nothing and says which command installs it.
+
+No test of `pnpm test` starts a browser: the loader is tested against a fake
+driver, and the driver against a fake library. The check in the real browser
+is apart, and needs the engine ([`engine.md`](engine.md)) and the built files:
+
+```sh
+pnpm run build
+node dist/cli.js engine install   # once
+pnpm run check:engine             # exits 2 when the engine is not installed
+```
+
+A change to the pin (`engine/package.json`, then `pnpm run engine:lock`, then
+the browser's revision and version in `src/core/engine/pin.ts`) is followed
+by that check, since the browser moves with it.
+
 ## Layout
 
 - `src/project.ts` — the package's name, tool ID prefix, setting prefix,

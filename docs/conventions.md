@@ -596,6 +596,14 @@ and every entry point checks them the same way.
   against a fake of that program on `PATH`.
 - A test file stays within about 300 lines, split by topic
   (`<name>.<topic>.test.ts`), so one commit can carry a change and its test.
+- **One check runs the real browser, outside `pnpm test`.**
+  `pnpm run check:engine` loads pages it serves itself through the loader,
+  the built driver and the installed engine, and checks what comes back: what
+  a page asked for outside the rule was blocked and reached no server, no
+  WebRTC packet arrived, and no browser process or scratch file is left.
+  Without the engine it says it did not run, and exits 2. A workflow installs
+  the engine and runs it on macOS and on Linux when what it covers changes;
+  it downloads the browser, so it is not among the required checks.
 
 ## Neutral by default
 
