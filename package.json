@@ -43,6 +43,7 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
+    "check:engine": "node scripts/check-engine.mjs",
     "engine:lock": "npm install --package-lock-only --ignore-scripts --no-audit --no-fund --prefix engine",
     "manifests": "node scripts/manifests.mjs",
     "manifests:check": "node scripts/manifests.mjs --check",

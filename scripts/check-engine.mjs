@@ -1,0 +1,278 @@
+// Loads pages this script serves itself in the real browser, through the page
+// loader and the built driver, and checks what comes back. It is no part of
+// `pnpm test`: it needs the engine a person installs (`engine install`) and the
+// built files (`pnpm run build`). Exit 0: every check passed. 1: one failed.
+// 2: not run, since the engine or the build is missing.
+import { execFileSync } from "node:child_process"
+import dgram from "node:dgram"
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
+import http from "node:http"
+import { homedir, tmpdir } from "node:os"
+import { dirname, isAbsolute, join, resolve } from "node:path"
+import { fileURLToPath, pathToFileURL } from "node:url"
+import { build } from "esbuild"
+
+const ROOT = fileURLToPath(new URL("..", import.meta.url))
+const NAME = "web-ui-tools"
+const CLI = "web-ui-tools-cli"
+const EXIT_FAILED = 1
+const EXIT_NOT_RUN = 2
+/** How much of a load's JSON a failed check shows. */
+const DETAIL_LIMIT = 300
+/** A host no rule of this check holds; nothing is ever asked to resolve it. */
+const OUTSIDE = "outside.test"
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+const ONE_PIXEL = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  "base64",
+)
+
+const failures = []
+function check(what, passed, detail = "") {
+  console.log(`${passed ? "ok    " : "FAILED"} ${what}${passed || detail === "" ? "" : `: ${detail}`}`)
+  if (!passed) failures.push(what)
+}
+
+function notRun(reason) {
+  console.error(`not run: ${reason}`)
+  process.exit(EXIT_NOT_RUN)
+}
+
+/** The state directory: `--state-dir`, else the setting's variable, else its default. */
+function stateDir(argv, env) {
+  const flag = argv.indexOf("--state-dir")
+  const given = flag === -1 ? env.WEB_UI_TOOLS_STATE_DIR : argv[flag + 1]
+  if (given) return resolve(given)
+  const stateHome =
+    env.XDG_STATE_HOME && isAbsolute(env.XDG_STATE_HOME) ? env.XDG_STATE_HOME : join(homedir(), ".local", "state")
+  return join(stateHome, NAME)
+}
+
+const listen = (server) => new Promise((done) => server.listen(0, "127.0.0.1", () => done(server.address().port)))
+
+/** The page under check: it asks for things inside and outside the rule in every way a page can. */
+function page(outside) {
+  return `<!doctype html><title>checked page</title>
+<style>body{margin:0}.tall{height:3000px}</style>
+<a href="#one" id="one">one</a> <button id="two">two</button>
+<img src="/ok.png" alt="ok"><img src="/missing.png" alt="missing"><img src="http://${outside}/img.png" alt="outside">
+<div class="tall"></div><img loading="lazy" src="/lazy.png" alt="lazy">
+<script>
+  console.error("page says error")
+  setTimeout(() => { throw new Error("page threw") }, 0)
+  fetch("http://${outside}/fetch").catch(() => {})
+  fetch("https://secure.test/x").catch(() => {})
+  try { new WebSocket("ws://${outside}/ws") } catch {}
+  try { new SharedWorker("/shared.js") } catch {}
+  new Worker("/worker.js")
+  window.candidates = async (port) => {
+    if (typeof RTCPeerConnection === "undefined") return 0
+    const connection = new RTCPeerConnection({ iceServers: [{ urls: "stun:127.0.0.1:" + port }] })
+    connection.createDataChannel("x")
+    let found = 0
+    connection.onicecandidate = (event) => { if (event.candidate) found += 1 }
+    await connection.setLocalDescription(await connection.createOffer())
+    await new Promise((done) => setTimeout(done, 2000))
+    return found
+  }
+</script>`
+}
+
+function serve(outside) {
+  return http.createServer((request, response) => {
+    const script = (source) => {
+      response.setHeader("content-type", "text/javascript")
+      response.end(source)
+    }
+    if (request.url === "/") {
+      response.setHeader("content-type", "text/html")
+      response.end(page(outside))
+    } else if (request.url === "/shared.js") script(`fetch("http://${outside}/from-shared").catch(() => {})`)
+    else if (request.url === "/worker.js") script(`fetch("http://${outside}/from-worker").catch(() => {})`)
+    else if (request.url === "/redirect") {
+      response.statusCode = 302
+      response.setHeader("location", `http://${outside}/landed`)
+      response.end()
+    } else if (request.url === "/ok.png" || request.url === "/lazy.png") {
+      response.setHeader("content-type", "image/png")
+      response.end(ONE_PIXEL)
+    } else {
+      response.statusCode = 404
+      response.end("not here")
+    }
+  })
+}
+
+/** How many browser processes still name the directory on their command line. */
+function browsersOf(directory) {
+  try {
+    return execFileSync("pgrep", ["-f", directory], { encoding: "utf8" }).split("\n").filter(Boolean).length
+  } catch (error) {
+    // pgrep exits 1 when nothing matches; anything else means it could not look.
+    return error.status === 1 ? 0 : undefined
+  }
+}
+
+if (!existsSync(join(ROOT, "dist", "driver.js"))) notRun("dist/driver.js is missing; run pnpm run build.")
+
+const bundleDir = mkdtempSync(join(tmpdir(), "check-engine-"))
+const reached = []
+const packets = []
+const outsideServer = http.createServer((request, response) => {
+  reached.push(request.url)
+  response.end("outside")
+})
+const stun = dgram.createSocket("udp4")
+stun.on("message", (message) => packets.push(message.length))
+let insideServer
+
+try {
+  await build({
+    entryPoints: [join(ROOT, "src", "core", "page", "load.ts")],
+    bundle: true,
+    platform: "node",
+    format: "esm",
+    outfile: join(bundleDir, "load.mjs"),
+    logLevel: "silent",
+  })
+  const { loadPages } = await import(pathToFileURL(join(bundleDir, "load.mjs")).href)
+
+  const outsidePort = await listen(outsideServer)
+  await new Promise((done) => stun.bind(0, "127.0.0.1", done))
+  insideServer = serve(`${OUTSIDE}:${outsidePort}`)
+  const insidePort = await listen(insideServer)
+  const origin = `http://localhost:${insidePort}`
+
+  const context = {
+    cwd: ROOT,
+    ownDir: ROOT,
+    stateDir: stateDir(process.argv.slice(2), process.env),
+    options: {},
+    runtime: { cli: CLI, env: process.env },
+  }
+  const viewport = { width: 800, height: 600 }
+  const loads = [
+    {
+      id: "page",
+      url: `${origin}/`,
+      viewport,
+      colorScheme: "light",
+      steps: [
+        {
+          kind: "evaluate",
+          script: "() => ({ title: document.title, lazy: document.images[3].naturalWidth, y: window.scrollY })",
+        },
+        { kind: "evaluate", script: "(port) => window.candidates(port)", arg: stun.address().port },
+        {
+          kind: "tab",
+          max: 5,
+          script: "() => ({ id: document.activeElement?.id ?? null, done: document.activeElement === document.body })",
+        },
+        { kind: "screenshot", name: "page" },
+      ],
+    },
+    { id: "redirect", url: `${origin}/redirect`, viewport, colorScheme: "light" },
+  ]
+
+  let scratch
+  await loadPages(context, { loads }, (pages) => {
+    if (!pages.available) notRun(`the engine is ${pages.status}; run: ${pages.command}`)
+    console.log(`browser ${pages.browserVersion}`)
+    const [main, redirect] = pages.loads
+    const blocked = (host, port) => main.blocked.find((entry) => entry.host === host && entry.port === port)
+    const outside = blocked(OUTSIDE, outsidePort)
+    const [facts, candidates, walk, shot] = main.steps
+
+    check(
+      "the page loads",
+      main.outcome === "loaded" && main.status === 200,
+      JSON.stringify(main).slice(0, DETAIL_LIMIT),
+    )
+    check(
+      "its console error is handed back",
+      main.console.some((entry) => entry.text === "page says error"),
+    )
+    check(
+      "its uncaught error is handed back",
+      main.page_errors.includes("page threw"),
+      JSON.stringify(main.page_errors),
+    )
+    check(
+      "a missing image is an HTTP failure, not a blocked request",
+      main.http_failures.some((entry) => entry.url.endsWith("/missing.png") && entry.status === 404),
+      JSON.stringify(main.http_failures),
+    )
+    check(
+      "an image, a fetch, a WebSocket, a worker and a shared worker outside the rule are blocked",
+      outside !== undefined &&
+        outside.count >= 5 &&
+        ["fetch", "image", "websocket"].every((kind) => outside.kinds.includes(kind)),
+      JSON.stringify(main.blocked),
+    )
+    check("an https request outside the rule is blocked", blocked("secure.test", 443) !== undefined)
+    check(
+      "no request outside the rule is a failed request",
+      main.failed_requests.every((entry) => !entry.url.includes(OUTSIDE)),
+    )
+    check(
+      "a script is evaluated in the page, after lazy content loaded and the page scrolled back",
+      facts?.ok && facts.value.title === "checked page" && facts.value.lazy === 1 && facts.value.y === 0,
+      JSON.stringify(facts),
+    )
+    check("WebRTC gathers no candidate", candidates?.ok && candidates.value === 0, JSON.stringify(candidates))
+    check(
+      "Tab walks the focus stops and stops when told",
+      walk?.ok && walk.presses === 3 && walk.values.map((value) => value.id).join() === "one,two,",
+      JSON.stringify(walk),
+    )
+    const image = shot?.ok ? readFileSync(shot.path) : Buffer.alloc(0)
+    check(
+      "a screenshot of the whole page is in the scratch directory",
+      shot?.ok &&
+        shot.width === viewport.width &&
+        shot.height > viewport.height &&
+        image.subarray(0, 8).equals(PNG_SIGNATURE),
+      JSON.stringify(shot),
+    )
+    if (shot?.ok) scratch = dirname(shot.path)
+    check(
+      "a page that redirects outside the rule is not loaded",
+      redirect.outcome === "redirect_blocked" && redirect.blocked.some((entry) => entry.host === OUTSIDE),
+      JSON.stringify(redirect).slice(0, DETAIL_LIMIT),
+    )
+  })
+
+  check("the server outside the rule was never reached", reached.length === 0, JSON.stringify(reached))
+  check("no WebRTC packet arrived", packets.length === 0, `${packets.length} packets`)
+  check("the scratch directory is gone", scratch !== undefined && !existsSync(scratch), String(scratch))
+  const left = scratch === undefined ? undefined : browsersOf(scratch)
+  if (left === undefined) console.log("skip   no browser process is left (pgrep is not available)")
+  else check("no browser process is left", left === 0, `${left} processes`)
+
+  let refusal
+  try {
+    await loadPages(
+      context,
+      { loads: [{ id: "outside", url: `http://${OUTSIDE}/`, viewport, colorScheme: "light" }] },
+      () => {},
+    )
+  } catch (error) {
+    refusal = error
+  }
+  check(
+    "a URL outside the rule refuses the call before anything runs",
+    refusal?.code === "forbidden" && refusal.details?.reason === "host_not_allowed",
+    String(refusal),
+  )
+} finally {
+  insideServer?.close()
+  outsideServer.close()
+  stun.close()
+  rmSync(bundleDir, { recursive: true, force: true })
+}
+
+if (failures.length > 0) {
+  console.error(`${failures.length} failed.`)
+  process.exit(EXIT_FAILED)
+}
+console.log("The engine loads pages and holds them to the rule.")
