@@ -25,6 +25,7 @@
         "WEB_UI_TOOLS_UNATTENDED",
         "WEB_UI_TOOLS_GRANTS_DIR",
         "WEB_UI_TOOLS_STATE_DIR",
+        "WEB_UI_TOOLS_PAGE_HOSTS",
         "WEB_UI_TOOLS_GRANT_KEY",
         "XDG_STATE_HOME"
       ]
