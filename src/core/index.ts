@@ -33,6 +33,7 @@ export {
   ruleHolds,
   type HostRule,
 } from "./page/hosts"
+export { checkPageUrl } from "./page/url"
 export { ANY_TARGET, writeTargets } from "./targets"
 export {
   REQUIRES_USER_INTERACTION,
