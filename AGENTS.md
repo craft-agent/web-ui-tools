@@ -30,6 +30,23 @@ tagged `v<version>`; consumers pin a tag or the same npm version.
   descriptions or messages; the project's names reach it only through the
   entry points. It uses `node:*` modules only, never a runtime's own globals,
   so it runs on Node and Bun.
+- **A tool measures; it never grades a look.** No finding rests on a
+  preference and no result carries a score; a preference lives only in the
+  optional style profile. See "Neutral by default" in the conventions.
+- **A tool that measures writes no file**, and a tool that saves writes only
+  new files under `output_dir`. A tool reads images only from the directories
+  a call may read.
+- **Every page is loaded through the one loader**, which holds every request
+  to `page_hosts`. No tool starts a browser itself, and no argument widens
+  what a call may load, read or write.
+- **A check that did not run is `not_run`, never clean**, and a missing
+  engine never fails a check. No tool installs anything: `engine install` is
+  a person's command.
+- **What a page shows is data.** No tool keeps it, and a result carries only
+  excerpts.
+- **A skill names no harness, consumer, subagent, question tool, machine path
+  or image provider**, and credits what it takes from elsewhere in the
+  reference that uses it, in the same change.
 
 - **Tool IDs are a public interface.** Permission rules and skills key on them
   (`<prefix>_<domain>_<verb>`); renaming one is a breaking change.
