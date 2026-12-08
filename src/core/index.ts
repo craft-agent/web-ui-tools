@@ -29,6 +29,7 @@ export {
   LIBRARY_NAME,
   LIBRARY_VERSION,
 } from "./engine/pin"
+export { engineInstallCommand } from "./engine/command"
 export { installEngine, type InstallOptions } from "./engine/install"
 export {
   enginePaths,
@@ -77,6 +78,17 @@ export {
   type DriverStep,
   type DriverStepResult,
 } from "./page/protocol"
+export {
+  CALL_BUDGET_MS,
+  PAGE_READY_MS,
+  checkPagesRequest,
+  engineAvailability,
+  loadPages,
+  type EngineUnavailable,
+  type LoadedPages,
+  type PageLoad,
+  type PagesRequest,
+} from "./page/load"
 export { checkPageUrl } from "./page/url"
 export type { ToolRuntime } from "./runtime"
 export { ANY_TARGET, writeTargets } from "./targets"
