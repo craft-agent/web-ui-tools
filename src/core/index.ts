@@ -22,6 +22,17 @@ export {
   type GrantRefusal,
 } from "./grant"
 export { isWithin } from "./paths"
+export {
+  DEFAULT_PAGE_HOSTS,
+  MAX_PAGE_HOSTS,
+  PAGE_HOSTS_OPTION,
+  hostRuleOf,
+  isLoopbackName,
+  normalizeHost,
+  parseHostRule,
+  ruleHolds,
+  type HostRule,
+} from "./page/hosts"
 export { ANY_TARGET, writeTargets } from "./targets"
 export {
   REQUIRES_USER_INTERACTION,
