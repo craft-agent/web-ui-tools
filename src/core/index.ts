@@ -78,6 +78,7 @@ export {
   type DriverStepResult,
 } from "./page/protocol"
 export { checkPageUrl } from "./page/url"
+export type { ToolRuntime } from "./runtime"
 export { ANY_TARGET, writeTargets } from "./targets"
 export {
   REQUIRES_USER_INTERACTION,
