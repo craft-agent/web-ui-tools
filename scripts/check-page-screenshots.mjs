@@ -1,0 +1,175 @@
+/** The lines of `check-page.mjs` for `webui_screenshot_create`, called the way the Hermes plugin calls a tool that writes. */
+import { createHash } from "node:crypto"
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { basename, dirname, join } from "node:path"
+import { TALL_HEIGHT } from "./check-page-fixtures.mjs"
+import { DESKTOP, TOUCH, only, runCli } from "./check-page-call.mjs"
+import { ROOT, check, notRun } from "./check-shared.mjs"
+
+/** The tool a call runs. */
+const TOOL = "webui_screenshot_create"
+/** The read tool a read-only command line still lists. */
+const READ_TOOL = "webui_page_read"
+/** How tall a screenshot is at most: a copy of `MAX_SCREENSHOT_HEIGHT` in `src/core/page/protocol.ts`, which a plain script cannot import. */
+const MAX_HEIGHT = 16_384
+/** Where a PNG's header gives its width and its height. */
+const PNG_WIDTH_OFFSET = 16
+const PNG_HEIGHT_OFFSET = 20
+/** The folder a call that is refused must not leave in the state directory. */
+const REFUSED_FOLDER = "screenshots-refused"
+
+const modeOf = (path) => statSync(path).mode & 0o777
+const digestOf = (path) => createHash("sha256").update(readFileSync(path)).digest("hex")
+const widthOf = (path) => readFileSync(path).readUInt32BE(PNG_WIDTH_OFFSET)
+const heightOf = (path) => readFileSync(path).readUInt32BE(PNG_HEIGHT_OFFSET)
+const manifestOf = (result) => JSON.parse(readFileSync(result.manifest, "utf8"))
+/** What a folder's files hold and when they were written, by path. */
+const snapshotOf = (result) =>
+  JSON.stringify(
+    [...result.files.map(({ path }) => path), result.manifest].map((path) => [
+      path,
+      digestOf(path),
+      statSync(path).mtimeMs,
+    ]),
+  )
+
+/**
+ * The call the Hermes plugin makes: `target` first, whose `pin` the `run` that follows is given, with the same
+ * arguments on standard input and the same settings as flags. A call `target` refuses is never run.
+ */
+async function callTool(flags, input) {
+  const args = [TOOL, "--cwd", ROOT, ...flags]
+  const { json: target } = await runCli(["target", ...args], JSON.stringify(input))
+  if (target.refused !== undefined) return { status: 0, refused: target.refused }
+  if (typeof target.pin !== "string") throw new Error(`target gave no pin: ${JSON.stringify(target)}`)
+  const { status, json } = await runCli(["run", ...args, `--pin=${target.pin}`], JSON.stringify(input))
+  return { status, resources: target.resources, ...json }
+}
+
+/** The result of a call that saved, or the end of the run when the engine is not there. */
+async function shoot(flags, pages, viewports, colorSchemes) {
+  const { status, result, error, refused } = await callTool(flags, { pages, viewports, color_schemes: colorSchemes })
+  const failure = refused ?? error
+  if (failure?.details?.action === "engine_install") notRun(failure.message)
+  if (status !== 0 || result === undefined) throw new Error(`The command failed: ${JSON.stringify(failure)}`)
+  return result
+}
+
+/** Prints the lines for the screenshot tool. */
+export async function checkScreenshots(dir, origin) {
+  const output = mkdtempSync(join(tmpdir(), "web-ui-shots-"))
+  const emptyState = mkdtempSync(join(tmpdir(), "web-ui-no-engine-"))
+  const flags = ["--state-dir", dir, "--output-dir", output]
+  const refusedDir = join(dir, REFUSED_FOLDER)
+  const pageOf = (name) => ({ name, url: `${origin}/${name}` })
+  try {
+    const first = await shoot(flags, [pageOf("scheme"), pageOf("clean")], [DESKTOP, TOUCH], ["light", "dark"])
+    const expected = ["scheme", "clean"].flatMap((page) =>
+      [DESKTOP, TOUCH].flatMap((viewport) => ["light", "dark"].map((scheme) => `${page}-${viewport}-${scheme}.png`)),
+    )
+    const manifest = manifestOf(first)
+    const paths = first.files.map(({ path }) => path)
+    const screenshots = join(output, "screenshots")
+    check(
+      "two pages at two viewports in both color schemes give eight PNG files in one new folder, each as wide as its viewport, and a manifest that lists them",
+      only(
+        paths.map((path) => basename(path)),
+        expected,
+      ) &&
+        paths.every((path) => dirname(path) === first.folder) &&
+        dirname(first.folder) === screenshots &&
+        first.files.every(({ path, viewport }) => widthOf(path) === parseInt(viewport, 10)) &&
+        only(
+          manifest.files.map(({ file }) => file),
+          expected,
+        ) &&
+        first.manifest === join(first.folder, "screenshots.json"),
+      JSON.stringify({ folder: first.folder, files: paths.map((path) => basename(path)), not_run: first.not_run }),
+    )
+    check(
+      "the folders are mode 700 and the files and the manifest mode 600",
+      [output, screenshots, first.folder].every((path) => modeOf(path) === 0o700) &&
+        [...paths, first.manifest].every((path) => modeOf(path) === 0o600),
+      JSON.stringify(
+        [output, screenshots, first.folder, ...paths].map((path) => [basename(path), modeOf(path).toString(8)]),
+      ),
+    )
+    const digest = (scheme) => digestOf(join(first.folder, `scheme-${DESKTOP}-${scheme}.png`))
+    check(
+      "a page that honors the color scheme gives different bytes in light and dark",
+      digest("light") !== digest("dark"),
+    )
+
+    const before = snapshotOf(first)
+    const tall = await shoot(flags, [pageOf("tall")], [DESKTOP], ["light"])
+    const [file] = tall.files
+    const [entry] = manifestOf(tall).files
+    check(
+      "a page 20,000 pixels tall is saved 16,384 pixels high and cut, in the result and in the manifest",
+      TALL_HEIGHT > MAX_HEIGHT &&
+        tall.files.length === 1 &&
+        file.height === MAX_HEIGHT &&
+        file.cut === true &&
+        heightOf(file.path) === MAX_HEIGHT &&
+        entry.height === MAX_HEIGHT &&
+        entry.cut === true,
+      JSON.stringify({ file, entry }),
+    )
+    check(
+      "a second call makes another folder and leaves the first one's files as they were",
+      tall.folder !== first.folder && dirname(tall.folder) === screenshots && snapshotOf(first) === before,
+      JSON.stringify({ first: first.folder, second: tall.folder }),
+    )
+
+    const redirected = await shoot(flags, [pageOf("clean"), pageOf("redirect")], [DESKTOP], ["light"])
+    check(
+      "a page that redirects to a host outside the rule is not_run as redirect_blocked, and the other page is saved",
+      redirected.files.length === 1 &&
+        redirected.files[0].page === "clean" &&
+        redirected.not_run.length === 1 &&
+        redirected.not_run[0].reason === "redirect_blocked" &&
+        redirected.not_run[0].page === "redirect",
+      JSON.stringify({ files: redirected.files, not_run: redirected.not_run }),
+    )
+
+    const refusedFlags = ["--state-dir", dir, "--output-dir", refusedDir]
+    const refused = await callTool(refusedFlags, { pages: [pageOf("clean")] })
+    const run = await runCli(
+      ["run", TOOL, "--cwd", ROOT, ...refusedFlags],
+      JSON.stringify({ pages: [pageOf("clean")] }),
+    )
+    check(
+      "an output directory inside the state directory is refused as forbidden and nothing is written",
+      refused.refused?.code === "forbidden" && run.json.error?.code === "forbidden" && !existsSync(refusedDir),
+      JSON.stringify({ target: refused.refused, run: run.json.error }),
+    )
+
+    const missing = await runCli(
+      ["run", TOOL, "--cwd", ROOT, "--state-dir", emptyState, "--output-dir", output],
+      JSON.stringify({ pages: [pageOf("clean")] }),
+    )
+    const { error } = missing.json
+    check(
+      "with a state directory that holds no engine the call is refused as not_found with the command",
+      error?.code === "not_found" &&
+        error.details?.engine_status === "missing" &&
+        typeof error.details?.command === "string" &&
+        error.details.command.includes("engine install") &&
+        error.message.includes(error.details.command),
+      JSON.stringify(error),
+    )
+
+    const listed = async (...extra) => (await runCli(["list", ...extra])).json.map(({ id }) => id)
+    const readOnly = await listed("--read-only")
+    check(
+      "with --read-only the command line does not list the screenshot tool and still lists the read tool",
+      !readOnly.includes(TOOL) && readOnly.includes(READ_TOOL),
+      JSON.stringify(readOnly),
+    )
+  } finally {
+    rmSync(output, { recursive: true, force: true })
+    rmSync(emptyState, { recursive: true, force: true })
+    rmSync(refusedDir, { recursive: true, force: true })
+  }
+}

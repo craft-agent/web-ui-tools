@@ -17,24 +17,26 @@ export const TOUCH = `${PHONE}-touch`
 /** The checks a page that ran them all lists, in the order of a report. */
 const CHECKS = ["overflow", "accessibility", "focus", "errors", "requests", "images"]
 
-/** Calls the command line with one `check` call; gives its exit status with the JSON it printed. */
-export function call(dir, pages, viewports) {
-  const input = { method: "check", pages, viewports, color_schemes: ["light"], ignore_console: [IGNORED] }
+/** Runs the built command line with the arguments and the text on standard input; gives its exit status with the JSON it printed. */
+export function runCli(args, stdin = "") {
   return new Promise((resolve, reject) => {
-    const child = execFile(
-      process.execPath,
-      [CLI, "run", TOOL, "--cwd", ROOT, "--state-dir", dir],
-      (error, stdout, stderr) => {
-        try {
-          resolve({ status: error?.code ?? 0, ...JSON.parse(stdout) })
-        } catch {
-          reject(error ?? new Error(`The command did not give a JSON result: ${stderr}`))
-        }
-      },
-    )
+    const child = execFile(process.execPath, [CLI, ...args], (error, stdout, stderr) => {
+      try {
+        resolve({ status: error?.code ?? 0, json: JSON.parse(stdout) })
+      } catch {
+        reject(error ?? new Error(`The command did not give a JSON result: ${stderr}`))
+      }
+    })
     child.stdin.on("error", reject)
-    child.stdin.end(JSON.stringify(input))
+    child.stdin.end(stdin)
   })
+}
+
+/** Calls the command line with one `check` call; gives its exit status with the JSON it printed. */
+export async function call(dir, pages, viewports) {
+  const input = { method: "check", pages, viewports, color_schemes: ["light"], ignore_console: [IGNORED] }
+  const { status, json } = await runCli(["run", TOOL, "--cwd", ROOT, "--state-dir", dir], JSON.stringify(input))
+  return { status, ...json }
 }
 
 /** The report of the named pages of the server at `origin`, or the end of the run when the engine is not there. */

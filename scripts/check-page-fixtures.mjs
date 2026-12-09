@@ -47,6 +47,11 @@ const FOCUS_LINK = '<link rel="stylesheet" href="/focus.css">'
 export const MAX_STOPS = 60
 /** How many links the page with more stops than a walk visits has. */
 export const MANY_STOPS = MAX_STOPS + 10
+/** How tall the tall page is in pixels, which is past the height a screenshot is cut at. */
+export const TALL_HEIGHT = 20_000
+/** The styles of a page that is white in the light scheme and black in the dark one. */
+const SCHEME_CSS =
+  "body{background:#fff;color:#000}@media (prefers-color-scheme:dark){body{background:#000;color:#fff}}"
 /** The links of a page whose stops are all with the browser's ring: `count` of them. */
 const links = (count) => Array.from({ length: count }, (_, index) => `<a href="#">Link ${index + 1}</a>`).join("\n")
 /** The styles of the focus pages: each case turns the outline off and, in some, shows focus another way. */
@@ -141,10 +146,16 @@ export function serve(lazyRequests) {
     "/policy-focus": html(
       `${FOCUS_LINK}<a id="policy-ring" href="#">Ring</a><a id="policy-bare" class="bare" href="#">Bare</a>`,
     ),
+    "/scheme": html(`<style>${SCHEME_CSS}</style><p>Follows the color scheme</p>`),
+    "/tall": html(`<div style="height:${TALL_HEIGHT}px;background:linear-gradient(#fff,#06c)">tall</div>`),
   }
   return http.createServer((request, response) => {
     const path = request.url
-    if (Object.hasOwn(pages, path)) {
+    if (path === "/redirect") {
+      response.statusCode = 302
+      response.setHeader("location", `http://${OUTSIDE}/landed`)
+      response.end()
+    } else if (Object.hasOwn(pages, path)) {
       response.setHeader("content-type", "text/html")
       if (path.startsWith("/policy")) response.setHeader("content-security-policy", CSP)
       response.end(pages[path])
