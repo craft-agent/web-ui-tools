@@ -1,7 +1,32 @@
 /** The lines of `check-page.mjs` for overflow, errors, requests, images, frames and the checks under a strict policy. */
+import { mkdtemp, readdir, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { BROKEN_DATA } from "./check-page-fixtures.mjs"
 import { DESKTOP, PHONE, TOUCH, call, findingsOf, has, only, ranAll, reportOf } from "./check-page-call.mjs"
 import { OUTSIDE, check } from "./check-shared.mjs"
+
+/** Prints the line that shows a check writes no file: the output directory it is given is not made. */
+async function checkWritesNoFile(dir, origin) {
+  const made = await mkdtemp(join(tmpdir(), "check-page-"))
+  try {
+    const target = join(made, "missing", "out")
+    const { status, result } = await call(
+      dir,
+      [{ name: "clean", url: `${origin}/clean` }],
+      [DESKTOP],
+      ["--output-dir", target],
+    )
+    const left = await readdir(made)
+    check(
+      "the check writes no file: the output directory it was given is not made",
+      status === 0 && result?.findings.length === 0 && left.length === 0,
+      JSON.stringify({ status, findings: result?.findings, left }),
+    )
+  } finally {
+    await rm(made, { recursive: true, force: true })
+  }
+}
 
 /** Prints the lines for the pages of the checks other than accessibility and focus. */
 export async function checkPages(dir, origin, lazyRequests) {
@@ -14,6 +39,8 @@ export async function checkPages(dir, origin, lazyRequests) {
       clean.not_run.length === 0,
     JSON.stringify(clean),
   )
+
+  await checkWritesNoFile(dir, origin)
 
   const report = await reportOf(
     dir,

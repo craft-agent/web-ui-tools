@@ -32,10 +32,13 @@ export function runCli(args, stdin = "") {
   })
 }
 
-/** Calls the command line with one `check` call; gives its exit status with the JSON it printed. */
-export async function call(dir, pages, viewports) {
+/** Calls the command line with one `check` call and the flags after its own; gives its exit status with the JSON it printed. */
+export async function call(dir, pages, viewports, flags = []) {
   const input = { method: "check", pages, viewports, color_schemes: ["light"], ignore_console: [IGNORED] }
-  const { status, json } = await runCli(["run", TOOL, "--cwd", ROOT, "--state-dir", dir], JSON.stringify(input))
+  const { status, json } = await runCli(
+    ["run", TOOL, "--cwd", ROOT, "--state-dir", dir, ...flags],
+    JSON.stringify(input),
+  )
   return { status, ...json }
 }
 
