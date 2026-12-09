@@ -1,9 +1,11 @@
 # The engine
 
 The tools that load a page run a browser of the package's own: Chromium's
-headless shell, driven by [Playwright](https://playwright.dev/)'s library. A
-person installs both once, and no tool installs, downloads or updates
-anything. The page tools are not released yet; the commands on this page are.
+headless shell, driven by [Playwright](https://playwright.dev/)'s library.
+The accessibility check runs the rules of
+[axe-core](https://github.com/dequelabs/axe-core) in the page. A person
+installs all three once, and no tool installs, downloads or updates anything.
+The page tools are not released yet; the commands on this page are.
 
 ## Commands
 
@@ -14,7 +16,7 @@ package's command line
 `--state-dir <path>` when the state root is not the default.
 
 ```sh
-web-ui-tools-cli engine install   # install the pinned library and browser
+web-ui-tools-cli engine install   # install the pinned library, browser and rules
 web-ui-tools-cli engine status    # is the engine there, as this release pins it?
 ```
 
@@ -45,19 +47,32 @@ to it.
 | What                                 | From                                                                                              | Size                                            | Checked against                            |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------ |
 | `playwright-core` 1.65.2             | the npm registry                                                                                  | 14 MB unpacked                                  | the hash in the lockfile the package ships |
+| `axe-core` 4.14.1                    | the npm registry                                                                                  | 3.4 MB unpacked                                 | the hash in the lockfile the package ships |
 | Chromium headless shell 159.0.8154.6 | `cdn.playwright.dev`, which redirects to Chrome for Testing's storage at `storage.googleapis.com` | a 106 MB archive, 206 MB unpacked (macOS arm64) | its size alone                             |
 | Playwright's ffmpeg build            | `cdn.playwright.dev`                                                                              | 3 MB                                            | its size alone                             |
 
-The library is installed with `npm ci` from the package's lockfile, running
-no install script, so a copy that differs from the pinned one is refused. The
-browser is downloaded by the library's own installer, which compares the size
-it received with the size the server announced, and no hash. The ffmpeg build
-comes with that installer, and the engine does not use it.
+The library and the rules are installed with `npm ci` from the package's
+lockfile, running no install script, so a copy that differs from the pinned
+one is refused. The browser is downloaded by the library's own installer,
+which compares the size it received with the size the server announced, and
+no hash. The ffmpeg build comes with that installer, and the engine does not
+use it.
 
 A release pins one version of the library, and that version names one build
-of the browser. An install whose library names another build is refused, and
-the install ends by starting the browser once and comparing the version it
-reports with the pin.
+of the browser. It pins one version of the rules too: a newer version finds
+more on an unchanged page, so a finding moves with a release and never with
+the day of an install. An install whose library names another build, or
+whose rules are of another version, is refused, and the install ends by
+starting the browser once and comparing the version it reports with the pin.
+
+axe-core is under the
+[Mozilla Public License 2.0](https://www.mozilla.org/MPL/2.0/). The package
+ships no file of it: the registry's copy comes with its own licence and
+notice, and the accessibility check reads its script from the engine.
+
+An engine that an earlier release installed without the rules reads as
+`needs reinstall`, and `engine install` brings it up to the pin without
+downloading the browser again.
 
 ## Where it lives
 
@@ -67,6 +82,7 @@ Under the `state_dir` [setting](settings.md), by default
 ```text
 <state root>/engine/
   node_modules/playwright-core/   the library
+  node_modules/axe-core/          the accessibility rules
   browsers/                       the browser, as the library's installer lays it out
   engine.json                     the record: what was installed, for which platform, under which Node
 ```

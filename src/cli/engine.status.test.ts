@@ -6,6 +6,8 @@ import {
   BROWSER_VERSION,
   LIBRARY_NAME,
   LIBRARY_VERSION,
+  RULES_NAME,
+  RULES_VERSION,
   enginePaths,
   type EngineRecord,
 } from "../core"
@@ -36,7 +38,7 @@ describe("engine status", () => {
     const run = await status(stateDir)
     expect(run.code).toBe(EXIT_OK)
     expect(run.stdout).toBe(
-      `engine: ready (${LIBRARY_NAME} ${LIBRARY_VERSION}, Chromium headless shell ${BROWSER_VERSION})\ndirectory: ${enginePaths(stateDir).dir}\nnode: ${record.node}\n`,
+      `engine: ready (${LIBRARY_NAME} ${LIBRARY_VERSION}, Chromium headless shell ${BROWSER_VERSION}, ${RULES_NAME} ${RULES_VERSION})\ndirectory: ${enginePaths(stateDir).dir}\nnode: ${record.node}\n`,
     )
     expect(run.stderr).toBe("")
   })
@@ -85,7 +87,28 @@ describe("engine status of an engine that needs a reinstall", () => {
     await writeFile(enginePaths(stateDir).record, "not json")
     const run = await status(stateDir)
     expect(run.code).toBe(EXIT_FAILED)
-    expect(run.stdout).toBe(reinstall("its record cannot be read", stateDir))
+    expect(run.stdout).toBe(reinstall("its record is not one this release reads", stateDir))
+  })
+
+  test("a record an earlier release wrote", async () => {
+    const stateDir = await readyEngine()
+    await writeFile(enginePaths(stateDir).record, JSON.stringify({ record_version: 1 }))
+    const run = await status(stateDir)
+    expect(run.code).toBe(EXIT_FAILED)
+    expect(run.stdout).toBe(reinstall("its record is not one this release reads", stateDir))
+  })
+
+  test("another rules version, or none", async () => {
+    const stateDir = await readyEngine()
+    const manifest = join(enginePaths(stateDir).rules, "package.json")
+    await writeFile(manifest, JSON.stringify({ name: RULES_NAME, version: "4.0.0" }))
+    expect((await status(stateDir)).stdout).toBe(
+      reinstall(`found ${RULES_NAME} 4.0.0; this release pins ${RULES_VERSION}`, stateDir),
+    )
+    await rm(manifest)
+    const run = await status(stateDir)
+    expect(run.code).toBe(EXIT_FAILED)
+    expect(run.stdout).toBe(reinstall(`found ${RULES_NAME} unknown; this release pins ${RULES_VERSION}`, stateDir))
   })
 
   test("another library version, or none", async () => {

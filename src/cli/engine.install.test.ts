@@ -22,7 +22,7 @@ describe("engine install", () => {
     const { run, fake, stateDir } = await install()
     expect(run.code).toBe(EXIT_OK)
     expect(run.stdout).toBe(
-      `The engine is ready: ${LIBRARY_NAME} ${LIBRARY_VERSION} with Chromium headless shell ${BROWSER_VERSION} in ${enginePaths(stateDir).dir}.\n`,
+      `The engine is ready: ${LIBRARY_NAME} ${LIBRARY_VERSION} with Chromium headless shell ${BROWSER_VERSION} and ${RULES_NAME} ${RULES_VERSION} in ${enginePaths(stateDir).dir}.\n`,
     )
     expect(run.stderr).toBe(
       `Installing ${LIBRARY_NAME} ${LIBRARY_VERSION} and ${RULES_NAME} ${RULES_VERSION} from the pinned lockfile…\nInstalling Chromium headless shell ${BROWSER_VERSION}…\nStarting the browser once…\n`,
