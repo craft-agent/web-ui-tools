@@ -16,10 +16,7 @@ on:
       - src/core/runner.ts
       - src/cli/**
       - scripts/build.mjs
-      - scripts/check-engine.mjs
-      - scripts/check-page.mjs
-      - scripts/check-page-fixtures.mjs
-      - scripts/check-shared.mjs
+      - scripts/check-*.mjs
       - .github/workflows/engine.yml
   pull_request:
     branches: [main]
@@ -32,10 +29,7 @@ on:
       - src/core/runner.ts
       - src/cli/**
       - scripts/build.mjs
-      - scripts/check-engine.mjs
-      - scripts/check-page.mjs
-      - scripts/check-page-fixtures.mjs
-      - scripts/check-shared.mjs
+      - scripts/check-*.mjs
       - .github/workflows/engine.yml
   workflow_dispatch:
 
