@@ -71,14 +71,31 @@ loader refuses a URL outside `page_hosts` before anything runs, and without a
 usable engine it starts nothing and says which command installs it.
 
 No test of `pnpm test` starts a browser: the loader is tested against a fake
-driver, and the driver against a fake library. The check in the real browser
-is apart, and needs the engine ([`engine.md`](engine.md)) and the built files:
+driver, the driver against a fake library, and a page tool against the fake
+driver's replies. The checks in the real browser are apart, and need the
+engine ([`engine.md`](engine.md)) and the built files:
 
 ```sh
 pnpm run build
 node dist/cli.js engine install   # once
-pnpm run check:engine             # exits 2 when the engine is not installed
+pnpm run check:engine             # the loader; exits 2 when the engine is not installed
+pnpm run check:page               # the page tools, on pages the script serves
 ```
+
+## Adding a check to the page check
+
+A check of `webui_page_read` is one module in `src/core/page/checks/`, listed
+in `checks/index.ts` and named in `PAGE_CHECKS`. It says whether it needs the
+ready page, gives the steps it wants run there, and makes findings of their
+results and of what the load showed.
+
+A script a check has evaluated in the page runs in the page's own world and
+under its Content-Security-Policy: it builds no code from text, adds no
+element, and leaves the page as it found it. What it returns is the page's
+data, so the check reads it against a schema with bounds, and a value it does
+not read makes the check `not_run` for that load. Such a script has no test in
+`pnpm test`; add a page with the fault and one without it to
+`scripts/check-page.mjs`, and run `pnpm run check:page`.
 
 A change to the pin (`engine/package.json`, then `pnpm run engine:lock`, then
 the browser's revision and version in `src/core/engine/pin.ts`) is followed
