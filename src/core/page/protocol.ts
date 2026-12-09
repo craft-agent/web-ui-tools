@@ -31,7 +31,7 @@ const DEADLINE_MS = { min: 1_000, max: 600_000 }
 /** How many characters a load's id may have. */
 const MAX_ID_LENGTH = 120
 /** How many characters the `wait_for` of a load may have. */
-const MAX_WAIT_FOR_LENGTH = 500
+export const MAX_WAIT_FOR_LENGTH = 500
 /** A screenshot's name: a file name part, lower case, without a path. */
 const SCREENSHOT_NAME = /^[a-z0-9][a-z0-9_.-]{0,99}$/
 /** The UTF-16 units a text of a reply may take: a generous ceiling for MAX_TEXT code points. */
