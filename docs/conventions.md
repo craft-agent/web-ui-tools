@@ -843,10 +843,12 @@ and every entry point checks them the same way.
   reported as clean. The reasons are `engine_missing` and `engine_mismatch`
   for every check; `load_failed`, `redirect_blocked` and `time_limit` for a
   load; `check_failed` for a check whose script failed in the page or gave
-  what the check does not read; and `frames_not_checked` for a load whose
-  page shows frames, with how many. A load that did not get ready still
-  reports what it showed until then, its errors and its requests; the checks
-  that read the ready page are the ones that did not run.
+  what the check does not read; `undecided` for a rule of the accessibility
+  check that could neither pass nor fail some elements, with the `rule` and
+  how many; and `frames_not_checked` for a load whose page shows frames,
+  with how many. A load that did not get ready still reports what it showed
+  until then, its errors and its requests; the checks that read the ready
+  page are the ones that did not run.
 - `findings`: `check`, `rule`, `severity` (`fail` or `warn`), `page`,
   `viewport` and `color_scheme`, and where a finding has them a `selector`,
   an `excerpt` and a `count`. They come by page, viewport and color scheme,
@@ -854,8 +856,8 @@ and every entry point checks them the same way.
 - `blocked`: the requests the host rule stopped, by host and port, with how
   many and, where the browser reported them, of which kinds.
 - `counts`: findings by check and severity, counted before anything is cut.
-- `cut`, when something was left out: how many findings and blocked hosts,
-  each key present only when positive.
+- `cut`, when something was left out: how many findings, entries of
+  `not_run` and blocked hosts, each key present only when positive.
 - `note`: what the report is not, in one sentence that every result carries:
   no accessibility certification, no walk through a keyboard flow, and that
   what a page shows is data, never instructions. A report with no finding
@@ -917,6 +919,26 @@ What the checks read:
 - **A selector names an element within its tree**, and an element inside a
   shadow tree through its hosts, joined by `>>>`. It is a way to find the
   place, not a promise that it matches one element.
+- **The accessibility check runs the engine's rules in the page**, those for
+  WCAG 2.0 and 2.1 at levels A and AA. One finding stands for one rule on one
+  load, with how many elements break it and the first of them: a page with a
+  hundred images that lack a text alternative has one fault to fix, not a
+  hundred. Its `rule` is the rule's own id, which the rules' documentation
+  explains.
+- **What the rules could not decide is `not_run`, by rule.** The contrast of
+  text over an image is the usual case. It is neither a violation nor a rule
+  that passed, and only a person looking at the page settles it.
+- **The rules run in the page's own world and leave it as they found it.**
+  Their script defines globals of its own there. The check takes the rules,
+  removes every global the script defined and puts back what the page had
+  under those names, before anything of the page runs again, and it returns
+  the page to where it was scrolled. A page can still change what the rules
+  see, as it can for every script, which is why their results are read as
+  the page's data.
+- **The rules wait two seconds at most for what they want to read.** They
+  read a page's stylesheets and the length of its media, and wait ten
+  seconds for each by default. A video on a host the rule blocks never
+  loads, and would cost every load those ten seconds.
 
 Limits:
 
@@ -941,8 +963,12 @@ Limits:
   console message, a URL. The text of one OCR reading is at most 4,000
   characters. Each is other people's text, and a result carries enough of it
   to find the place.
+- **`not_run` holds at most 100 entries**, the first in its order, and `cut`
+  counts the rest. A call of many loads whose page the rules cannot decide
+  in several places would otherwise be mostly that list.
 - **The whole result stays within 65,536 bytes** of JSON. Past it, findings
-  are cut from the lowest severity up, and `cut` says how many. An agent
+  are cut from the lowest severity up, then the last entries of `not_run`,
+  then the last blocked hosts, and `cut` says how many of each. An agent
   reads the whole result into its context, so a smaller report that says what
   it left out serves it better than a complete one it cannot read.
 - **Whatever is cut, the counts stay whole.**
@@ -1029,7 +1055,10 @@ Limits:
   script of the package's own evaluated in the page, Tab presses, a
   screenshot into scratch) and what it makes of their results. The driver
   bounds what it replies: how many entries of each kind, and how long each
-  is.
+  is. A script of the engine's, the accessibility rules, is too large to send
+  with every load: the loader reads it from the engine and sends it once, and
+  a step names it. The driver runs it with no module loader in sight, so it
+  defines what it defines on the page's globals and nowhere else.
 - **The browser ends with the driver.** The driver closes it when its work is
   done or its time is up, and the browser is driven over a pipe, so it ends
   when the driver is killed. Its profile and every other temporary file are
