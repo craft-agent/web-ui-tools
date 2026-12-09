@@ -3,8 +3,8 @@ import { stat } from "node:fs/promises"
 import { isToolError } from "../errors"
 import { failure, installSetup, removeTempDirs, TEST_PLATFORM, type InstallSetup } from "./engine.testing"
 import { installEngine } from "./install"
-import { BROWSER_REVISION, BROWSER_VERSION, LIBRARY_VERSION } from "./pin"
-import { enginePaths, readEngineState } from "./state"
+import { BROWSER_REVISION, BROWSER_VERSION, LIBRARY_VERSION, RULES_NAME, RULES_VERSION } from "./pin"
+import { RULES_SCRIPT_FILE, enginePaths, readEngineState } from "./state"
 
 afterEach(removeTempDirs)
 
@@ -76,6 +76,32 @@ describe("installEngine refuses what is not the pin", () => {
     expect(error.code).toBe("upstream_error")
     expect(error.message).toContain("not the one this release pins")
     expect(isToolError(error) && error.details).toEqual({ found: { ...PINNED, ...found }, pinned: PINNED })
+    expect(await setup.fake.nodeCalls()).toEqual([])
+  })
+
+  test("rules of another version, naming both, before any browser is fetched", async () => {
+    const setup = await installSetup()
+    await setup.fake.set("rules-version", "4.0.0")
+    const error = await failedInstall(setup)
+    expect(error.code).toBe("upstream_error")
+    expect(error.message).toBe(
+      `The installed accessibility rules are not the ones this release pins: found ${RULES_NAME} 4.0.0, pinned ${RULES_NAME} ${RULES_VERSION}.`,
+    )
+    expect(isToolError(error) && error.details).toEqual({
+      found: { rules_version: "4.0.0" },
+      pinned: { rules_version: RULES_VERSION },
+    })
+    expect(await setup.fake.nodeCalls()).toEqual([])
+  })
+
+  test("rules without their script, before any browser is fetched", async () => {
+    const setup = await installSetup()
+    await setup.fake.set("skip-rules-script")
+    const error = await failedInstall(setup)
+    expect(error.code).toBe("upstream_error")
+    expect(error.message).toBe(
+      `The installed accessibility rules hold no script to run: ${RULES_SCRIPT_FILE} is missing.`,
+    )
     expect(await setup.fake.nodeCalls()).toEqual([])
   })
 

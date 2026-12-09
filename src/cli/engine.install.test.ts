@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test"
-import { BROWSER_VERSION, LIBRARY_NAME, LIBRARY_VERSION, enginePaths } from "../core"
+import { BROWSER_VERSION, LIBRARY_NAME, LIBRARY_VERSION, RULES_NAME, RULES_VERSION, enginePaths } from "../core"
 import { removeTempDirs, tempDir } from "../core/engine/engine.testing"
 import { PROJECT } from "../project"
 import { EXIT_FAILED, EXIT_OK } from "./cli"
@@ -25,7 +25,7 @@ describe("engine install", () => {
       `The engine is ready: ${LIBRARY_NAME} ${LIBRARY_VERSION} with Chromium headless shell ${BROWSER_VERSION} in ${enginePaths(stateDir).dir}.\n`,
     )
     expect(run.stderr).toBe(
-      `Installing ${LIBRARY_NAME} ${LIBRARY_VERSION} from the pinned lockfile…\nInstalling Chromium headless shell ${BROWSER_VERSION}…\nStarting the browser once…\n`,
+      `Installing ${LIBRARY_NAME} ${LIBRARY_VERSION} and ${RULES_NAME} ${RULES_VERSION} from the pinned lockfile…\nInstalling Chromium headless shell ${BROWSER_VERSION}…\nStarting the browser once…\n`,
     )
     expect((await fake.npmCalls()).map((call) => call.args[0])).toEqual(["--version", "ci"])
     expect(await fake.nodeCalls()).toHaveLength(2)

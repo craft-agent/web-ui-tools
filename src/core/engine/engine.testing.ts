@@ -2,11 +2,20 @@ import { chmod, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:f
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { InstallOptions } from "./install"
-import { BROWSER_NAME, BROWSER_REVISION, BROWSER_VERSION, LIBRARY_NAME, LIBRARY_VERSION } from "./pin"
+import {
+  BROWSER_NAME,
+  BROWSER_REVISION,
+  BROWSER_VERSION,
+  LIBRARY_NAME,
+  LIBRARY_VERSION,
+  RULES_NAME,
+  RULES_VERSION,
+} from "./pin"
 import {
   MANIFEST_FILE,
   LOCK_FILE,
   RECORD_VERSION,
+  RULES_SCRIPT_FILE,
   currentPlatform,
   enginePaths,
   type EnginePlatform,
@@ -16,6 +25,8 @@ import {
 /** What a fake program can be told, as a file of that name beside it: the file's text is the value. */
 type FakeSetting =
   | "library-version"
+  | "rules-version"
+  | "skip-rules-script"
   | "browser-revision"
   | "browser-version"
   | "start-version"
@@ -75,6 +86,11 @@ case "$1" in
     printf '{"name":"${LIBRARY_NAME}","version":"%s"}\\n' "$version" > "$library/package.json"
     printf '{"browsers":[{"name":"chromium","revision":"1","browserVersion":"1.0.0.0"},{"name":"${BROWSER_NAME}","revision":"%s","browserVersion":"%s"}]}\\n' "$revision" "$browser" > "$library/browsers.json"
     : > "$library/cli.js"
+    rules=node_modules/${RULES_NAME}
+    mkdir -p "$rules"
+    rules_version=$(cat "$dir/rules-version" 2>/dev/null || echo ${RULES_VERSION})
+    printf '{"name":"${RULES_NAME}","version":"%s"}\\n' "$rules_version" > "$rules/package.json"
+    if [ ! -f "$dir/skip-rules-script" ]; then printf '/* rules */' > "$rules/${RULES_SCRIPT_FILE}"; fi
     ;;
 esac
 `
@@ -221,6 +237,7 @@ export async function writeReadyEngine(
   const record: EngineRecord = {
     record_version: RECORD_VERSION,
     library: { name: LIBRARY_NAME, version: LIBRARY_VERSION },
+    rules: { name: RULES_NAME, version: RULES_VERSION },
     browser: { name: BROWSER_NAME, revision: BROWSER_REVISION, version: BROWSER_VERSION },
     node,
     os: platform.os,
@@ -228,6 +245,9 @@ export async function writeReadyEngine(
   }
   await mkdir(paths.library, { recursive: true })
   await writeFile(join(paths.library, MANIFEST_FILE), JSON.stringify({ name: LIBRARY_NAME, version: LIBRARY_VERSION }))
+  await mkdir(paths.rules, { recursive: true })
+  await writeFile(join(paths.rules, MANIFEST_FILE), JSON.stringify({ name: RULES_NAME, version: RULES_VERSION }))
+  await writeFile(paths.rulesScript, "/* rules */")
   await mkdir(paths.browser, { recursive: true })
   await writeFile(join(paths.browser, "INSTALLATION_COMPLETE"), "")
   await writeFile(paths.record, `${JSON.stringify(record, null, 2)}\n`)

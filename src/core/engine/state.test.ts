@@ -3,7 +3,7 @@ import { chmod, mkdir, readdir, rm, symlink, writeFile } from "node:fs/promises"
 import { arch, platform } from "node:os"
 import { join } from "node:path"
 import { removeTempDirs, tempDir, writeReadyEngine } from "./engine.testing"
-import { BROWSER_REVISION, BROWSER_VERSION, LIBRARY_VERSION } from "./pin"
+import { BROWSER_REVISION, BROWSER_VERSION, LIBRARY_VERSION, RULES_VERSION } from "./pin"
 import { currentPlatform, enginePaths, readEngineState, type EngineRecord } from "./state"
 
 afterEach(removeTempDirs)
@@ -24,6 +24,8 @@ describe("enginePaths", () => {
       manifest: "/state/engine/package.json",
       lock: "/state/engine/package-lock.json",
       library: "/state/engine/node_modules/playwright-core",
+      rules: "/state/engine/node_modules/axe-core",
+      rulesScript: "/state/engine/node_modules/axe-core/axe.min.js",
       browsers: "/state/engine/browsers",
       browser: `/state/engine/browsers/chromium_headless_shell-${BROWSER_REVISION}`,
       record: "/state/engine/engine.json",
@@ -43,6 +45,7 @@ describe("readEngineState", () => {
       status: "missing",
       dir: enginePaths(stateDir).dir,
       library_version: null,
+      rules_version: null,
       browser_revision: null,
       browser_version: null,
       node: null,
@@ -64,6 +67,7 @@ describe("readEngineState", () => {
       status: "ready",
       dir: paths.dir,
       library_version: LIBRARY_VERSION,
+      rules_version: RULES_VERSION,
       browser_revision: BROWSER_REVISION,
       browser_version: BROWSER_VERSION,
       node: record.node,
@@ -89,6 +93,7 @@ describe("readEngineState", () => {
       status: "mismatch",
       reason: "record",
       library_version: null,
+      rules_version: null,
       browser_revision: null,
       browser_version: null,
       node: null,
@@ -96,10 +101,13 @@ describe("readEngineState", () => {
   })
 
   test.each([
-    { record_version: 2 },
+    { record_version: 1 },
+    { record_version: 3 },
     { record_version: undefined },
     { library: undefined },
     { library: { name: "playwright-core" } },
+    { rules: undefined },
+    { rules: { name: "axe-core" } },
     { browser: { name: "x", revision: 1255, version: "1" } },
     { node: 3 },
     { os: undefined },

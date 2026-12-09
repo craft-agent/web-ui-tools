@@ -4,7 +4,15 @@ import { join } from "node:path"
 import { isAbortError } from "../errors"
 import { failure, installSetup, removeTempDirs, TEST_PLATFORM } from "./engine.testing"
 import { installEngine } from "./install"
-import { BROWSER_NAME, BROWSER_REVISION, BROWSER_VERSION, LIBRARY_NAME, LIBRARY_VERSION } from "./pin"
+import {
+  BROWSER_NAME,
+  BROWSER_REVISION,
+  BROWSER_VERSION,
+  LIBRARY_NAME,
+  LIBRARY_VERSION,
+  RULES_NAME,
+  RULES_VERSION,
+} from "./pin"
 import { enginePaths, readEngineState } from "./state"
 
 afterEach(removeTempDirs)
@@ -23,12 +31,13 @@ describe("installEngine", () => {
       status: "ready",
       dir: paths.dir,
       library_version: LIBRARY_VERSION,
+      rules_version: RULES_VERSION,
       browser_revision: BROWSER_REVISION,
       browser_version: BROWSER_VERSION,
       node: fake.node,
     })
     expect(progress).toEqual([
-      `Installing ${LIBRARY_NAME} ${LIBRARY_VERSION} from the pinned lockfile…`,
+      `Installing ${LIBRARY_NAME} ${LIBRARY_VERSION} and ${RULES_NAME} ${RULES_VERSION} from the pinned lockfile…`,
       `Installing Chromium headless shell ${BROWSER_VERSION}…`,
       "Starting the browser once…",
     ])
@@ -41,10 +50,11 @@ describe("installEngine", () => {
     await installEngine(options)
     const text = await readFile(paths.record, "utf8")
     expect(text).toEndWith("}\n")
-    expect(text).toStartWith('{\n  "record_version": 1,\n')
+    expect(text).toStartWith('{\n  "record_version": 2,\n')
     expect(JSON.parse(text)).toEqual({
-      record_version: 1,
+      record_version: 2,
       library: { name: LIBRARY_NAME, version: LIBRARY_VERSION },
+      rules: { name: RULES_NAME, version: RULES_VERSION },
       browser: { name: BROWSER_NAME, revision: BROWSER_REVISION, version: BROWSER_VERSION },
       node: fake.node,
       os: TEST_PLATFORM.os,

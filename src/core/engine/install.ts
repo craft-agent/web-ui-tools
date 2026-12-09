@@ -5,20 +5,32 @@ import { isAbsolute, join } from "node:path"
 import { ToolError, isToolError } from "../errors"
 import type { ExecResult } from "../exec"
 import { NETWORK_PASS, exitFailure, run, type RunOptions } from "../runner"
-import { BROWSER_NAME, BROWSER_REVISION, BROWSER_VERSION, ENGINE_PLATFORMS, LIBRARY_NAME, LIBRARY_VERSION } from "./pin"
+import {
+  BROWSER_NAME,
+  BROWSER_REVISION,
+  BROWSER_VERSION,
+  ENGINE_PLATFORMS,
+  LIBRARY_NAME,
+  LIBRARY_VERSION,
+  RULES_NAME,
+  RULES_VERSION,
+} from "./pin"
 import { ensurePrivateDir } from "./private-dir"
 import {
   LOCK_FILE,
   MANIFEST_FILE,
   RECORD_VERSION,
+  RULES_SCRIPT_FILE,
   currentPlatform,
   enginePaths,
   isBrowserInstalled,
   isExecutableFile,
   isObject,
+  isReadableFile,
   readEngineState,
   readJsonObject,
   readLibraryVersion,
+  readRulesVersion,
   stateRoot,
   stringOrNull,
   type EnginePaths,
@@ -190,6 +202,23 @@ async function requirePinnedLibrary(paths: EnginePaths): Promise<void> {
   )
 }
 
+async function requirePinnedRules(paths: EnginePaths): Promise<void> {
+  const rules_version = await readRulesVersion(paths)
+  if (rules_version !== RULES_VERSION) {
+    throw new ToolError(
+      "upstream_error",
+      `The installed accessibility rules are not the ones this release pins: found ${RULES_NAME} ${rules_version ?? "none"}, pinned ${RULES_NAME} ${RULES_VERSION}.`,
+      { details: { found: { rules_version }, pinned: { rules_version: RULES_VERSION } } },
+    )
+  }
+  if (!(await isReadableFile(paths.rulesScript))) {
+    throw new ToolError(
+      "upstream_error",
+      `The installed accessibility rules hold no script to run: ${RULES_SCRIPT_FILE} is missing.`,
+    )
+  }
+}
+
 async function installBrowser(options: InstallOptions, paths: EnginePaths): Promise<void> {
   await runChecked([options.node, join(paths.library, "cli.js"), "install", "--no-progress", BROWSER_NAME], options, {
     name: INSTALLER,
@@ -262,6 +291,7 @@ function notReady(state: EngineState): ToolError {
         status: state.status,
         reason: state.reason ?? null,
         library_version: state.library_version,
+        rules_version: state.rules_version,
         browser_revision: state.browser_revision,
         browser_version: state.browser_version,
         node: state.node,
@@ -272,7 +302,8 @@ function notReady(state: EngineState): ToolError {
 
 /**
  * Installs the engine a release pins under `<state root>/engine`: the library
- * from the pinned lockfile with `npm ci`, running no script, then the browser
+ * and the accessibility rules from the pinned lockfile with `npm ci`, running
+ * no script, and checks both are the pinned versions, then the browser
  * with the library's own installer, then starts the browser once. The record
  * is written last and removed first, so an install that stops reads as
  * `missing`. Returns the state, which is `ready`.
@@ -288,9 +319,12 @@ export async function installEngine(options: InstallOptions): Promise<EngineStat
   await ensurePrivateDir(paths.dir)
   await rm(paths.record, { force: true })
 
-  options.progress?.(`Installing ${LIBRARY_NAME} ${LIBRARY_VERSION} from the pinned lockfile…`)
+  options.progress?.(
+    `Installing ${LIBRARY_NAME} ${LIBRARY_VERSION} and ${RULES_NAME} ${RULES_VERSION} from the pinned lockfile…`,
+  )
   await installLibrary(options, paths)
   await requirePinnedLibrary(paths)
+  await requirePinnedRules(paths)
 
   options.progress?.(`Installing Chromium headless shell ${BROWSER_VERSION}…`)
   await installBrowser(options, paths)
@@ -301,6 +335,7 @@ export async function installEngine(options: InstallOptions): Promise<EngineStat
   await writeRecord(paths, {
     record_version: RECORD_VERSION,
     library: { name: LIBRARY_NAME, version: LIBRARY_VERSION },
+    rules: { name: RULES_NAME, version: RULES_VERSION },
     browser: { name: BROWSER_NAME, revision: BROWSER_REVISION, version: BROWSER_VERSION },
     node: options.node,
     os: platform.os,

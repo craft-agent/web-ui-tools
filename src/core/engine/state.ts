@@ -3,16 +3,26 @@ import { access, readFile, stat } from "node:fs/promises"
 import { arch as osArch, platform as osPlatform } from "node:os"
 import { isAbsolute, join, resolve } from "node:path"
 import { ToolError } from "../errors"
-import { BROWSER_NAME, BROWSER_REVISION, BROWSER_VERSION, LIBRARY_NAME, LIBRARY_VERSION } from "./pin"
+import {
+  BROWSER_NAME,
+  BROWSER_REVISION,
+  BROWSER_VERSION,
+  LIBRARY_NAME,
+  LIBRARY_VERSION,
+  RULES_NAME,
+  RULES_VERSION,
+} from "./pin"
 
 /** The manifest the library's installer reads, in the package and in the engine's directory alike. */
 export const MANIFEST_FILE = "package.json"
 /** The lockfile `npm ci` reads, in the package and in the engine's directory alike. */
 export const LOCK_FILE = "package-lock.json"
 /** The version of the record's shape; a record of another version reads as a mismatch. */
-export const RECORD_VERSION = 1
+export const RECORD_VERSION = 2
 /** The record of the install, in the engine's directory. */
 const RECORD_FILE = "engine.json"
+/** The file of the installed rules that the page check reads: the rules in one script. */
+export const RULES_SCRIPT_FILE = "axe.min.js"
 /** The directory the library's installer puts the build in, in its own naming of the browser. */
 const BROWSER_DIR_PREFIX = "chromium_headless_shell"
 /** The empty file the library's installer writes into a browser's directory when its download is whole. */
@@ -27,6 +37,10 @@ export type EnginePaths = {
   lock: string
   /** The installed library. */
   library: string
+  /** The installed accessibility rules. */
+  rules: string
+  /** The one file of the rules that the page check reads. */
+  rulesScript: string
   /** Where the library's installer puts browsers, and where it looks for them. */
   browsers: string
   /** The pinned build of the browser. */
@@ -47,6 +61,7 @@ export type EnginePlatform = {
 export type EngineRecord = {
   record_version: typeof RECORD_VERSION
   library: { name: string; version: string }
+  rules: { name: string; version: string }
   browser: { name: string; revision: string; version: string }
   /** The Node executable the install ran under, which the driver runs under: an absolute path. */
   node: string
@@ -60,9 +75,10 @@ export type EngineState = {
   /** The engine's directory. */
   dir: string
   /** Which part differs from what this release needs; only with `mismatch`. */
-  reason?: "record" | "library" | "browser" | "platform" | "node"
+  reason?: "record" | "library" | "rules" | "browser" | "platform" | "node"
   /** What was found, each null when it could not be read. */
   library_version: string | null
+  rules_version: string | null
   browser_revision: string | null
   browser_version: string | null
   node: string | null
@@ -81,11 +97,14 @@ export function stateRoot(stateDir: string): string {
 export function enginePaths(stateDir: string): EnginePaths {
   const dir = join(stateRoot(stateDir), "engine")
   const browsers = join(dir, "browsers")
+  const rules = join(dir, "node_modules", RULES_NAME)
   return {
     dir,
     manifest: join(dir, MANIFEST_FILE),
     lock: join(dir, LOCK_FILE),
     library: join(dir, "node_modules", LIBRARY_NAME),
+    rules,
+    rulesScript: join(rules, RULES_SCRIPT_FILE),
     browsers,
     browser: join(browsers, `${BROWSER_DIR_PREFIX}-${BROWSER_REVISION}`),
     record: join(dir, RECORD_FILE),
@@ -118,6 +137,17 @@ export async function isExecutableFile(path: string): Promise<boolean> {
   }
 }
 
+/** Whether `path` is a regular file this process may read; a symlink is followed. */
+export async function isReadableFile(path: string): Promise<boolean> {
+  try {
+    if (!(await stat(path)).isFile()) return false
+    await access(path, constants.R_OK)
+    return true
+  } catch {
+    return false
+  }
+}
+
 /** The JSON object a file holds, or undefined when it is unreadable, not JSON or not an object. */
 export async function readJsonObject(path: string): Promise<JsonObject | undefined> {
   try {
@@ -133,6 +163,11 @@ export async function readLibraryVersion(paths: EnginePaths): Promise<string | n
   return stringOrNull((await readJsonObject(join(paths.library, MANIFEST_FILE)))?.version)
 }
 
+/** The version in the installed rules' `package.json`, or null when it cannot be read. */
+export async function readRulesVersion(paths: EnginePaths): Promise<string | null> {
+  return stringOrNull((await readJsonObject(join(paths.rules, MANIFEST_FILE)))?.version)
+}
+
 /** Whether the library's installer finished the pinned build of the browser. */
 export async function isBrowserInstalled(paths: EnginePaths): Promise<boolean> {
   try {
@@ -144,12 +179,15 @@ export async function isBrowserInstalled(paths: EnginePaths): Promise<boolean> {
 }
 
 function isEngineRecord(value: JsonObject): value is EngineRecord {
-  const { library, browser } = value
+  const { library, rules, browser } = value
   return (
     value.record_version === RECORD_VERSION &&
     isObject(library) &&
     typeof library.name === "string" &&
     typeof library.version === "string" &&
+    isObject(rules) &&
+    typeof rules.name === "string" &&
+    typeof rules.version === "string" &&
     isObject(browser) &&
     typeof browser.name === "string" &&
     typeof browser.revision === "string" &&
@@ -162,6 +200,10 @@ function isEngineRecord(value: JsonObject): value is EngineRecord {
 
 function recordMatchesLibrary(record: EngineRecord): boolean {
   return record.library.name === LIBRARY_NAME && record.library.version === LIBRARY_VERSION
+}
+
+function recordMatchesRules(record: EngineRecord): boolean {
+  return record.rules.name === RULES_NAME && record.rules.version === RULES_VERSION
 }
 
 function recordMatchesBrowser(record: EngineRecord): boolean {
@@ -184,6 +226,7 @@ export async function readEngineState(
     status: "missing",
     dir: paths.dir,
     library_version: null,
+    rules_version: null,
     browser_revision: null,
     browser_version: null,
     node: null,
@@ -205,6 +248,7 @@ export async function readEngineState(
   const found: EngineState = {
     ...none,
     library_version: await readLibraryVersion(paths),
+    rules_version: await readRulesVersion(paths),
     browser_revision: parsed.browser.revision,
     browser_version: parsed.browser.version,
     node: parsed.node,
@@ -215,6 +259,13 @@ export async function readEngineState(
     reason,
   })
   if (!recordMatchesLibrary(parsed) || found.library_version !== LIBRARY_VERSION) return mismatch("library")
+  if (
+    !recordMatchesRules(parsed) ||
+    found.rules_version !== RULES_VERSION ||
+    !(await isReadableFile(paths.rulesScript))
+  ) {
+    return mismatch("rules")
+  }
   if (!recordMatchesBrowser(parsed) || !(await isBrowserInstalled(paths))) return mismatch("browser")
   if (parsed.os !== platform.os || parsed.arch !== platform.arch) return mismatch("platform")
   if (!isAbsolute(parsed.node) || !(await isExecutableFile(parsed.node))) return mismatch("node")
