@@ -60,6 +60,7 @@ class OptionFlagsTest(unittest.TestCase):
             project.OPTIONS,
             {
                 "state_dir": "path",
+                "output_dir": "path",
                 "page_hosts": {"type": "list", "max": 50},
                 "viewports": {"type": "list", "max": 4},
                 "color_schemes": {"type": "list", "max": 2},

@@ -77,11 +77,15 @@ export const NO_GRANTS: GrantContext = {
 /** The state directory of test settings that name none. */
 export const DEFAULT_STATE_DIR = join(tmpdir(), "mcp-test-state-unused")
 
+/** The output directory of test settings that name none. */
+export const DEFAULT_OUTPUT_DIR = join(tmpdir(), "mcp-test-output-unused")
+
 export const settings = (overrides: Partial<EntrySettings> = {}): EntrySettings => ({
   confirm: "harness",
   options: {},
   grants: NO_GRANTS,
   state_dir: DEFAULT_STATE_DIR,
+  output_dir: DEFAULT_OUTPUT_DIR,
   ...overrides,
 })
 

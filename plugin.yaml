@@ -33,6 +33,9 @@ config_schema:
   state_dir:
     type: str
     description: Where the engine is kept; default under the user's state directory.
+  output_dir:
+    type: str
+    description: Where the tools that save put their files; default ~/Downloads/web-ui-tools.
   page_hosts:
     type: list
     description: "The hosts a call may load, at most 50: host names, *. patterns, addresses and address ranges. Replaces the default, the local machine."

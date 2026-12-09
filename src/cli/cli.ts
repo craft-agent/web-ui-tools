@@ -16,6 +16,7 @@ import {
 } from "../core"
 import { errorBody } from "../entry/errors"
 import { approvalOf, checkPin } from "../entry/pin"
+import { outputDirContext } from "../entry/output-dir"
 import { PROJECT_PROFILE } from "../entry/profile"
 import { createToolRuntime } from "../entry/runtime"
 import { parseTargetSettings, parseToolSettings, promptLanguage, type ToolEntrySettings } from "../entry/settings"
@@ -48,7 +49,7 @@ export type CliIo = CommandIo & {
 }
 
 /** What a call's context takes from the command line: the package's own settings and the grants' context. */
-type CallSettings = Pick<ToolEntrySettings, "options" | "grants" | "state_dir">
+type CallSettings = Pick<ToolEntrySettings, "options" | "grants" | "state_dir" | "output_dir">
 
 type Command =
   | { name: "list"; selected: ToolSpec[] }
@@ -84,6 +85,7 @@ function parseCommand(argv: string[], io: Pick<CliIo, "specs" | "env" | "profile
       options: settings.options,
       grants: settings.grants,
       state_dir: settings.state_dir,
+      output_dir: settings.output_dir,
     }
   }
   const [name, ...args] = argv
@@ -164,6 +166,7 @@ async function runTool(command: Extract<Command, { name: "run" }>, io: CliIo): P
       options: command.options,
       grants: command.grants,
       ...stateDirContext(command),
+      ...outputDirContext(command),
       runtime: createToolRuntime(io),
       signal: io.signal,
     }
@@ -190,6 +193,7 @@ async function targetOf(command: Extract<Command, { name: "target" }>, io: CliIo
       options: command.options,
       grants: command.grants,
       ...stateDirContext(command),
+      ...outputDirContext(command),
       runtime: createToolRuntime(io),
       signal: io.signal,
     }

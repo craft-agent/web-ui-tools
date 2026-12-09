@@ -76,6 +76,8 @@ export type ToolContext = {
   grants?: GrantContext
   /** Where the package keeps its state, such as an engine a person installs: an absolute path the entry point resolved. */
   stateDir?: string
+  /** Where a tool that saves puts its files: an absolute path the entry point resolved. */
+  outputDir?: string
   /** The package's command line and environment, which the entry point supplied. */
   runtime?: ToolRuntime
 }

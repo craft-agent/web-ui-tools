@@ -17,6 +17,7 @@ export const PROJECT = {
   /** The package's own settings, which the tools themselves read: each snake_case name and its type, with bounds when it needs them. */
   options: {
     state_dir: "path",
+    output_dir: "path",
     page_hosts: { type: "list", max: MAX_PAGE_HOSTS },
     viewports: { type: "list", max: MAX_VIEWPORTS },
     color_schemes: { type: "list", max: MAX_COLOR_SCHEMES },

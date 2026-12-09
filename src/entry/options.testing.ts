@@ -25,6 +25,23 @@ export const stateSpec: ToolSpec = defineTool({
   },
 })
 
+/** The ID of the tool that returns the output directory its call got. */
+export const OUTPUT_ID = "demo_output_read"
+
+/** A read tool of `alpha` that returns the output directory its call got. */
+export const outputSpec: ToolSpec = defineTool({
+  id: OUTPUT_ID,
+  title: OUTPUT_ID,
+  description: OUTPUT_ID,
+  toolset: "alpha",
+  class: "read",
+  input: z.object({}),
+  output: z.object({ output_dir: z.string().optional() }),
+  async execute(_args, ctx) {
+    return { output_dir: ctx.outputDir }
+  },
+})
+
 /** An add tool of `alpha` that returns `ctx.options` and shows the note option as a fact of its description. */
 export const noteSpec: ToolSpec = defineTool({
   id: NOTE_ID,

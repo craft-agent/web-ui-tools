@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { PROJECT } from "../project"
 import type { EntryProfile } from "./profile"
 import { forwardedVariables, parseSettings, parseToolSettings, settingVariables } from "./settings"
-import { DEFAULT_GRANTS, DEFAULT_STATE, failure, profile } from "./settings.testing"
+import { DEFAULT_GRANTS, DEFAULT_OUTPUT, DEFAULT_STATE, failure, profile } from "./settings.testing"
 
 const parse = (argv: string[], env: Record<string, string | undefined> = {}) => parseSettings(argv, env, profile)
 const parseTool = (argv: string[], env: Record<string, string | undefined> = {}) =>
@@ -20,6 +20,7 @@ describe("settingVariables", () => {
       "DEMO_GRANTS_DIR",
       "DEMO_NOTE_TEXT",
       "DEMO_STATE_DIR",
+      "DEMO_OUTPUT_DIR",
     ])
   })
 
@@ -50,7 +51,13 @@ describe("forwardedVariables", () => {
 
 describe("parseSettings", () => {
   test("defaults to the harness confirming and no other setting", () => {
-    expect(parse([])).toEqual({ confirm: "harness", options: {}, grants: DEFAULT_GRANTS, ...DEFAULT_STATE })
+    expect(parse([])).toEqual({
+      confirm: "harness",
+      options: {},
+      grants: DEFAULT_GRANTS,
+      ...DEFAULT_STATE,
+      ...DEFAULT_OUTPUT,
+    })
   })
 
   test("reads each flag", () => {
@@ -75,6 +82,7 @@ describe("parseSettings", () => {
       options: {},
       grants: DEFAULT_GRANTS,
       ...DEFAULT_STATE,
+      ...DEFAULT_OUTPUT,
     })
   })
 
@@ -90,6 +98,7 @@ describe("parseSettings", () => {
       options: {},
       grants: DEFAULT_GRANTS,
       ...DEFAULT_STATE,
+      ...DEFAULT_OUTPUT,
     })
   })
 
@@ -111,6 +120,7 @@ describe("parseSettings", () => {
       options: {},
       grants: DEFAULT_GRANTS,
       ...DEFAULT_STATE,
+      ...DEFAULT_OUTPUT,
     })
   })
 
@@ -164,6 +174,7 @@ describe("parseSettings", () => {
       options: {},
       grants: DEFAULT_GRANTS,
       ...DEFAULT_STATE,
+      ...DEFAULT_OUTPUT,
     })
   })
 
@@ -173,6 +184,7 @@ describe("parseSettings", () => {
       options: {},
       grants: DEFAULT_GRANTS,
       ...DEFAULT_STATE,
+      ...DEFAULT_OUTPUT,
     })
   })
 
@@ -226,7 +238,7 @@ describe("parseSettings", () => {
 
 describe("parseToolSettings", () => {
   test("reads the tool settings and gives no confirm setting", () => {
-    expect(parseTool([])).toEqual({ options: {}, grants: DEFAULT_GRANTS, ...DEFAULT_STATE })
+    expect(parseTool([])).toEqual({ options: {}, grants: DEFAULT_GRANTS, ...DEFAULT_STATE, ...DEFAULT_OUTPUT })
     expect(parseTool(["--toolsets=gamma", "--read-only", "--tools", "a"], { DEMO_EXCLUDE_TOOLS: "b" })).toEqual({
       toolsets: ["gamma"],
       read_only: true,
@@ -235,6 +247,7 @@ describe("parseToolSettings", () => {
       options: {},
       grants: DEFAULT_GRANTS,
       ...DEFAULT_STATE,
+      ...DEFAULT_OUTPUT,
     })
   })
 
@@ -244,6 +257,11 @@ describe("parseToolSettings", () => {
   })
 
   test("ignores DEMO_CONFIRM, even a bad one", () => {
-    expect(parseTool([], { DEMO_CONFIRM: "ask" })).toEqual({ options: {}, grants: DEFAULT_GRANTS, ...DEFAULT_STATE })
+    expect(parseTool([], { DEMO_CONFIRM: "ask" })).toEqual({
+      options: {},
+      grants: DEFAULT_GRANTS,
+      ...DEFAULT_STATE,
+      ...DEFAULT_OUTPUT,
+    })
   })
 })
