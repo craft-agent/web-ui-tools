@@ -97,6 +97,14 @@ not read makes the check `not_run` for that load. Such a script has no test in
 `pnpm test`; add a page with the fault and one without it to
 `scripts/check-page.mjs`, and run `pnpm run check:page`.
 
+A script of the engine's, such as the accessibility rules, is never part of
+the package and is too large to send with each load. The loader reads it from
+the engine and sends it once: the request names it under `sources`, a step
+names it as its `source`, and the step's script gets a second argument, a
+function that runs the source when called. The script takes what the source
+defined and puts the page's globals back as they were before it waits for
+anything.
+
 A change to the pin (`engine/package.json`, then `pnpm run engine:lock`, then
 the browser's revision and version in `src/core/engine/pin.ts`) is followed
 by that check, since the browser moves with it.

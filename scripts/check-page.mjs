@@ -1,83 +1,16 @@
 /** Checks real pages through the built command line: exit 0 passed, 1 failed, 2 not run. */
 import { execFile } from "node:child_process"
 import { existsSync } from "node:fs"
-import http from "node:http"
 import { join } from "node:path"
-import { EXIT_FAILED, ONE_PIXEL, OUTSIDE, ROOT, check, failures, listen, notRun, stateDir } from "./check-shared.mjs"
+import { BROKEN_DATA, IGNORED, serve } from "./check-page-fixtures.mjs"
+import { EXIT_FAILED, OUTSIDE, ROOT, check, failures, listen, notRun, stateDir } from "./check-shared.mjs"
 
 const CLI = join(ROOT, "dist", "cli.js")
 const TOOL = "webui_page_read"
 const DESKTOP = "1280x800"
 const PHONE = "375x812"
 const TOUCH = `${PHONE}-touch`
-const CHECKS = ["overflow", "errors", "requests", "images"]
-/** A policy that also disallows assigning strings to script sinks. */
-const CSP = "default-src 'self'; script-src 'self'; require-trusted-types-for 'script'"
-/** A marker for the console line the call asks to ignore. */
-const IGNORED = "ignored by the call"
-/** A data URL longer than the budget that cannot decode as an image. */
-const BROKEN_DATA = `data:image/png;base64,${"A".repeat(100)}`
-
-function html(body, viewport = true) {
-  return `<!doctype html><meta charset="utf-8"><title>checked page</title>
-${viewport ? '<meta name="viewport" content="width=device-width, initial-scale=1">' : ""}
-<link rel="stylesheet" href="/fixture.css">${body}`
-}
-
-function serve(lazyRequests) {
-  const clippedAndFixed = `<div style="width:200px;overflow-x:hidden"><div id="clipped" style="width:2000px">clipped</div></div>
-<div id="fixed" style="position:fixed;width:2000px">fixed</div>`
-  const pages = {
-    "/clean": html('<p>Clean</p><img src="/ok.png" alt="ok">'),
-    "/faults": html(`<div id="wide" style="width:1800px">wide</div>
-<img id="missing" src="/missing.png" alt="missing"><img id="outside" src="http://${OUTSIDE}/image.png" alt="outside">
-<script>console.error("page says error"); console.error(${JSON.stringify(IGNORED)}); throw new Error("page threw")</script>`),
-    "/clipped": html(clippedAndFixed),
-    "/outermost": html(
-      `${clippedAndFixed}<div id="outer" style="width:1800px"><div id="inner" style="width:2000px">wide</div></div>`,
-    ),
-    "/rtl": html(`<body dir="rtl"><div id="rtl-wide" style="width:1800px">wide</div>
-<div id="rtl-right" style="position:absolute;top:0;left:1500px;width:300px;height:10px"></div>`),
-    "/no-meta": html('<div style="width:600px">wide</div>', false),
-    "/images": html(`<img id="unsized" src="/unsized.svg" alt="SVG"><img id="zero" src="/zero.svg" alt="Zero-sized SVG">
-<div id="host"></div><script src="/shadow.js"></script><img id="data" src="${BROKEN_DATA}" alt="data">
-<div style="height:40000px"></div><img id="lazy" loading="lazy" src="/lazy.png" alt="lazy">`),
-    "/frames": html('<iframe src="/clean"></iframe><iframe src="/clean" style="display:none"></iframe>'),
-    "/policy": html('<div id="policy-wide">wide</div><img id="policy-img" src="/missing.png">'),
-  }
-  return http.createServer((request, response) => {
-    const path = request.url
-    if (Object.hasOwn(pages, path)) {
-      response.setHeader("content-type", "text/html")
-      if (path === "/policy") response.setHeader("content-security-policy", CSP)
-      response.end(pages[path])
-    } else if (path === "/fixture.css") {
-      response.setHeader("content-type", "text/css")
-      response.end("body{margin:0}#policy-wide{width:1800px}")
-    } else if (path === "/ok.png" || path === "/lazy.png") {
-      if (path === "/lazy.png") lazyRequests.push(path)
-      response.setHeader("content-type", "image/png")
-      response.end(ONE_PIXEL)
-    } else if (path === "/unsized.svg" || path === "/zero.svg") {
-      response.setHeader("content-type", "image/svg+xml")
-      const size = path === "/zero.svg" ? ' width="0" height="0"' : ""
-      response.end(`<svg xmlns="http://www.w3.org/2000/svg"${size}><circle cx="15" cy="15" r="10"/></svg>`)
-    } else if (path === "/shadow.js") {
-      response.setHeader("content-type", "text/javascript")
-      response.end(`const shadow = document.querySelector("#host").attachShadow({ mode: "open" })
-const image = new Image()
-image.id = "shadow-image"
-image.src = "/missing.png"
-shadow.append(image)`)
-    } else if (path === "/favicon.ico") {
-      response.statusCode = 204
-      response.end()
-    } else {
-      response.statusCode = 404
-      response.end(html("<p>Not here</p>"))
-    }
-  })
-}
+const CHECKS = ["overflow", "accessibility", "errors", "requests", "images"]
 
 function call(dir, pages, viewports) {
   const input = { method: "check", pages, viewports, color_schemes: ["light"], ignore_console: [IGNORED] }
@@ -112,8 +45,12 @@ function ranAll(report) {
   return only(report.checks, CHECKS)
 }
 
-function findingsOf(report, page) {
-  return report.findings.filter((finding) => finding.page === page)
+function findingsOf(report, page, viewport = DESKTOP) {
+  return report.findings.filter((finding) => finding.page === page && finding.viewport === viewport)
+}
+
+function rulesOf(findings) {
+  return findings.map(({ rule }) => rule).sort()
 }
 
 function has(findings, rule, matches = () => true) {
@@ -127,7 +64,7 @@ function only(list, expected) {
 async function checkPages(dir, origin, lazyRequests) {
   const clean = await reportOf(dir, origin, ["clean"], [DESKTOP, TOUCH])
   check(
-    "a clean page runs all four checks at desktop and touch sizes with no findings or not_run",
+    "a clean page runs all five checks at desktop and touch sizes with no findings or not_run",
     ranAll(clean) &&
       only(clean.viewports, [DESKTOP, TOUCH]) &&
       clean.findings.length === 0 &&
@@ -227,13 +164,95 @@ async function checkPages(dir, origin, lazyRequests) {
   )
 }
 
+async function checkAccessibility(dir, origin) {
+  const pages = ["a11y-faults", "undecided", "shadow-faults", "own-axe", "module-loader", "policy-faults", "video"]
+  const report = await reportOf(dir, origin, pages, [DESKTOP, TOUCH])
+  const broken = findingsOf(report, "a11y-faults")
+  const byRule = (rule) => broken.find((finding) => finding.rule === rule)
+  check(
+    "one finding for each rule a page breaks: three fail, the lesser one warns, buttons counted and every element named",
+    only(rulesOf(broken), ["button-name", "color-contrast", "html-xml-lang-mismatch", "image-alt"]) &&
+      ["image-alt", "button-name", "color-contrast"].every((rule) => byRule(rule).severity === "fail") &&
+      broken.at(-1).rule === "html-xml-lang-mismatch" &&
+      broken.at(-1).severity === "warn" &&
+      byRule("button-name").count === 2 &&
+      byRule("button-name").selector === "#first-button" &&
+      byRule("image-alt").selector === "#bare-image" &&
+      byRule("image-alt").count === undefined &&
+      byRule("color-contrast").selector === "#faint",
+    JSON.stringify(broken),
+  )
+  const touch = findingsOf(report, "a11y-faults", TOUCH)
+  check(
+    "the accessibility check runs at the touch viewport too",
+    report.checks.includes("accessibility") &&
+      only(rulesOf(touch), rulesOf(broken)) &&
+      !report.not_run.some(({ page, viewport }) => page === "a11y-faults" && viewport === TOUCH),
+    JSON.stringify({ touch, not_run: report.not_run }),
+  )
+  const undecided = report.not_run.filter(({ page }) => page === "undecided")
+  check(
+    "text over an image is undecided, not a finding",
+    undecided.length === 2 &&
+      undecided.every(
+        (entry) =>
+          entry.check === "accessibility" &&
+          entry.reason === "undecided" &&
+          entry.rule === "color-contrast" &&
+          entry.detail === "1 element",
+      ) &&
+      report.findings.every(({ page, rule }) => page !== "undecided" || rule !== "color-contrast"),
+    JSON.stringify(undecided),
+  )
+  const shadow = findingsOf(report, "shadow-faults")
+  check(
+    "a fault inside an open shadow tree is found, and its selector goes through the host",
+    only(rulesOf(shadow), ["button-name"]) && shadow[0].selector === "#shadow-host >>> button",
+    JSON.stringify(shadow),
+  )
+  for (const [page, what] of [
+    ["own-axe", "a page with an axe of its own sees no other value and no new global, and is still checked"],
+    ["module-loader", "a page with a module loader is never called by the rules, and is still checked"],
+  ]) {
+    const seen = report.findings.filter((finding) => finding.page === page)
+    check(
+      what,
+      seen.length === 2 &&
+        seen.every(({ check, rule }) => check === "accessibility" && rule === "button-name") &&
+        !report.not_run.some((entry) => entry.page === page),
+      JSON.stringify({ seen, not_run: report.not_run }),
+    )
+  }
+  const policy = findingsOf(report, "policy-faults")
+  check(
+    "the page under a strict Content-Security-Policy runs the accessibility check",
+    only(rulesOf(policy), ["image-alt"]) &&
+      policy[0].check === "accessibility" &&
+      !report.not_run.some(({ page }) => page === "policy-faults"),
+    JSON.stringify({ policy, not_run: report.not_run }),
+  )
+  const video = report.not_run.filter(({ page }) => page === "video")
+  const undecidedRules = video.filter(({ reason }) => reason === "undecided").map(({ rule }) => rule)
+  check(
+    "an autoplaying video that never loads does not stop the accessibility check: its captions and its audio are undecided",
+    report.checks.includes("accessibility") &&
+      video.every(({ reason }) => reason !== "check_failed") &&
+      video.every(({ check }) => check === "accessibility") &&
+      [...new Set(undecidedRules)].sort().join() === "no-autoplay-audio,video-caption" &&
+      !report.findings.some(({ page, check }) => page === "video" && check === "accessibility"),
+    JSON.stringify({ video, findings: report.findings.filter(({ page }) => page === "video") }),
+  )
+}
+
 if (!existsSync(CLI)) notRun("dist/cli.js is missing; run pnpm run build.")
 
 const lazyRequests = []
 const server = serve(lazyRequests)
 try {
   const port = await listen(server)
-  await checkPages(stateDir(process.argv.slice(2), process.env), `http://localhost:${port}`, lazyRequests)
+  const dir = stateDir(process.argv.slice(2), process.env)
+  await checkPages(dir, `http://localhost:${port}`, lazyRequests)
+  await checkAccessibility(dir, `http://localhost:${port}`)
 } catch (error) {
   check("the pages could be checked", false, error.message)
 } finally {
