@@ -48,6 +48,7 @@ export async function runDriver(request: DriverRequest, deps: Partial<DriverDeps
       proxy,
       rule,
       scratchDir: request.scratch_dir,
+      sources: request.sources ?? {},
       pageTimeoutMs: request.page_timeout_ms,
       now,
       deadline,

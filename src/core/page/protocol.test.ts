@@ -3,6 +3,8 @@ import {
   DRIVER_PROTOCOL,
   MAX_ENTRIES,
   MAX_LOADS,
+  MAX_SOURCES,
+  MAX_SOURCE_UNITS,
   MAX_STEPS,
   MAX_TAB_PRESSES,
   MAX_TEXT,
@@ -32,6 +34,7 @@ const load: DriverLoad = {
   warm_up: true,
   steps: [
     { kind: "evaluate", script: "() => 1", arg: { a: [1, "b", null] } },
+    { kind: "evaluate", script: "(arg, load) => load()", source: "rules" },
     { kind: "tab", max: 20, script: "() => document.activeElement.tagName" },
     { kind: "screenshot", name: "home.png" },
   ],
@@ -44,6 +47,7 @@ const request: DriverRequest = {
   hosts: ["localhost", "*.localhost"],
   page_timeout_ms: 30_000,
   deadline_ms: 300_000,
+  sources: { rules: "/* rules */" },
   loads: [load],
 }
 
@@ -105,7 +109,7 @@ describe("driverRequestSchema", () => {
     ["deadline_ms", { deadline_ms: 1_000.5 }, false],
     ["engine_dir", { engine_dir: "" }, false],
     ["scratch_dir", { scratch_dir: "" }, false],
-    ["protocol", { protocol: 2 }, false],
+    ["protocol", { protocol: 1 }, false],
   ])("%s: %j is accepted: %p", (_name, change, accepted) => {
     expect(driverRequestSchema.safeParse({ ...request, ...change }).success).toBe(accepted)
   })
@@ -143,13 +147,53 @@ describe("driverRequestSchema", () => {
     expect(result.success).toBe(false)
     expect(result.error?.issues[0]?.path).toEqual(["loads"])
   })
+
+  test.each<[string, Record<string, unknown>, boolean]>([
+    ["one source", { rules: "x" }, true],
+    ["no source", {}, true],
+    ["as many as a request holds", sourcesOf(MAX_SOURCES), true],
+    ["one more", sourcesOf(MAX_SOURCES + 1), false],
+    ["a name of 40 characters", { ["a" + "b".repeat(39)]: "x" }, true],
+    ["a name of 41 characters", { ["a" + "b".repeat(40)]: "x" }, false],
+    ["a name with a digit and an underscore after its first letter", { a_1: "x" }, true],
+    ["a name that starts with a digit", { "1a": "x" }, false],
+    ["a name that starts with an underscore", { _a: "x" }, false],
+    ["a name in upper case", { Rules: "x" }, false],
+    ["a name with a dash", { "a-b": "x" }, false],
+    ["a text of one unit", { rules: "x" }, true],
+    ["an empty text", { rules: "" }, false],
+    ["a text that is none", { rules: 1 }, false],
+  ])("sources with %s", (_name, sources, accepted) => {
+    expect(driverRequestSchema.safeParse({ ...request, sources }).success).toBe(accepted)
+  })
+
+  // The text is built in the test: a table's values are printed with a test's name, and megabytes of them stall a runner's log.
+  test.each([
+    [MAX_SOURCE_UNITS, true],
+    [MAX_SOURCE_UNITS + 1, false],
+  ])("a source's text of %p units is accepted: %p", (units, accepted) => {
+    const sources = { rules: "x".repeat(units) }
+    expect(driverRequestSchema.safeParse({ ...request, sources }).success).toBe(accepted)
+  })
 })
+
+/** `count` sources of the names `s0`, `s1`…. */
+function sourcesOf(count: number): Record<string, string> {
+  return Object.fromEntries(Array.from({ length: count }, (_, index) => [`s${index}`, "x"]))
+}
 
 describe("stepSchema", () => {
   test.each([
     [{ kind: "evaluate", script: "() => 1" }, true],
     [{ kind: "evaluate", script: "() => 1", arg: null }, true],
     [{ kind: "evaluate", script: "" }, false],
+    [{ kind: "evaluate", script: "() => 1", source: "rules" }, true],
+    [{ kind: "evaluate", script: "() => 1", source: "a".repeat(40) }, true],
+    [{ kind: "evaluate", script: "() => 1", source: "a".repeat(41) }, false],
+    [{ kind: "evaluate", script: "() => 1", source: "" }, false],
+    [{ kind: "evaluate", script: "() => 1", source: "Rules" }, false],
+    [{ kind: "evaluate", script: "() => 1", source: 1 }, false],
+    [{ kind: "tab", max: 1, script: "s", source: "rules" }, false],
     [{ kind: "tab", max: 1, script: "s" }, true],
     [{ kind: "tab", max: MAX_TAB_PRESSES, script: "s" }, true],
     [{ kind: "tab", max: MAX_TAB_PRESSES + 1, script: "s" }, false],
@@ -217,7 +261,7 @@ describe("driverReplySchema", () => {
   test("refuses more loads than a request holds, and another protocol", () => {
     const loads = Array.from({ length: MAX_LOADS + 1 }, () => loadReply)
     expect(driverReplySchema.safeParse({ ...reply, loads }).success).toBe(false)
-    expect(driverReplySchema.safeParse({ ...reply, protocol: 2 }).success).toBe(false)
+    expect(driverReplySchema.safeParse({ ...reply, protocol: 1 }).success).toBe(false)
   })
 })
 

@@ -24,7 +24,11 @@ export function useSteps() {
 
   afterEach(() => rm(scratch, { recursive: true, force: true }))
 
-  async function stepsOn(script: PageScript, remaining = () => 60_000): Promise<{ page: FakePage; env: StepEnv }> {
+  async function stepsOn(
+    script: PageScript,
+    remaining = () => 60_000,
+    sources: StepEnv["sources"] = {},
+  ): Promise<{ page: FakePage; env: StepEnv }> {
     const fakes = fakeLibrary({ scripts: { [URL]: script } })
     const context = await fakes.browser.newContext({
       viewport: { width: 1280, height: 800 },
@@ -37,7 +41,7 @@ export function useSteps() {
     })
     const page = (await context.newPage()) as FakePage
     await page.goto(URL, { waitUntil: "load", timeout: 1 })
-    return { page, env: { page, scratchDir: scratch, remaining } }
+    return { page, env: { page, scratchDir: scratch, sources, remaining } }
   }
 
   return { stepsOn, scratch: () => scratch }

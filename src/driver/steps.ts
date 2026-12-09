@@ -17,6 +17,8 @@ export type StepEnv = {
   page: Page
   /** The directory a screenshot is written to; an absolute path. */
   scratchDir: string
+  /** The scripts the request carries, by the name a step gives them. */
+  sources: Readonly<Record<string, string>>
   /** The milliseconds left to the run. */
   remaining: () => number
 }
@@ -62,8 +64,21 @@ function timed<T>(env: StepEnv, start: () => Promise<T>): Promise<T> {
   return withTimeout(start, env.remaining())
 }
 
+/** The function a script calls to run a source, whose module-loader names (`define`, `module`, `exports`) are left undefined. */
+function runnerOf(source: string): string {
+  return `() => { ((define, module, exports) => {\n${source}\n})() }`
+}
+
 async function evaluateStep(env: StepEnv, step: StepOf<"evaluate">): Promise<DriverStepResult> {
-  const result = await timed(env, () => env.page.evaluate(`(${step.script})(${JSON.stringify(step.arg ?? null)})`))
+  const args = [JSON.stringify(step.arg ?? null)]
+  if (step.source !== undefined) {
+    const source = Object.hasOwn(env.sources, step.source) ? env.sources[step.source] : undefined
+    if (source === undefined) {
+      return { ok: false, kind: "evaluate", error: `The request holds no source named ${step.source}.` }
+    }
+    args.push(runnerOf(source))
+  }
+  const result = await timed(env, () => env.page.evaluate(`(${step.script})(${args.join(", ")})`))
   return { ok: true, kind: "evaluate", value: bounded(result, 0).value }
 }
 

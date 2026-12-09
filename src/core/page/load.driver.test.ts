@@ -47,7 +47,7 @@ describe("a driver that fails", () => {
 
   test("printing a reply that fails the schema is an upstream_error", async () => {
     const setup = await loaderSetup()
-    await setup.host.reply({ ...replyFor(TWO), protocol: 2 })
+    await setup.host.reply({ ...replyFor(TWO), protocol: 1 })
     const error = await failedLoad(setup)
     expect(error.code).toBe("upstream_error")
     expect(error.details).toEqual({ program: PROGRAM })

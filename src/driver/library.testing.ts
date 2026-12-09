@@ -271,6 +271,7 @@ export function loadEnv(fakes: Fakes, overrides: Partial<LoadEnv> = {}): LoadEnv
     proxy: fakes.proxy,
     rule: parseHostRule(["localhost"]),
     scratchDir: "/scratch",
+    sources: {},
     pageTimeoutMs: 30_000,
     now: () => 0,
     deadline: 600_000,
