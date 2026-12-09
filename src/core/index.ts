@@ -112,6 +112,18 @@ export {
   type Severity,
 } from "./page/schemas"
 export { checkPageUrl } from "./page/url"
+export { screenshotCreate } from "./screenshot/create"
+export {
+  SCREENSHOT_NOTE,
+  SCREENSHOT_NOT_RUN_REASONS,
+  screenshotCreateInput,
+  screenshotCreateOutput,
+  type SavedFile,
+  type ScreenshotCreateInput,
+  type ScreenshotCreateOutput,
+  type ScreenshotNotRun,
+  type ScreenshotNotRunReason,
+} from "./screenshot/schemas"
 export {
   COLOR_SCHEMES,
   COLOR_SCHEMES_OPTION,

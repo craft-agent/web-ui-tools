@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test"
-import { pageRead } from "./core"
+import { pageRead, screenshotCreate } from "./core"
 import { PROJECT } from "./project"
 import { ALL_TOOLS } from "./tools"
 
 describe("the registry", () => {
-  test("lists the page tool", () => {
-    expect(ALL_TOOLS).toContain(pageRead)
+  test("lists the page tools, the screenshot tool after the read tool", () => {
+    expect(ALL_TOOLS).toEqual([pageRead, screenshotCreate])
   })
 
   test("every tool id is unique", () => {
