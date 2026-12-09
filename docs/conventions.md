@@ -684,9 +684,10 @@ and every entry point checks them the same way.
   it writes to (`output_dir`). No argument widens them, since a model chooses
   the arguments.
 - **A tool loads a page and looks at it.** It never clicks, types or submits;
-  to find the focus stops, the check presses Tab and nothing else. A load is
-  then a read of the page, as a visit is, and does nothing a form or a button
-  would.
+  to find the focus stops, the check presses Tab and nothing else, and takes
+  focus away from each stop before the next press, so the key never reaches
+  a field that would take it as text. A load is then a read of the page, as
+  a visit is, and does nothing a form or a button would.
 - **A call carries no credential.** No argument takes a cookie, a header or a
   password, and a URL that holds a user name or a password is refused. A page
   behind a login is checked as an anonymous visitor gets it.
@@ -845,8 +846,9 @@ and every entry point checks them the same way.
   load; `check_failed` for a check whose script failed in the page or gave
   what the check does not read; `undecided` for a rule of the accessibility
   check that could neither pass nor fail some elements, with the `rule` and
-  how many; and `frames_not_checked` for a load whose page shows frames,
-  with how many. A load that did not get ready still reports what it showed
+  how many; `stop_limit` for a focus walk that ended at its limit of stops
+  with stops left unvisited; and `frames_not_checked` for a load whose page
+  shows frames, with how many. A load that did not get ready still reports what it showed
   until then, its errors and its requests; the checks that read the ready
   page are the ones that did not run.
 - `findings`: `check`, `rule`, `severity` (`fail` or `warn`), `page`,
@@ -939,6 +941,28 @@ What the checks read:
   read a page's stylesheets and the length of its media, and wait ten
   seconds for each by default. A video on a host the rule blocks never
   loads, and would cost every load those ten seconds.
+- **The focus check walks the page with Tab and reports a stop that shows no
+  change while it holds keyboard focus.** At each stop it reads what paints,
+  takes focus away from the stop and reads again: the same reading twice is
+  a finding. Taking focus away is the one thing a check does to a page
+  beside pressing Tab, and the walk goes on from where the stop was.
+- **A change counts where a style can put it**: on the stop and what it
+  holds, on the elements that follow it beside it, on the label of a
+  control, and on the ancestors near it, with their pseudo-elements. A ring
+  a wrapper draws, a styled label beside a hidden checkbox and a link that
+  moves into view all show focus. What counts is what paints: an outline
+  offset with no outline is no change, and a transition is read at its end.
+- **A stop that takes text is not reported.** Its caret shows where the
+  focus is.
+- **The check reads styles, never pixels, and it does not judge whether an
+  indicator is enough.** A ring drawn by an element elsewhere on the page is
+  not seen, and a change too faint to notice counts as one. It finds the
+  stop that shows nothing at all, which is the fault a change to a
+  stylesheet introduces most often.
+- **The walk visits at most 60 stops**, in the page's own document: what is
+  inside a frame is passed over. A walk that ends at the limit says so in
+  `not_run`, and when it is done it leaves no element focused and the page
+  where it was scrolled.
 
 Limits:
 
