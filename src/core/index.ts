@@ -28,6 +28,8 @@ export {
   ENGINE_PLATFORMS,
   LIBRARY_NAME,
   LIBRARY_VERSION,
+  RULES_NAME,
+  RULES_VERSION,
 } from "./engine/pin"
 export { engineInstallCommand } from "./engine/command"
 export { installEngine, type InstallOptions } from "./engine/install"
