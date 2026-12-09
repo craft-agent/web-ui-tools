@@ -44,32 +44,44 @@ hermes plugins enable web-ui-tools
 ```
 
 [`docs/install.md`](docs/install.md) covers OpenCode V1, any other MCP host,
-and what each harness needs to know after installing.
+what each harness needs to know after installing, and the one command that
+installs the browser the page tools run.
 
 ## Tools and skills
 
 Each toolset comes with a skill that tells an agent how to use its tools.
 
+- **Page** (`page`, skill `webui-page`): checks what a running page renders,
+  and saves its screenshots.
+
+  | Tool                      | What it does                                                                                                                                                                         | Writes                        |
+  | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------- |
+  | `webui_page_read`         | reports, for each page, viewport and color scheme: content wider than the viewport, accessibility findings, focus stops with no indicator, errors, failed requests and broken images | no                            |
+  | `webui_screenshot_create` | saves one full-page screenshot of each page at each viewport and color scheme                                                                                                        | new files under one directory |
+
+  The skill says when to check a page, how to read the report and when a
+  screenshot helps. The tools run a browser a person installs once
+  ([`docs/engine.md`](docs/engine.md)); until then the check says which checks
+  did not run, and with which command.
+
 - **Grants** (`grants`, off by default): delegates bounded writes for jobs
   where no person can answer.
 
-The web UI toolsets and skills are being built, and none is released yet. A
-tool that measures writes no file, so `read_only` leaves every check and takes
-only the tools that save:
-
-| Toolset | What it will do                                                                                                                                                      | Writes                                                 |
-| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `page`  | check what a running page renders (overflow, accessibility findings, focus indicators, errors, broken images), save its screenshots and compare them with a baseline | screenshots and comparison images, under one directory |
-| `image` | measure what an image holds: its colors, where its content sits, its contrast and the text on it                                                                     | no                                                     |
-
-Three more skills need no tool: `webui-design-craft` (giving an interface a
-direction, or redesigning one, under the taste the request and the target
-give), `webui-motion` (the names of motion on a real page, and how each is
-built) and `webui-live-page-capture` (recording a live page's motion to
-video).
-
 The tools measure and never judge a look, and they load only the pages a
-setting allows: by default, those served on the local machine.
+setting allows: by default, those served on the local machine. A tool that
+measures writes no file, so `read_only` leaves every check and takes only the
+tools that save.
+
+More is being built, and no release holds any of it yet:
+
+- in `page`, comparing a page's screenshots with a baseline;
+- the `image` toolset, which measures what an image holds (its colors, where
+  its content sits, its contrast and the text on it) and writes no file;
+- three skills that need no tool: `webui-design-craft` (giving an interface a
+  direction, or redesigning one, under the taste the request and the target
+  give), `webui-motion` (the names of motion on a real page, and how each is
+  built) and `webui-live-page-capture` (recording a live page's motion to
+  video).
 
 [`docs/tools.md`](docs/tools.md) lists every tool with what it does and its
 write class.

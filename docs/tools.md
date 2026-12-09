@@ -21,6 +21,10 @@ The check and the screenshots are two tools, so that a caller given only reads
 can still check a page: under `read_only` the second is not there. A caller
 that wants both calls both, and each loads the pages.
 
+The toolset's skill, `webui-page`, tells an agent when to check a page, how to
+read the report, how to serve a static file before checking it, and when a
+screenshot helps.
+
 ### `webui_page_read`
 
 `check` loads every page at every viewport in every color scheme and reports

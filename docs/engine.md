@@ -5,7 +5,9 @@ headless shell, driven by [Playwright](https://playwright.dev/)'s library.
 The accessibility check runs the rules of
 [axe-core](https://github.com/dequelabs/axe-core) in the page. A person
 installs all three once, and no tool installs, downloads or updates anything.
-The page tools are not released yet; the commands on this page are.
+Without them the page check still answers, saying which checks did not run
+and with which command, and the tool that saves screenshots refuses the call
+with the same command.
 
 ## Commands
 
