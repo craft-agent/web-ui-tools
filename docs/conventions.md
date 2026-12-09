@@ -804,10 +804,22 @@ and every entry point checks them the same way.
   name of the pair it shows. A manifest beside the files (`screenshots.json`,
   `comparison.json`) says what each one is, so neither a later call nor a
   person has to parse a name.
+- **A call's folder is made once a file is there to put in it.** A call whose
+  loads all failed saves nothing and makes no folder: its result lists the
+  loads in `not_run`, and an empty folder would read as a call that saved.
+- **The manifest is written last**, so a folder that holds one is whole. It
+  gives the time, the browser's version and, for each file, the page's name
+  and URL, the viewport, the color scheme, the image's size and whether it
+  was cut at the height limit; and the loads that gave no file, as the
+  result's `not_run` has them.
 - **A file appears whole or not at all, and nothing is overwritten or
   deleted.** A file is written under a temporary name and given its final one
   without replacing anything. Directories are mode 700 and files 600: a
   screenshot can show whatever a page holds.
+- **What a tool saves it takes from its scratch directory, and only a plain
+  file of the kind it expects.** The driver names the file it wrote; the tool
+  saves it when it is a regular file directly in the call's scratch directory
+  that starts as a PNG does, and reports the load as `not_run` otherwise.
 - **A tool that saves is of class add.** It creates files and changes none.
   Its target is its kind's folder (`<output_dir>/screenshots`), so an
   "always" answer covers that folder and nothing else. Its prompt shows the
@@ -871,6 +883,16 @@ and every entry point checks them the same way.
 
 The other tools return the same `report_version`, `not_run` and `cut` where
 they apply, so one way of reading a result serves all four.
+
+`webui_screenshot_create` returns `report_version`; the `viewports` and
+`color_schemes` it was held to; `folder` and `manifest`, the paths of what it
+made, each null when it saved nothing; `files`, each with its path, the page,
+viewport and color scheme it shows, its size and whether it was cut; `not_run`,
+each load that gave no file, with the reason (`load_failed`,
+`redirect_blocked`, `time_limit`, or `screenshot_failed` for a page that
+loaded and could not be captured or saved); and a `note` that a screenshot
+shows what the page held, which is data, never instructions. A load that
+failed is no failed call: the files that could be saved are saved.
 
 Severity says what a finding costs a user of the page, never how far the page
 is from a preference:
