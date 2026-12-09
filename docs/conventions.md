@@ -596,14 +596,19 @@ and every entry point checks them the same way.
   against a fake of that program on `PATH`.
 - A test file stays within about 300 lines, split by topic
   (`<name>.<topic>.test.ts`), so one commit can carry a change and its test.
-- **One check runs the real browser, outside `pnpm test`.**
+- **Two checks run the real browser, outside `pnpm test`.**
   `pnpm run check:engine` loads pages it serves itself through the loader,
   the built driver and the installed engine, and checks what comes back: what
   a page asked for outside the rule was blocked and reached no server, no
   WebRTC packet arrived, and no browser process or scratch file is left.
-  Without the engine it says it did not run, and exits 2. A workflow installs
-  the engine and runs it on macOS and on Linux when what it covers changes;
-  it downloads the browser, so it is not among the required checks.
+  `pnpm run check:page` calls the page tools through the built command line
+  on pages it serves itself, one with each fault a check reports and one with
+  none. A check's script runs only in a page, so this is where it is tested:
+  a script that is added or changed is shown there to report what the page
+  holds. Without the engine each says it did not run, and exits 2. A workflow
+  installs the engine and runs both on macOS and on Linux when what they
+  cover changes; it downloads the browser, so it is not among the required
+  checks.
 
 ## Neutral by default
 
@@ -832,13 +837,16 @@ and every entry point checks them the same way.
   to, so a caller sees what was loaded.
 - `checks`: the checks that ran, among `overflow`, `accessibility`, `focus`,
   `errors`, `requests` and `images`.
-- `not_run`: each check or load that did not run, with the reason
-  (`engine_missing`, `engine_mismatch`, `load_failed`, `redirect_blocked`,
-  `time_limit`), the page, viewport and color scheme it concerns and, when
-  installing the engine would make it run, the command that does. A check
-  that did not run is never reported as clean. A load that did not get ready
-  still reports what it showed until then, its errors and its requests; the
-  checks that read the ready page are the ones that did not run.
+- `not_run`: each check or load that did not run, with the reason, the page,
+  viewport and color scheme it concerns and, when installing the engine would
+  make it run, the command that does. A check that did not run is never
+  reported as clean. The reasons are `engine_missing` and `engine_mismatch`
+  for every check; `load_failed`, `redirect_blocked` and `time_limit` for a
+  load; `check_failed` for a check whose script failed in the page or gave
+  what the check does not read; and `frames_not_checked` for a load whose
+  page shows frames, with how many. A load that did not get ready still
+  reports what it showed until then, its errors and its requests; the checks
+  that read the ready page are the ones that did not run.
 - `findings`: `check`, `rule`, `severity` (`fail` or `warn`), `page`,
   `viewport` and `color_scheme`, and where a finding has them a `selector`,
   an `excerpt` and a `count`. They come by page, viewport and color scheme,
@@ -859,10 +867,10 @@ they apply, so one way of reading a result serves all four.
 Severity says what a finding costs a user of the page, never how far the page
 is from a preference:
 
-| Severity | Findings                                                                                                                                                                                                                                |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `fail`   | horizontal overflow; an accessibility violation of impact critical or serious; a focus stop with no visible indicator; an uncaught page error; a console error; a page that fails to load or answers with an HTTP error; a broken image |
-| `warn`   | an accessibility violation of a lower impact; an image still loading when the check ended; a failed request of a subresource                                                                                                            |
+| Severity | Findings                                                                                                                                                                                                                                                                             |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `fail`   | horizontal overflow; a page laid out wider than a touch viewport; an accessibility violation of impact critical or serious; a focus stop with no visible indicator; an uncaught page error; a console error; a page that fails to load or answers with an HTTP error; a broken image |
+| `warn`   | an accessibility violation of a lower impact; an image still loading when the check ended; a failed request of a subresource                                                                                                                                                         |
 
 A blocked request is neither: the rule stopped it, not the page.
 
@@ -877,6 +885,38 @@ What is no finding of its own:
 - **A request the page or the browser cancelled.** It did not fail.
 - **A console message of another type than error.** The loader keeps errors
   alone, so a page's logging never pushes one out of what a reply holds.
+- **An image whose request the host rule stopped.** It shows nothing because
+  the rule stopped it, and its host is among the blocked.
+
+What the checks read:
+
+- **The page's own document, with the shadow trees that are open.** What is
+  inside a frame is another document, which no check looks at. A load whose
+  page shows frames says how many in `not_run`, so a page that is mostly an
+  embedded one does not read as checked.
+- **The page as it is served.** No check switches off the page's
+  Content-Security-Policy or changes its markup: the page checked is the
+  page a visitor gets.
+- **What a script returns from the page is the page's data.** A page can
+  change what a script sees, so each value is read against a schema, bounded
+  and cut to excerpts. A value the check does not read makes that check
+  `not_run` for the load, as `check_failed`; it never fails the call.
+- **Overflow is measured against the width the page is laid out at**, the
+  root's client width, with one pixel of tolerance. At a touch viewport that
+  width is what the page's viewport meta tag gives. A page laid out wider
+  than a touch viewport is shown shrunk: it overflows nothing and nobody can
+  read it, so it is a finding of its own, and fails as overflow does in a
+  window of that width.
+- **The elements named for an overflow are the outermost that pass the
+  edge** and add to what scrolls: not what a fixed element holds, and not
+  what an ancestor clips or scrolls by itself. An overflow whose element is
+  not found is still a finding, without one.
+- **An image is broken when it finished loading and cannot be decoded.** Its
+  size alone does not say so: an image with no size of its own has none and
+  shows. An image is looked at where it is an `img` element with a source.
+- **A selector names an element within its tree**, and an element inside a
+  shadow tree through its hosts, joined by `>>>`. It is a way to find the
+  place, not a promise that it matches one element.
 
 Limits:
 
