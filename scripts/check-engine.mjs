@@ -7,48 +7,16 @@ import { execFileSync } from "node:child_process"
 import dgram from "node:dgram"
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
 import http from "node:http"
-import { homedir, tmpdir } from "node:os"
-import { dirname, isAbsolute, join, resolve } from "node:path"
-import { fileURLToPath, pathToFileURL } from "node:url"
+import { tmpdir } from "node:os"
+import { dirname, join } from "node:path"
+import { pathToFileURL } from "node:url"
 import { build } from "esbuild"
+import { EXIT_FAILED, ONE_PIXEL, OUTSIDE, ROOT, check, failures, listen, notRun, stateDir } from "./check-shared.mjs"
 
-const ROOT = fileURLToPath(new URL("..", import.meta.url))
-const NAME = "web-ui-tools"
 const CLI = "web-ui-tools-cli"
-const EXIT_FAILED = 1
-const EXIT_NOT_RUN = 2
 /** How much of a load's JSON a failed check shows. */
 const DETAIL_LIMIT = 300
-/** A host no rule of this check holds; nothing is ever asked to resolve it. */
-const OUTSIDE = "outside.test"
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
-const ONE_PIXEL = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
-  "base64",
-)
-
-const failures = []
-function check(what, passed, detail = "") {
-  console.log(`${passed ? "ok    " : "FAILED"} ${what}${passed || detail === "" ? "" : `: ${detail}`}`)
-  if (!passed) failures.push(what)
-}
-
-function notRun(reason) {
-  console.error(`not run: ${reason}`)
-  process.exit(EXIT_NOT_RUN)
-}
-
-/** The state directory: `--state-dir`, else the setting's variable, else its default. */
-function stateDir(argv, env) {
-  const flag = argv.indexOf("--state-dir")
-  const given = flag === -1 ? env.WEB_UI_TOOLS_STATE_DIR : argv[flag + 1]
-  if (given) return resolve(given)
-  const stateHome =
-    env.XDG_STATE_HOME && isAbsolute(env.XDG_STATE_HOME) ? env.XDG_STATE_HOME : join(homedir(), ".local", "state")
-  return join(stateHome, NAME)
-}
-
-const listen = (server) => new Promise((done) => server.listen(0, "127.0.0.1", () => done(server.address().port)))
 
 /** The page under check: it asks for things inside and outside the rule in every way a page can. */
 function page(outside) {
