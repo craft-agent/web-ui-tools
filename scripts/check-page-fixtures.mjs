@@ -35,6 +35,60 @@ window.module = {
 }`
 /** A shadow tree with a button that has no name. */
 const SHADOW_BUTTON_SCRIPT = `document.querySelector("#shadow-host").attachShadow({ mode: "open" }).innerHTML = "<button></button>"`
+/** A shadow tree with a button whose outline is off and that shows nothing for focus. */
+const FOCUS_SHADOW_SCRIPT = `document.querySelector("#focus-shadow").attachShadow({ mode: "open" }).innerHTML = '<button id="deep" style="outline:none">Deep</button>'`
+/** The stylesheet the focus pages use, which a page under a strict policy can load. */
+const FOCUS_LINK = '<link rel="stylesheet" href="/focus.css">'
+/**
+ * How many stops a focus walk visits at most: a copy of `MAX_STOPS` in `src/core/page/checks/focus.script.ts`, which a
+ * plain script cannot import. If the two differ, `/focus-limit` stops being exactly at the limit and the lines that
+ * name `stop_limit` fail.
+ */
+export const MAX_STOPS = 60
+/** How many links the page with more stops than a walk visits has. */
+export const MANY_STOPS = MAX_STOPS + 10
+/** The links of a page whose stops are all with the browser's ring: `count` of them. */
+const links = (count) => Array.from({ length: count }, (_, index) => `<a href="#">Link ${index + 1}</a>`).join("\n")
+/** The styles of the focus pages: each case turns the outline off and, in some, shows focus another way. */
+const FOCUS_CSS = `.bare{outline:none}
+.wrap:focus-within{outline:2px solid #06c}
+.mark{position:relative}
+.mark:focus-visible::after{content:"";position:absolute;inset:0;border:3px solid #06c}
+.slow{background-color:#fff;transition:background-color 2s}
+.slow:focus{background-color:#0a0}
+.hidden{position:absolute;width:1px;height:1px;opacity:0}
+input:focus-visible + label{outline:2px solid #06c}
+.slide{position:absolute;left:-9999px}
+.slide:focus{left:10px}`
+/** Two fields that take text, whose content the page reports if Tab ever changes it. */
+const FOCUS_TEXT_SCRIPT = `const notes = document.querySelector("#notes")
+const editor = document.querySelector("#editor")
+const changed = (name) => console.error(name + " changed")
+notes.addEventListener("keydown", (event) => {
+  if (event.key !== "Tab") return
+  event.preventDefault()
+  notes.setRangeText("\\t", notes.selectionStart, notes.selectionEnd, "end")
+  changed("notes")
+})
+editor.addEventListener("keydown", (event) => {
+  if (event.key !== "Tab") return
+  event.preventDefault()
+  document.execCommand("insertText", false, "\\t")
+})
+new MutationObserver(() => changed("editor")).observe(editor, { subtree: true, childList: true, characterData: true })`
+/** The stops of the focus page, in order, each a case of the check: only the ones named `plain`, `div-stop`, `after-frame` and `deep` show nothing. */
+const FOCUS_STOPS = `<a id="ring" href="#">Ring</a>
+<a id="plain" class="bare" href="#">Plain</a>
+<div class="wrap"><button id="wrapped" class="bare">Wrapped</button></div>
+<div><input id="text-field" class="bare" aria-label="Field" value="text"></div>
+<div><button id="marked" class="bare mark">Marked</button></div>
+<div><a id="slow" class="bare slow" href="#">Slow</a></div>
+<div><input id="hidden-box" class="bare hidden" type="checkbox"><label for="hidden-box">Hidden box</label></div>
+<div><a id="slide" class="bare slide" href="#">Slide</a></div>
+<div id="div-stop" class="bare" tabindex="0">Div</div>
+<iframe title="Two links" src="/focus-frame"></iframe>
+<a id="after-frame" class="bare" href="#">After the frame</a>
+<div id="focus-shadow"></div><script>${FOCUS_SHADOW_SCRIPT}</script>`
 
 /** A page the rules find nothing in: it has a language, a title and a heading, which `bypass` asks of every page. */
 function html(body, { viewport = true, root = 'lang="en"' } = {}) {
@@ -75,6 +129,18 @@ export function serve(lazyRequests) {
     "/own-axe": html(`<button></button><script>${OWN_AXE_SCRIPT}</script>`),
     "/module-loader": html(`<script>${MODULE_LOADER_SCRIPT}</script><button></button>`),
     "/video": html(`<video autoplay src="http://${OUTSIDE}/never.mp4"></video>`),
+    "/focus": html(`${FOCUS_LINK}${FOCUS_STOPS}`),
+    "/focus-frame": html('<a href="#">One</a> <a href="#">Two</a>'),
+    "/focus-text": html(
+      `${FOCUS_LINK}<textarea id="notes" aria-label="Notes">text</textarea>
+<div id="editor" role="textbox" aria-label="Editor" contenteditable="true">edit</div>
+<a id="after-text" href="#">After the fields</a><script>${FOCUS_TEXT_SCRIPT}</script>`,
+    ),
+    "/focus-limit": html(links(MAX_STOPS)),
+    "/focus-many": html(links(MANY_STOPS)),
+    "/policy-focus": html(
+      `${FOCUS_LINK}<a id="policy-ring" href="#">Ring</a><a id="policy-bare" class="bare" href="#">Bare</a>`,
+    ),
   }
   return http.createServer((request, response) => {
     const path = request.url
@@ -85,6 +151,9 @@ export function serve(lazyRequests) {
     } else if (path === "/fixture.css") {
       response.setHeader("content-type", "text/css")
       response.end("body{margin:0}#policy-wide{width:1800px}")
+    } else if (path === "/focus.css") {
+      response.setHeader("content-type", "text/css")
+      response.end(FOCUS_CSS)
     } else if (path === "/ok.png" || path === "/lazy.png") {
       if (path === "/lazy.png") lazyRequests.push(path)
       response.setHeader("content-type", "image/png")

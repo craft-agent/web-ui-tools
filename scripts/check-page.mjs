@@ -4,6 +4,7 @@ import { checkAccessibility } from "./check-page-accessibility.mjs"
 import { checkPages } from "./check-page-basics.mjs"
 import { CLI } from "./check-page-call.mjs"
 import { serve } from "./check-page-fixtures.mjs"
+import { checkFocus } from "./check-page-focus.mjs"
 import { EXIT_FAILED, check, failures, listen, notRun, stateDir } from "./check-shared.mjs"
 
 if (!existsSync(CLI)) notRun("dist/cli.js is missing; run pnpm run build.")
@@ -16,6 +17,7 @@ try {
   const dir = stateDir(process.argv.slice(2), process.env)
   await checkPages(dir, origin, lazyRequests)
   await checkAccessibility(dir, origin)
+  await checkFocus(dir, origin)
 } catch (error) {
   check("the pages could be checked", false, error.message)
 } finally {
