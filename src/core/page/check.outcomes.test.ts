@@ -111,6 +111,7 @@ describe("a call with loads of every outcome", () => {
     expect(result.counts).toEqual({
       overflow: { fail: 0, warn: 0 },
       accessibility: { fail: 0, warn: 0 },
+      focus: { fail: 0, warn: 0 },
       errors: { fail: 1, warn: 0 },
       requests: { fail: 1, warn: 0 },
       images: { fail: 0, warn: 0 },

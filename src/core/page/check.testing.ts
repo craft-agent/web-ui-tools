@@ -43,6 +43,12 @@ export function accessibilityResult(patch: Record<string, JsonValue> = {}): Driv
   }
 }
 
+/** The driver result of a walk with Tab that left the page after `presses` presses, its last value changed by the patch. */
+export function focusResult(patch: Record<string, JsonValue> = {}, presses = 1): DriverStepResult {
+  const last = { done: true, end: "left", stops: 0, missing: [], more: 0, ...patch }
+  return { ok: true, kind: "tab", values: [...Array.from({ length: presses - 1 }, () => ({})), last], presses }
+}
+
 /** An evaluate step that did not give a value. */
 export function stepError(error: string): DriverStepResult {
   return { ok: false, kind: "evaluate", error }
@@ -53,8 +59,11 @@ export function checkStepResults({
   overflow = overflowResult(),
   images = imagesResult(),
   accessibility = accessibilityResult(),
-}: Partial<Record<"frames" | "overflow" | "images" | "accessibility", DriverStepResult>> = {}): DriverStepResult[] {
-  return [frames, overflow, images, accessibility]
+  focus = focusResult(),
+}: Partial<
+  Record<"frames" | "overflow" | "images" | "accessibility" | "focus", DriverStepResult>
+> = {}): DriverStepResult[] {
+  return [frames, overflow, images, accessibility, focus]
 }
 
 /** A `check` call of one page at one viewport in one color scheme, with the given arguments over it. */

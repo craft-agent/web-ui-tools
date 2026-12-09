@@ -69,6 +69,7 @@ describe("the frames on a load", () => {
       { ...LOAD, reason: "frames_not_checked", detail: "The frames could not be counted." },
       { ...LOAD, check: "overflow", reason: "check_failed", detail: "The step did not run." },
       { ...LOAD, check: "accessibility", reason: "check_failed", detail: "The step did not run." },
+      { ...LOAD, check: "focus", reason: "check_failed", detail: "The step did not run." },
       { ...LOAD, check: "images", reason: "check_failed", detail: "The step did not run." },
     ])
   })

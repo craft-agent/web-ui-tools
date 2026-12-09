@@ -68,7 +68,7 @@ describe("images", () => {
     expect(result.not_run).toEqual([
       { ...LOAD, check: "images", reason: "check_failed", detail: "decoding was stopped" },
     ])
-    expect(result.checks).toEqual(["overflow", "accessibility", "errors", "requests"])
+    expect(result.checks).toEqual(["overflow", "accessibility", "focus", "errors", "requests"])
     expect(result.counts.images).toBeUndefined()
   })
 })

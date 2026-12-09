@@ -14,6 +14,7 @@ describe("the list of checks", () => {
       "errors",
       "requests",
       "accessibility",
+      "focus",
     ])
   })
 

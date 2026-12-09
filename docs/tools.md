@@ -61,6 +61,7 @@ A finding has a `check`, a `rule`, a `severity`, the `page`, `viewport` and
 | `overflow`      | `horizontal_overflow`        | `fail`           | content wider than the width the page is laid out at                |
 | `overflow`      | `layout_wider_than_viewport` | `fail`           | at a touch viewport, a page laid out wider than it, shown shrunk    |
 | `accessibility` | the rule's id in axe-core    | `fail` or `warn` | the elements that break one rule for WCAG 2.0 or 2.1, level A or AA |
+| `focus`         | `no_focus_indicator`         | `fail`           | a stop Tab reaches that shows no change while it holds focus        |
 | `errors`        | `page_error`                 | `fail`           | an error the page did not catch                                     |
 | `errors`        | `console_error`              | `fail`           | a console message of type error                                     |
 | `requests`      | `page_failed`                | `fail`           | the page did not get ready                                          |
@@ -90,6 +91,17 @@ as critical or serious fails, and any other warns. axe-core's
 says what each id asks for. A report with no such finding is no accessibility
 certification: rules find what a machine can decide, and that is a part.
 
+The `focus` check walks the page with Tab, at most 60 stops, and takes focus
+away from each stop before the next press. A stop is a finding when nothing
+that paints differs between holding focus and not: on the stop and what it
+holds, on the elements that follow it, on the label of a control, or on the
+three ancestors nearest to it. A ring a wrapper draws, a styled label beside
+a hidden checkbox and a link that moves into view all show focus, and a field
+that takes text is not reported, since its caret shows it. The check reads
+styles, not pixels: it does not see a ring drawn by an element elsewhere on
+the page, and it does not judge whether an indicator is enough. It is no walk
+through a keyboard flow either: it opens no menu and follows no dialog.
+
 A `selector` names an element within its tree, and an element inside a shadow
 tree through its hosts, joined by `>>>`. It is a way to find the place, not a
 promise that it matches one element.
@@ -104,6 +116,7 @@ promise that it matches one element.
 | `time_limit`                        | a load the call did not reach                                                                                                             |
 | `check_failed`                      | one check on one load: its script failed in the page, or gave no reading                                                                  |
 | `undecided`                         | one rule of the accessibility check on one load: it could neither pass nor fail some elements, such as text over an image; a person looks |
+| `stop_limit`                        | the stops past the limit of a focus walk on one load, with how many it visited                                                            |
 | `frames_not_checked`                | what is inside the frames a page shows, with how many: no check looks in                                                                  |
 
 A page that did not get ready still reports the errors and requests it showed

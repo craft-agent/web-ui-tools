@@ -1,5 +1,6 @@
 import { accessibilityCheck } from "./accessibility"
 import { errorsCheck } from "./errors"
+import { focusCheck } from "./focus"
 import { imagesCheck } from "./images"
 import { overflowCheck } from "./overflow"
 import { requestsCheck } from "./requests"
@@ -12,4 +13,5 @@ export const PAGE_CHECK_SPECS: readonly PageCheckSpec[] = [
   errorsCheck,
   requestsCheck,
   accessibilityCheck,
+  focusCheck,
 ]

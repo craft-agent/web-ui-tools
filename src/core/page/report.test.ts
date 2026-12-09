@@ -85,10 +85,11 @@ describe("what the report says the call was held to", () => {
 describe("the counts", () => {
   test("hold zeros for a check that ran and found nothing, and the checks that ran", async () => {
     const result = await checked([loadReply(1)])
-    expect(result.checks).toEqual(["overflow", "accessibility", "errors", "requests", "images"])
+    expect(result.checks).toEqual(["overflow", "accessibility", "focus", "errors", "requests", "images"])
     expect(result.counts).toEqual({
       overflow: { fail: 0, warn: 0 },
       accessibility: { fail: 0, warn: 0 },
+      focus: { fail: 0, warn: 0 },
       errors: { fail: 0, warn: 0 },
       requests: { fail: 0, warn: 0 },
       images: { fail: 0, warn: 0 },
@@ -113,6 +114,7 @@ describe("the counts", () => {
     expect(result.counts).toEqual({
       overflow: { fail: 0, warn: 0 },
       accessibility: { fail: 0, warn: 0 },
+      focus: { fail: 0, warn: 0 },
       errors: { fail: 3, warn: 0 },
       requests: { fail: 0, warn: 1 },
       images: { fail: 0, warn: 0 },
@@ -142,6 +144,7 @@ describe("the limit", () => {
     expect(result.counts).toEqual({
       overflow: { fail: 0, warn: 0 },
       accessibility: { fail: 0, warn: 0 },
+      focus: { fail: 0, warn: 0 },
       errors: { fail: 2, warn: 0 },
       requests: { fail: 0, warn: 2 },
       images: { fail: 0, warn: 0 },

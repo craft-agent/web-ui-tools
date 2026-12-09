@@ -14,15 +14,29 @@ export const stepText = z.string().max(MAX_TEXT_UNITS)
 /** A whole number a check reads from an evaluated value. */
 export const stepWhole = z.int().min(0).max(MAX_WHOLE)
 
-/** The value of an evaluate step as the check reads it, or why the check did not run. */
-export function readValue<T extends z.ZodType>(
+/** What a check reads of a step: its value, or why the check did not run. */
+type Read<T extends z.ZodType> = { value: z.output<T> } | Extract<CheckOutcome, { ran: false }>
+
+/** The value a step result gives, as the check reads it; `valueOf` gives the candidate of a step that went well. */
+function readBy<T extends z.ZodType>(
   step: DriverStepResult | undefined,
   schema: T,
-): { value: z.output<T> } | Extract<CheckOutcome, { ran: false }> {
-  if (step?.ok && step.kind === "evaluate") {
-    const parsed = schema.safeParse(step.value)
+  valueOf: (step: Extract<DriverStepResult, { ok: true }>) => unknown,
+): Read<T> {
+  if (step?.ok) {
+    const parsed = schema.safeParse(valueOf(step))
     if (parsed.success) return { value: parsed.data }
   }
   const detail = step?.ok === false ? cut(step.error, MAX_EXCERPT) : "The page gave what the check does not read."
   return { ran: false, notRun: { reason: "check_failed", detail } }
+}
+
+/** The value of an evaluate step as the check reads it, or why the check did not run. */
+export function readValue<T extends z.ZodType>(step: DriverStepResult | undefined, schema: T): Read<T> {
+  return readBy(step, schema, (done) => (done.kind === "evaluate" ? done.value : undefined))
+}
+
+/** The last value of a tab step as the check reads it, or why the check did not run. */
+export function readLastValue<T extends z.ZodType>(step: DriverStepResult | undefined, schema: T): Read<T> {
+  return readBy(step, schema, (done) => (done.kind === "tab" ? done.values.at(-1) : undefined))
 }

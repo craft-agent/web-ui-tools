@@ -16,7 +16,7 @@ import { MAX_STEPS } from "./protocol"
 afterEach(removeTempDirs)
 
 describe("the steps of a check call", () => {
-  test("runs frames, overflow, images and the accessibility rules in order, with their arguments and no other step", async () => {
+  test("runs frames, overflow, images, the accessibility rules and the focus walk in order, with their arguments and no other step", async () => {
     const setup = await loaderSetup()
     await checked(
       loadReplies(2, () => ({})),
@@ -27,14 +27,15 @@ describe("the steps of a check call", () => {
     expect(loads).toHaveLength(2)
     for (const { steps } of loads) {
       expect(steps.length).toBeLessThanOrEqual(MAX_STEPS)
-      expect(steps.map((step) => step.kind === "evaluate" && step.arg)).toEqual([
+      expect(steps.map((step) => (step.kind === "evaluate" ? step.arg : step.kind))).toEqual([
         undefined,
         { tolerance: 1, max: 10 },
         { max: 50, decodeMs: 2000 },
         { tags: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"], max: 100 },
+        "tab",
       ])
       for (const step of steps) {
-        if (step.kind !== "evaluate") throw new Error(`Unexpected ${step.kind} step`)
+        if (step.kind === "screenshot") throw new Error(`Unexpected ${step.kind} step`)
         expect(typeof new Function("return (" + step.script + ")")()).toBe("function")
       }
     }
@@ -46,6 +47,7 @@ describe("the steps of a check call", () => {
     const place = { reason: "check_failed", page: "home", viewport: DESKTOP, color_scheme: "light" } as const
     expect(result.not_run).toEqual([
       { check: "accessibility", ...place, detail: "The step did not run." },
+      { check: "focus", ...place, detail: "The step did not run." },
       { check: "images", ...place, detail: "The step did not run." },
     ])
     expect(result.counts.images).toBeUndefined()

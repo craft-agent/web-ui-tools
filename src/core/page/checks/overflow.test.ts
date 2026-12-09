@@ -105,7 +105,7 @@ describe("overflow", () => {
     expect(result.not_run).toEqual([
       { ...LOAD, check: "overflow", reason: "check_failed", detail: cut(error, MAX_EXCERPT) },
     ])
-    expect(result.checks).toEqual(["accessibility", "errors", "requests", "images"])
+    expect(result.checks).toEqual(["accessibility", "focus", "errors", "requests", "images"])
     expect(result.counts.overflow).toBeUndefined()
   })
 

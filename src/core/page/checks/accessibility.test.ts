@@ -37,7 +37,7 @@ function withRules(n: number, step: DriverStepResult) {
 }
 
 describe("the accessibility check's step", () => {
-  test("is the last of a load, names the rules and carries its argument, and the request carries the rules once", async () => {
+  test("comes before the focus walk, names the rules and carries its argument, and the request carries the rules once", async () => {
     const setup = await loaderSetup()
     await checked(
       loadReplies(2, () => ({})),
@@ -47,8 +47,7 @@ describe("the accessibility check's step", () => {
     const { loads, sources } = await setup.host.request()
     expect(sources).toEqual({ rules: "/* rules */" })
     for (const { steps } of loads) {
-      const last = steps.at(-1)!
-      expect(last).toMatchObject({
+      expect(steps.at(-2)).toMatchObject({
         kind: "evaluate",
         source: "rules",
         arg: { tags: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"], max: 100 },
@@ -69,7 +68,7 @@ describe("the accessibility check's step", () => {
   test("is a function that takes the argument and the function that runs the rules", async () => {
     const setup = await loaderSetup()
     await checked([loadReply(1)], checkArgs(), setup)
-    const step = (await setup.host.request()).loads[0]!.steps.at(-1)!
+    const step = (await setup.host.request()).loads[0]!.steps.at(-2)!
     if (step.kind !== "evaluate") throw new Error(`Unexpected ${step.kind} step`)
     const script = new Function("return (" + step.script + ")")()
     expect(typeof script).toBe("function")
@@ -226,7 +225,7 @@ describe("an accessibility step that did not give the rules' result", () => {
     expect(result.not_run).toEqual([
       { ...LOAD, check: "accessibility", reason: "check_failed", detail: cut(error, MAX_EXCERPT) },
     ])
-    expect(result.checks).toEqual(["overflow", "errors", "requests", "images"])
+    expect(result.checks).toEqual(["overflow", "focus", "errors", "requests", "images"])
     expect(result.counts.accessibility).toBeUndefined()
   })
 

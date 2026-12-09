@@ -59,6 +59,7 @@ describe("the byte budget", () => {
     expect(result.counts).toEqual({
       overflow: { fail: 0, warn: 0 },
       accessibility: { fail: 0, warn: 0 },
+      focus: { fail: 0, warn: 0 },
       errors: { fail: 100, warn: 0 },
       requests: { fail: 0, warn: 200 },
       images: { fail: 0, warn: 0 },
@@ -90,6 +91,7 @@ describe("the byte budget", () => {
     expect(result.counts).toEqual({
       overflow: { fail: 0, warn: 0 },
       accessibility: { fail: 0, warn: 0 },
+      focus: { fail: 0, warn: 0 },
       errors: { fail: 200, warn: 0 },
       requests: { fail: 0, warn: 100 },
       images: { fail: 0, warn: 0 },
