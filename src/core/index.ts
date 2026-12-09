@@ -41,7 +41,7 @@ export {
   type EngineRecord,
   type EngineState,
 } from "./engine/state"
-export { isWithin } from "./paths"
+export { isWithin, isWithinPlanned } from "./paths"
 export {
   DEFAULT_PAGE_HOSTS,
   MAX_PAGE_HOSTS,
