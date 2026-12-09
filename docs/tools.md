@@ -46,28 +46,29 @@ The result is one report:
 | `viewports`, `color_schemes` | what the call was held to                                                                                |
 | `checks`                     | the checks that ran                                                                                      |
 | `findings`                   | what was found, by page, viewport and color scheme, failures first                                       |
-| `not_run`                    | each check or load that did not run, and why; a check that did not run is not clean                      |
+| `not_run`                    | each check, rule or load that did not run, and why; a check that did not run is not clean                |
 | `blocked`                    | the hosts whose requests `page_hosts` stopped, with how many requests and of which kinds                 |
 | `counts`                     | the findings of each check by severity, counted before anything was cut                                  |
-| `cut`                        | how many findings and blocked hosts were left out, when any were                                         |
+| `cut`                        | how many findings, entries of `not_run` and blocked hosts were left out, when any were                   |
 | `note`                       | what the report is not: no accessibility certification, no walk through a keyboard flow, and no approval |
 
 A finding has a `check`, a `rule`, a `severity`, the `page`, `viewport` and
 `color_scheme` it was found at, and where it has them a `selector`, an
 `excerpt` and a `count`:
 
-| Check      | Rule                         | Severity | What was found                                                   |
-| ---------- | ---------------------------- | -------- | ---------------------------------------------------------------- |
-| `overflow` | `horizontal_overflow`        | `fail`   | content wider than the width the page is laid out at             |
-| `overflow` | `layout_wider_than_viewport` | `fail`   | at a touch viewport, a page laid out wider than it, shown shrunk |
-| `errors`   | `page_error`                 | `fail`   | an error the page did not catch                                  |
-| `errors`   | `console_error`              | `fail`   | a console message of type error                                  |
-| `requests` | `page_failed`                | `fail`   | the page did not get ready                                       |
-| `requests` | `page_status`                | `fail`   | the page answered with an HTTP error                             |
-| `requests` | `subresource_status`         | `warn`   | a subresource answered with an HTTP error                        |
-| `requests` | `subresource_failed`         | `warn`   | a subresource's request failed                                   |
-| `images`   | `image_broken`               | `fail`   | an image finished loading and cannot be shown                    |
-| `images`   | `image_loading`              | `warn`   | an image was still loading when the check ended                  |
+| Check           | Rule                         | Severity         | What was found                                                      |
+| --------------- | ---------------------------- | ---------------- | ------------------------------------------------------------------- |
+| `overflow`      | `horizontal_overflow`        | `fail`           | content wider than the width the page is laid out at                |
+| `overflow`      | `layout_wider_than_viewport` | `fail`           | at a touch viewport, a page laid out wider than it, shown shrunk    |
+| `accessibility` | the rule's id in axe-core    | `fail` or `warn` | the elements that break one rule for WCAG 2.0 or 2.1, level A or AA |
+| `errors`        | `page_error`                 | `fail`           | an error the page did not catch                                     |
+| `errors`        | `console_error`              | `fail`           | a console message of type error                                     |
+| `requests`      | `page_failed`                | `fail`           | the page did not get ready                                          |
+| `requests`      | `page_status`                | `fail`           | the page answered with an HTTP error                                |
+| `requests`      | `subresource_status`         | `warn`           | a subresource answered with an HTTP error                           |
+| `requests`      | `subresource_failed`         | `warn`           | a subresource's request failed                                      |
+| `images`        | `image_broken`               | `fail`           | an image finished loading and cannot be shown                       |
+| `images`        | `image_loading`              | `warn`           | an image was still loading when the check ended                     |
 
 `horizontal_overflow` names each element that causes it, the outermost only,
 by its `selector` and the start of its markup: what a fixed element holds, and
@@ -78,24 +79,37 @@ request answered with an error, and the image shows nothing. An image is an
 `img` element with a source; one marked `loading="lazy"` that has not loaded
 is left alone.
 
+The `accessibility` check runs the rules of
+[axe-core](https://github.com/dequelabs/axe-core) that the engine holds, those
+tagged for WCAG 2.0 and 2.1 at levels A and AA. One finding stands for one
+rule on one load: its `rule` is the rule's id (`image-alt`, `color-contrast`,
+`button-name`), its `count` how many elements break the rule, and its
+`selector` and `excerpt` the first of them. A rule whose impact axe-core gives
+as critical or serious fails, and any other warns. axe-core's
+[list of rules](https://github.com/dequelabs/axe-core/blob/v4.14.1/doc/rule-descriptions.md)
+says what each id asks for. A report with no such finding is no accessibility
+certification: rules find what a machine can decide, and that is a part.
+
 A `selector` names an element within its tree, and an element inside a shadow
 tree through its hosts, joined by `>>>`. It is a way to find the place, not a
 promise that it matches one element.
 
 `not_run` gives a `reason`:
 
-| Reason                              | What did not run                                                         |
-| ----------------------------------- | ------------------------------------------------------------------------ |
-| `engine_missing`, `engine_mismatch` | every check, with the command a person runs to install the browser       |
-| `load_failed`                       | the checks that read the ready page, for a page that did not get ready   |
-| `redirect_blocked`                  | a page that redirected to a host outside the setting                     |
-| `time_limit`                        | a load the call did not reach                                            |
-| `check_failed`                      | one check on one load: its script failed in the page, or gave no reading |
-| `frames_not_checked`                | what is inside the frames a page shows, with how many: no check looks in |
+| Reason                              | What did not run                                                                                                                          |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `engine_missing`, `engine_mismatch` | every check, with the command a person runs to install the browser                                                                        |
+| `load_failed`                       | the checks that read the ready page, for a page that did not get ready                                                                    |
+| `redirect_blocked`                  | a page that redirected to a host outside the setting                                                                                      |
+| `time_limit`                        | a load the call did not reach                                                                                                             |
+| `check_failed`                      | one check on one load: its script failed in the page, or gave no reading                                                                  |
+| `undecided`                         | one rule of the accessibility check on one load: it could neither pass nor fail some elements, such as text over an image; a person looks |
+| `frames_not_checked`                | what is inside the frames a page shows, with how many: no check looks in                                                                  |
 
 A page that did not get ready still reports the errors and requests it showed
 until then. The checks run under the page's own Content-Security-Policy and
-change nothing of the page.
+change nothing of the page. `not_run` holds at most 100 entries, and `cut`
+counts the rest.
 
 A blocked request is no finding: the setting stopped it, not the page. A page
 that takes fonts or images from a host outside the setting may render

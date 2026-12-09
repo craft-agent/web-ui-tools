@@ -48,6 +48,7 @@ describe("the frames on a load", () => {
             frames: framesResult(1),
             overflow: stepError("overflow stopped"),
             images: stepError("images stopped"),
+            accessibility: stepError("rules stopped"),
           }),
         }),
       ],
@@ -57,6 +58,7 @@ describe("the frames on a load", () => {
       { ...LOAD, page: "away", reason: "load_failed", detail: "not ready" },
       { ...LOAD, reason: "frames_not_checked", detail: "1 frame" },
       { ...LOAD, check: "overflow", reason: "check_failed", detail: "overflow stopped" },
+      { ...LOAD, check: "accessibility", reason: "check_failed", detail: "rules stopped" },
       { ...LOAD, check: "images", reason: "check_failed", detail: "images stopped" },
     ])
   })
@@ -66,6 +68,7 @@ describe("the frames on a load", () => {
     expect(result.not_run).toEqual([
       { ...LOAD, reason: "frames_not_checked", detail: "The frames could not be counted." },
       { ...LOAD, check: "overflow", reason: "check_failed", detail: "The step did not run." },
+      { ...LOAD, check: "accessibility", reason: "check_failed", detail: "The step did not run." },
       { ...LOAD, check: "images", reason: "check_failed", detail: "The step did not run." },
     ])
   })

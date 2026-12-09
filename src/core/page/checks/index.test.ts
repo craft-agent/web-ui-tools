@@ -8,7 +8,13 @@ describe("the list of checks", () => {
   })
 
   test("lists the checks in step order, not report order", () => {
-    expect(PAGE_CHECK_SPECS.map((spec) => spec.name)).toEqual(["overflow", "images", "errors", "requests"])
+    expect(PAGE_CHECK_SPECS.map((spec) => spec.name)).toEqual([
+      "overflow",
+      "images",
+      "errors",
+      "requests",
+      "accessibility",
+    ])
   })
 
   test("marks the checks that read only what the load showed as needing no ready page", () => {

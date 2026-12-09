@@ -3,7 +3,7 @@ const MAX_ELEMENTS = 20_000
 /** How many segments a selector uses within each tree. */
 const MAX_SEGMENTS = 5
 /** How much of a selector or opening tag a script gives. */
-const MAX_ELEMENT_TEXT = 300
+export const MAX_ELEMENT_TEXT = 300
 
 /** The page's tree in order, with the shadow tree after the host's own children. */
 export const WALK = `function walk(root, visit) {

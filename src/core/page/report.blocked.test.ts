@@ -63,6 +63,7 @@ describe("the blocked hosts", () => {
     expect(result.findings).toEqual([])
     expect(result.counts).toEqual({
       overflow: { fail: 0, warn: 0 },
+      accessibility: { fail: 0, warn: 0 },
       errors: { fail: 0, warn: 0 },
       requests: { fail: 0, warn: 0 },
       images: { fail: 0, warn: 0 },

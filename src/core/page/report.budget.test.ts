@@ -1,31 +1,15 @@
-import { Buffer } from "node:buffer"
 import { afterEach, describe, expect, test } from "bun:test"
-import { MAX_PAGE_NAME } from "./arguments"
 import { removeTempDirs } from "../engine/engine.testing"
-import { DESKTOP, HOME_URL, PHONE, checkArgs, checked, loadReplies } from "./check.testing"
-import { MAX_EXCERPT, MAX_LIMIT, MAX_RESULT_BYTES } from "./limits"
+import { bytesOf, checkArgs, checked, loadReplies, twoLoads } from "./check.testing"
+import { MAX_EXCERPT, MAX_RESULT_BYTES } from "./limits"
 import type { DriverLoadReply } from "./protocol"
-import type { PageReadInput, PageReadOutput } from "./schemas"
+import type { PageReadOutput } from "./schemas"
 
 afterEach(removeTempDirs)
 
 const ENTRIES = 50
-/** The longest page name a call may give, which makes every finding longer. */
-const LONG_NAME = "p".repeat(MAX_PAGE_NAME)
 /** Fewer bytes than any finding of these tests takes: one more cut would leave more room than this. */
 const SMALLEST_FINDING_BYTES = 300
-
-/** A call of one page at two viewports, so two loads, with every finding the call may return. */
-function twoLoads(patch: Partial<PageReadInput> = {}): PageReadInput {
-  return checkArgs({
-    pages: [{ name: LONG_NAME, url: HOME_URL }],
-    viewports: [DESKTOP, PHONE],
-    limit: MAX_LIMIT,
-    ...patch,
-  })
-}
-
-const bytesOf = (value: unknown) => Buffer.byteLength(JSON.stringify(value), "utf8")
 
 /** `ENTRIES` texts that differ from their first characters on and fill an excerpt, so nothing collapses. */
 function texts(kind: string, filler = "x"): string[] {
@@ -74,6 +58,7 @@ describe("the byte budget", () => {
     expect(result.cut).toEqual({ findings: 300 - result.findings.length })
     expect(result.counts).toEqual({
       overflow: { fail: 0, warn: 0 },
+      accessibility: { fail: 0, warn: 0 },
       errors: { fail: 100, warn: 0 },
       requests: { fail: 0, warn: 200 },
       images: { fail: 0, warn: 0 },
@@ -104,6 +89,7 @@ describe("the byte budget", () => {
     expect(originsOf(result)).toEqual(order.slice(0, kept))
     expect(result.counts).toEqual({
       overflow: { fail: 0, warn: 0 },
+      accessibility: { fail: 0, warn: 0 },
       errors: { fail: 200, warn: 0 },
       requests: { fail: 0, warn: 100 },
       images: { fail: 0, warn: 0 },

@@ -20,7 +20,7 @@ export const PAGE_METHODS = ["check"] as const
 export type PageMethod = (typeof PAGE_METHODS)[number]
 
 /** The checks of `check`, in the order a report lists them. */
-export const PAGE_CHECKS = ["overflow", "errors", "requests", "images"] as const
+export const PAGE_CHECKS = ["overflow", "accessibility", "errors", "requests", "images"] as const
 
 /** One of {@link PAGE_CHECKS}. */
 export type PageCheck = (typeof PAGE_CHECKS)[number]
