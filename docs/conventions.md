@@ -1170,7 +1170,9 @@ Limits:
   the skill's folder to a harness that installs the folder alone. Every
   description and example is the package's own, written for it.
 - **Every link and anchor in a skill resolves**, and a test checks it: a
-  reference an agent is sent to and cannot find costs it the step.
+  reference an agent is sent to and cannot find costs it the step. A relative
+  link stays inside the skill's own folder, since a harness may install that
+  folder alone; another skill is named, never linked.
 
 ## Toolsets
 
