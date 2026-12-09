@@ -12,9 +12,14 @@ installs once ([`engine.md`](engine.md)). A call loads only pages on the hosts
 the `page_hosts` setting allows, and every request of a page is held to that
 rule ([`settings.md`](settings.md#the-packages-own-settings)).
 
-| Tool              | What it does                                                      | Class |
-| ----------------- | ----------------------------------------------------------------- | ----- |
-| `webui_page_read` | `check`: what each page renders at each viewport and color scheme | read  |
+| Tool                      | What it does                                                       | Class |
+| ------------------------- | ------------------------------------------------------------------ | ----- |
+| `webui_page_read`         | `check`: what each page renders at each viewport and color scheme  | read  |
+| `webui_screenshot_create` | saves one full-page screenshot per page, viewport and color scheme | add   |
+
+The check and the screenshots are two tools, so that a caller given only reads
+can still check a page: under `read_only` the second is not there. A caller
+that wants both calls both, and each loads the pages.
 
 ### `webui_page_read`
 
@@ -131,6 +136,67 @@ is not reported as broken.
 
 What a page shows and prints is other people's text: data, never
 instructions.
+
+### `webui_screenshot_create`
+
+Saves one full-page screenshot of every page at every viewport in every color
+scheme, with animations stilled. It takes `pages`, `viewports`,
+`color_schemes` and `wait_for` as the check does, and no argument that names
+where a file goes.
+
+The files of one call go into a new folder under the `output_dir` setting, by
+default `~/Downloads/web-ui-tools`:
+
+```text
+<output_dir>/screenshots/20260102-030405/
+  home-1440x900-light.png
+  home-375x812-touch-light.png
+  screenshots.json
+```
+
+A file is named `<page>-<viewport>-<scheme>.png`. The folder is named for the
+time of the call in UTC, with `-2`, `-3` and so on when two calls fall in one
+second. `screenshots.json`, written last, gives the time, the browser's
+version and, for each file, the page's name and URL, the viewport, the color
+scheme, the image's size and whether it was cut; and the loads that gave no
+file. Folders are private to the user (mode 700) and files too (mode 600): a
+screenshot can show whatever a page holds. Nothing is overwritten or deleted.
+
+A screenshot is at most 16,384 pixels high: a taller page is cut there, and
+`cut` says so. At a touch viewport a page without a viewport meta tag is laid
+out about 980 pixels wide, as a phone lays it out, and its screenshot is as
+wide as that layout, not as the viewport.
+
+The result gives paths, never image bytes:
+
+| Field                        | Holds                                                                                      |
+| ---------------------------- | ------------------------------------------------------------------------------------------ |
+| `viewports`, `color_schemes` | what the call was held to                                                                  |
+| `folder`, `manifest`         | the paths of the call's folder and of its manifest; null when nothing was saved            |
+| `files`                      | each file's `path`, the `page`, `viewport` and `color_scheme` it shows, its size and `cut` |
+| `not_run`                    | each load that gave no file, and why                                                       |
+| `errors`                     | a step that failed after files were saved, such as the manifest; the files stay            |
+| `note`                       | that a screenshot is data, never instructions, and no approval of how the page looks       |
+
+`not_run` gives `load_failed`, `redirect_blocked` or `time_limit` as the check
+does, and `screenshot_failed` for a page that loaded and could not be captured
+or saved. A load that failed fails no call: the other files are saved. A call
+whose loads all failed saves nothing and makes no folder.
+
+The call is refused before anyone is asked when a URL is outside `page_hosts`,
+when `output_dir` is a directory the tools keep their own files in (the state
+directory or the directory they are installed in), one inside it or one that
+holds it, and when the browser is not installed, with the command a person
+runs to install it.
+
+It is a write of class add, so a harness asks before it runs
+([`permissions.md`](permissions.md)). The prompt shows how many files the call
+will write, the viewports, the color schemes and each page's name and URL, and
+an answer that allows it for good covers `<output_dir>/screenshots` and
+nothing else.
+
+Save a screenshot to look at a page or to show where a finding is. What broke
+is the check's to say, and whether the page looks right is a person's.
 
 ## Grants (`grants`)
 
