@@ -596,6 +596,10 @@ and every entry point checks them the same way.
   against a fake of that program on `PATH`.
 - A test file stays within about 300 lines, split by topic
   (`<name>.<topic>.test.ts`), so one commit can carry a change and its test.
+- A test's name and the values of its table stay small, and a large value is
+  built inside the test. A runner prints them with each case, and a line of
+  megabytes stalls the workflow's log until the job is cancelled, with no log
+  left to say why.
 - **Two checks run the real browser, outside `pnpm test`.**
   `pnpm run check:engine` loads pages it serves itself through the loader,
   the built driver and the installed engine, and checks what comes back: what
