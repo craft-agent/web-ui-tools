@@ -1,5 +1,8 @@
+import { Buffer } from "node:buffer"
 import type { JsonValue } from "../errors"
 import { invoke } from "../tool"
+import { MAX_PAGE_NAME } from "./arguments"
+import { MAX_LIMIT } from "./limits"
 import { FAKE_BROWSER_VERSION, loadedReply, loaderSetup, type LoaderSetup } from "./load.testing"
 import { DRIVER_PROTOCOL, MIN_VIEWPORT, type DriverLoadReply, type DriverStepResult } from "./protocol"
 import { pageRead } from "./read"
@@ -31,6 +34,15 @@ export function imagesResult(patch: Record<string, JsonValue> = {}): DriverStepR
   return { ok: true, kind: "evaluate", value: { broken: [], brokenMore: 0, loading: [], loadingMore: 0, ...patch } }
 }
 
+/** The driver result of running the accessibility rules, clean unless patched. */
+export function accessibilityResult(patch: Record<string, JsonValue> = {}): DriverStepResult {
+  return {
+    ok: true,
+    kind: "evaluate",
+    value: { violations: [], violationsMore: 0, incomplete: [], incompleteMore: 0, ...patch },
+  }
+}
+
 /** An evaluate step that did not give a value. */
 export function stepError(error: string): DriverStepResult {
   return { ok: false, kind: "evaluate", error }
@@ -40,8 +52,9 @@ export function checkStepResults({
   frames = framesResult(),
   overflow = overflowResult(),
   images = imagesResult(),
-}: Partial<Record<"frames" | "overflow" | "images", DriverStepResult>> = {}): DriverStepResult[] {
-  return [frames, overflow, images]
+  accessibility = accessibilityResult(),
+}: Partial<Record<"frames" | "overflow" | "images" | "accessibility", DriverStepResult>> = {}): DriverStepResult[] {
+  return [frames, overflow, images, accessibility]
 }
 
 /** A `check` call of one page at one viewport in one color scheme, with the given arguments over it. */
@@ -53,6 +66,21 @@ export function checkArgs(patch: Partial<PageReadInput> = {}): PageReadInput {
     color_schemes: ["light"],
     ...patch,
   }
+}
+
+/** A `check` call of one page with the longest name a call may give, at two viewports, so two loads, holding every finding it may return. */
+export function twoLoads(patch: Partial<PageReadInput> = {}): PageReadInput {
+  return checkArgs({
+    pages: [{ name: "p".repeat(MAX_PAGE_NAME), url: HOME_URL }],
+    viewports: [DESKTOP, PHONE],
+    limit: MAX_LIMIT,
+    ...patch,
+  })
+}
+
+/** The bytes of a value as JSON, which is how a result's budget counts it. */
+export function bytesOf(value: unknown): number {
+  return Buffer.byteLength(JSON.stringify(value), "utf8")
 }
 
 /** What the driver says of the `n`th load of a call (from 1) that went well, with the given fields over it. */

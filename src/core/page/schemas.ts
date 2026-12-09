@@ -7,6 +7,7 @@ import {
   MAX_IGNORE_CONSOLE,
   MAX_IGNORE_TEXT,
   MAX_LIMIT,
+  MAX_NOT_RUN,
   MAX_RESULT_BYTES,
   REPORT_VERSION,
 } from "./limits"
@@ -30,7 +31,7 @@ export const SEVERITIES = ["fail", "warn"] as const
 /** One of {@link SEVERITIES}. */
 export type Severity = (typeof SEVERITIES)[number]
 
-/** Why a check, a load or the documents inside its frames were not checked. */
+/** Why a check, a rule, a load or the documents inside its frames were not checked. */
 export const NOT_RUN_REASONS = [
   "engine_missing",
   "engine_mismatch",
@@ -38,6 +39,7 @@ export const NOT_RUN_REASONS = [
   "redirect_blocked",
   "time_limit",
   "check_failed",
+  "undecided",
   "frames_not_checked",
 ] as const
 
@@ -97,11 +99,11 @@ const finding = z.object({
 })
 
 const notRun = z.object({
-  check: z
-    .enum(PAGE_CHECKS)
-    .optional()
-    .describe("The check that did not run; absent when the entry concerns a whole load."),
-  reason: z.enum(NOT_RUN_REASONS).describe("Why a check, load or the documents inside its frames were not checked."),
+  check: z.enum(PAGE_CHECKS).optional().describe("The check the entry concerns; absent when it concerns a whole load."),
+  rule: z.string().optional().describe("The rule the entry concerns, when it concerns one."),
+  reason: z
+    .enum(NOT_RUN_REASONS)
+    .describe("Why a check, rule, load or the documents inside its frames were not checked."),
   page: z.string().optional().describe("The page's name, when the entry concerns one load."),
   viewport: z.string().optional().describe("The viewport of that load, as it was written."),
   color_scheme: z.enum(COLOR_SCHEMES).optional().describe("The color scheme of that load."),
@@ -132,7 +134,7 @@ export const pageReadOutput = z.object({
   not_run: z
     .array(notRun)
     .describe(
-      "Every check or load that did not run, and loads whose frames were not checked or could not be counted. A check that did not run is not clean.",
+      `Every check, rule or load that did not run, and loads whose frames were not checked or could not be counted, at most ${MAX_NOT_RUN}, the first in order. A check that did not run is not clean, and a rule that could not decide needs a person's look.`,
     ),
   findings: z
     .array(finding)
@@ -150,11 +152,12 @@ export const pageReadOutput = z.object({
   cut: z
     .object({
       findings: z.int().min(1).optional(),
+      not_run: z.int().min(1).optional(),
       blocked: z.int().min(1).optional(),
     })
     .optional()
     .describe(
-      `Present only when something was left out, by \`limit\`, by the result's ${MAX_RESULT_BYTES.toLocaleString("en-US")}-byte budget or by the driver's own bounds; each key, present only when positive, counts the findings or blocked hosts left out.`,
+      `Present only when something was left out, by \`limit\`, by the ${MAX_NOT_RUN}-entry bound of \`not_run\`, by the result's ${MAX_RESULT_BYTES.toLocaleString("en-US")}-byte budget or by the driver's own bounds; each key, present only when positive, counts the findings, \`not_run\` entries or blocked hosts left out.`,
     ),
   note: z.string().describe("What the report is not; the same in every result."),
 })
@@ -168,7 +171,7 @@ export type PageReadOutput = z.output<typeof pageReadOutput>
 /** One finding of a report. */
 export type Finding = z.output<typeof finding>
 
-/** A check or load that did not run. */
+/** A check, rule or load that did not run. */
 export type NotRun = z.output<typeof notRun>
 
 /** One blocked host of a report. */

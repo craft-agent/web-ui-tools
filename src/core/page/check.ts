@@ -4,10 +4,11 @@ import { PAGE_CHECK_SPECS } from "./checks"
 import { framesNotRun, framesStep } from "./checks/frames"
 import type { LoadChecked, PageCheckSpec } from "./checks/spec"
 import { DEFAULT_LIMIT, MAX_EXCERPT } from "./limits"
-import { loadPages, type EngineUnavailable, type LoadedPages, type PagesRequest } from "./load"
+import { loadPages, type EngineUnavailable, type LoadedPages, type PageLoad, type PagesRequest } from "./load"
 import { pageLoadsOf, planLoads, type LoadPlan, type PlannedLoad } from "./plan"
 import type { DriverStep, DriverStepResult } from "./protocol"
 import { buildReport, type LoadResult } from "./report"
+import { isEngineSource, type EngineSource } from "./sources"
 import { PAGE_CHECKS, type NotRun, type PageCheck, type PageReadInput, type PageReadOutput } from "./schemas"
 
 /** A check and the steps it asks for on one load. */
@@ -17,6 +18,17 @@ type CheckPlan = { plan: LoadPlan; request: PagesRequest }
 
 /** The plan and request, with the steps of each load grouped by the check that reads them. */
 type PreparedCheck = CheckPlan & { checks: ReadonlyMap<PlannedLoad, readonly PlannedCheck[]> }
+
+/** The scripts of the engine the loads' steps name, each once. */
+function sourcesOf(loads: readonly PageLoad[]): EngineSource[] {
+  const names = new Set<EngineSource>()
+  for (const { steps = [] } of loads) {
+    for (const step of steps) {
+      if (step.kind === "evaluate" && step.source !== undefined && isEngineSource(step.source)) names.add(step.source)
+    }
+  }
+  return [...names]
+}
 
 function prepareCheck(args: PageReadInput, options: ToolContext["options"]): PreparedCheck {
   const plan = planLoads(args, options)
@@ -30,7 +42,8 @@ function prepareCheck(args: PageReadInput, options: ToolContext["options"]): Pre
     waitFor: args.wait_for,
     steps: (load) => [framesStep, ...checks.get(load)!.flatMap(({ steps }) => steps)],
   })
-  return { plan, request: { loads }, checks }
+  const sources = sourcesOf(loads)
+  return { plan, request: { loads, ...(sources.length > 0 && { sources }) }, checks }
 }
 
 /** The plan of a `check` call, and the request the loader is given for it. */
@@ -76,14 +89,18 @@ function checkLoad(input: Omit<LoadChecked, "steps">, planned: readonly PlannedC
   }
 
   const checked: LoadResult["checked"][number][] = []
-  const failed = new Map<PageCheck, NotRun>()
+  const unfinished = new Map<PageCheck, NotRun[]>()
   for (const { spec, steps } of planned) {
     if (outcome !== "loaded" && (outcome !== "load_failed" || spec.needsReadyPage)) continue
     const result = spec.run({ ...input, steps: outcome === "loaded" ? steps.map(takeStepResult) : [] })
     if (result.ran) checked.push({ check: spec.name, outcome: result })
-    else failed.set(spec.name, { check: spec.name, ...result.notRun, ...place })
+    const parts = result.ran ? (result.notRun ?? []) : [result.notRun]
+    unfinished.set(
+      spec.name,
+      parts.map((part) => ({ check: spec.name, ...part, ...place })),
+    )
   }
-  notRun.push(...PAGE_CHECKS.flatMap((check) => failed.get(check) ?? []))
+  notRun.push(...PAGE_CHECKS.flatMap((check) => unfinished.get(check) ?? []))
   const result: LoadResult = { load, checked, blocked: reply.blocked, blockedCut: reply.cut.blocked ?? 0 }
   return { result, notRun }
 }

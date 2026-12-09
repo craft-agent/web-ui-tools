@@ -15,8 +15,13 @@ export type LoadChecked = {
   steps: readonly DriverStepResult[]
 }
 
-/** Why a check did not run on a load. */
-export type CheckNotRun = { reason: NotRunReason; detail?: string }
+/** Why a check, or a rule of it, did not run on a load. */
+export type CheckNotRun = {
+  reason: NotRunReason
+  /** The rule the entry concerns, when it concerns one. */
+  rule?: string
+  detail?: string
+}
 
 /** What a check found in one load, or why it did not run. */
 export type CheckOutcome =
@@ -25,6 +30,8 @@ export type CheckOutcome =
       findings: FindingOfLoad[]
       /** How many findings count in the report but are not listed, by severity. */
       leftOut?: Partial<Record<Severity, number>>
+      /** What a check that ran could not do. */
+      notRun?: readonly CheckNotRun[]
     }
   | { ran: false; notRun: CheckNotRun }
 

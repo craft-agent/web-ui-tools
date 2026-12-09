@@ -1,7 +1,7 @@
 import { Buffer } from "node:buffer"
 import { cut } from "../describe"
 import type { CheckOutcome } from "./checks/spec"
-import { MAX_BLOCKED, MAX_EXCERPT, MAX_RESULT_BYTES, REPORT_VERSION } from "./limits"
+import { MAX_BLOCKED, MAX_EXCERPT, MAX_NOT_RUN, MAX_RESULT_BYTES, REPORT_VERSION } from "./limits"
 import type { PlannedLoad } from "./plan"
 import type { DriverLoadReply } from "./protocol"
 import {
@@ -35,7 +35,7 @@ export type ReportInput = {
   colorSchemes: readonly ColorScheme[]
   /** The loads that were read, in the plan's order; none when no engine could be used. */
   loads: readonly LoadResult[]
-  /** Never cut: the result's byte budget counts it, and its size is bounded by the loads and the checks. */
+  /** In the order they are listed; the first `MAX_NOT_RUN` are kept, and the byte budget may leave out more from the end. */
   notRun: readonly NotRun[]
   /** The most findings to return. */
   limit: number
@@ -54,6 +54,12 @@ type Tally = {
 
 /** The hosts a result lists, and how many were left out. */
 type BlockedList = { hosts: BlockedHost[]; left: number }
+
+/** The lists of a result that lose their last entries to its bounds. */
+type Lists = { findings: Finding[]; notRun: NotRun[]; blocked: BlockedHost[] }
+
+/** How many entries of each list a result leaves out. */
+type Left = Record<keyof Lists, number>
 
 function bytesOf(value: unknown): number {
   return Buffer.byteLength(JSON.stringify(value), "utf8")
@@ -143,8 +149,12 @@ function blockedOf(loads: readonly LoadResult[]): BlockedList {
 }
 
 /** The `cut` of a result: each list that lost entries, with how many; `undefined` when none did. */
-function cutOf(findings: number, blocked: number): Cut | undefined {
-  const lost = { ...(findings > 0 && { findings: whole(findings) }), ...(blocked > 0 && { blocked: whole(blocked) }) }
+function cutOf({ findings, notRun, blocked }: Left): Cut | undefined {
+  const lost = {
+    ...(findings > 0 && { findings: whole(findings) }),
+    ...(notRun > 0 && { not_run: whole(notRun) }),
+    ...(blocked > 0 && { blocked: whole(blocked) }),
+  }
   return Object.keys(lost).length > 0 ? lost : undefined
 }
 
@@ -156,60 +166,97 @@ function dropOrder(findings: readonly Finding[]): number[] {
     .map(({ index }) => index)
 }
 
-/**
- * The indexes of the findings that stay: findings are left out in `dropOrder` until at most `limit` remain and the
- * whole result fits the byte budget. `shellBytes` is the result's JSON with no finding and no `cut`; each finding's own
- * JSON size is added, plus the commas between findings and the `cut` they cause, so no step serializes the result again.
- */
-function fitFindings(
-  findings: readonly Finding[],
-  shellBytes: number,
-  limit: number,
-  left: { driver: number; blocked: number },
-): number[] {
-  const sizes = findings.map(bytesOf)
-  let bytes = sizes.reduce((sum, size) => sum + size, 0)
-  let remaining = findings.length
-  const dropped = new Set<number>()
-  const resultBytes = () => {
-    const lost = cutOf(left.driver + findings.length - remaining, left.blocked)
-    const cutBytes = lost === undefined ? 0 : Buffer.byteLength(`,"cut":${JSON.stringify(lost)}`)
-    return shellBytes + bytes + Math.max(remaining - 1, 0) + cutBytes
-  }
-  for (const index of dropOrder(findings)) {
-    if (remaining <= limit && resultBytes() <= MAX_RESULT_BYTES) break
-    dropped.add(index)
-    bytes -= sizes[index]!
-    remaining -= 1
-  }
-  return findings.flatMap((_, index) => (dropped.has(index) ? [] : [index]))
+/** The JSON bytes of the commas between `count` entries of a list. */
+function gapBytes(count: number): number {
+  return Math.max(count - 1, 0)
 }
 
 /**
- * Builds the result from what the checks found. `counts` cover every finding, the driver's own cut included. `limit`
- * and then the byte budget of {@link MAX_RESULT_BYTES} leave findings out from the lowest severity up, the last of
- * a severity first; the findings that stay keep their order. `cut` is present only when something was left out.
+ * The lists that stay and what was left out, so the result fits the byte budget: findings are left out in `dropOrder`
+ * until at most `limit` remain and it fits; if it still does not fit with no finding left, entries of `not_run` go
+ * from the end, and then blocked hosts from the end. `shellBytes` is the result's JSON with every list empty and no
+ * `cut`; each entry's own JSON size is added, plus the commas between entries and the `cut` they cause, so no step
+ * serializes the result again. `before` is what was left out before this: the driver's own cut, the bound of `not_run`
+ * and the hosts past `MAX_BLOCKED`.
+ */
+function fitLists(lists: Lists, shellBytes: number, limit: number, before: Left): { kept: Lists; left: Left } {
+  const findingSizes = lists.findings.map(bytesOf)
+  const notRunSizes = lists.notRun.map(bytesOf)
+  const blockedSizes = lists.blocked.map(bytesOf)
+  const total = (sizes: readonly number[]) => sizes.reduce((sum, size) => sum + size, 0)
+  let findingBytes = total(findingSizes)
+  let notRunBytes = total(notRunSizes)
+  let blockedBytes = total(blockedSizes)
+  let findingsKept = lists.findings.length
+  let notRunKept = lists.notRun.length
+  let blockedKept = lists.blocked.length
+  const leftNow = (): Left => ({
+    findings: before.findings + lists.findings.length - findingsKept,
+    notRun: before.notRun + lists.notRun.length - notRunKept,
+    blocked: before.blocked + lists.blocked.length - blockedKept,
+  })
+  const fits = () => {
+    const lost = cutOf(leftNow())
+    const cutBytes = lost === undefined ? 0 : Buffer.byteLength(`,"cut":${JSON.stringify(lost)}`)
+    const listBytes = findingBytes + notRunBytes + blockedBytes
+    const gaps = gapBytes(findingsKept) + gapBytes(notRunKept) + gapBytes(blockedKept)
+    return shellBytes + listBytes + gaps + cutBytes <= MAX_RESULT_BYTES
+  }
+  const dropped = new Set<number>()
+  for (const index of dropOrder(lists.findings)) {
+    if (findingsKept <= limit && fits()) break
+    dropped.add(index)
+    findingBytes -= findingSizes[index]!
+    findingsKept -= 1
+  }
+  while (notRunKept > 0 && !fits()) {
+    notRunKept -= 1
+    notRunBytes -= notRunSizes[notRunKept]!
+  }
+  while (blockedKept > 0 && !fits()) {
+    blockedKept -= 1
+    blockedBytes -= blockedSizes[blockedKept]!
+  }
+  return {
+    kept: {
+      findings: lists.findings.filter((_, index) => !dropped.has(index)),
+      notRun: lists.notRun.slice(0, notRunKept),
+      blocked: lists.blocked.slice(0, blockedKept),
+    },
+    left: leftNow(),
+  }
+}
+
+/**
+ * Builds the result from what the checks found. `counts` cover every finding, the driver's own cut included. `not_run`
+ * holds the first {@link MAX_NOT_RUN} entries. `limit` and then the byte budget of {@link MAX_RESULT_BYTES} leave
+ * findings out from the lowest severity up, the last of a severity first, then entries of `not_run` and blocked hosts
+ * from the end; what stays keeps its order. `cut` is present only when something was left out.
  */
 export function buildReport(input: ReportInput): PageReadOutput {
   const findings = input.loads.flatMap(findingsOf)
   const { checks, counts, driverLeft } = tallyOf(input.loads)
   const blocked = blockedOf(input.loads)
-  const assemble = (kept: readonly Finding[], lost: Cut | undefined): PageReadOutput => ({
+  const notRun = input.notRun.slice(0, MAX_NOT_RUN)
+  const assemble = (kept: Lists, lost: Cut | undefined): PageReadOutput => ({
     report_version: REPORT_VERSION,
     viewports: input.viewports.map(({ label }) => label),
     color_schemes: [...input.colorSchemes],
     checks,
-    not_run: [...input.notRun],
-    findings: [...kept],
-    blocked: blocked.hosts,
+    not_run: kept.notRun,
+    findings: kept.findings,
+    blocked: kept.blocked,
     counts,
     ...(lost !== undefined && { cut: lost }),
     note: PAGE_REPORT_NOTE,
   })
-  const left = { driver: driverLeft, blocked: blocked.left }
-  const stay = fitFindings(findings, bytesOf(assemble([], undefined)), input.limit, left)
-  return assemble(
-    stay.map((index) => findings[index]!),
-    cutOf(left.driver + findings.length - stay.length, left.blocked),
+  const before = { findings: driverLeft, notRun: input.notRun.length - notRun.length, blocked: blocked.left }
+  const empty: Lists = { findings: [], notRun: [], blocked: [] }
+  const { kept, left } = fitLists(
+    { findings, notRun, blocked: blocked.hosts },
+    bytesOf(assemble(empty, undefined)),
+    input.limit,
+    before,
   )
+  return assemble(kept, cutOf(left))
 }
