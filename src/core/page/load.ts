@@ -79,8 +79,11 @@ export type EngineUnavailable = {
   command: string
 }
 
-/** What the loads gave, in the request's order. Screenshots are files of the scratch directory, which exists only while `use` runs. */
-export type LoadedPages = { available: true; browserVersion: string; loads: DriverLoadReply[] }
+/**
+ * What the loads gave, in the request's order. Screenshots are files of the scratch directory, which exists only
+ * while `use` runs; `scratchDir` is its real path.
+ */
+export type LoadedPages = { available: true; browserVersion: string; scratchDir: string; loads: DriverLoadReply[] }
 
 /** The directories a request names for the driver. */
 type Directories = { engineDir: string; scratchDir: string }
@@ -257,7 +260,7 @@ export async function loadPages<T>(
     })
     if (result.code !== 0) throw exitFailure(result, DRIVER)
     const reply = readReply(result.stdout, driverRequest)
-    return await use({ available: true, browserVersion: reply.browser_version, loads: reply.loads })
+    return await use({ available: true, browserVersion: reply.browser_version, scratchDir, loads: reply.loads })
   } finally {
     // A browser that is being stopped may still write into its profile for a moment, so the removal is tried again.
     await rm(made, {
