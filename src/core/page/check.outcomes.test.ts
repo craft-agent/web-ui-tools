@@ -1,0 +1,122 @@
+import { afterEach, describe, expect, test } from "bun:test"
+import { removeTempDirs } from "../engine/engine.testing"
+import { DESKTOP, HOME_URL, PHONE, checkArgs, checked, loadReplies, loadReply, pointsOf } from "./check.testing"
+import { MAX_EXCERPT } from "./limits"
+
+afterEach(removeTempDirs)
+
+const LOAD = { page: "home", viewport: DESKTOP, color_scheme: "light" } as const
+const BLOCKED = { host: "cdn.example.com", port: 443, count: 2, kinds: ["script"] }
+
+describe("a load that did not get ready", () => {
+  const failed = {
+    outcome: "load_failed" as const,
+    detail: "Timeout 30000ms exceeded",
+    status: null,
+    final_url: null,
+    page_errors: ["Error: before the stop"],
+  }
+
+  test("is a whole-load not_run, and still reports its errors and its requests", async () => {
+    const result = await checked([loadReply(1, failed)])
+    expect(result.not_run).toEqual([{ reason: "load_failed", ...LOAD, detail: "Timeout 30000ms exceeded" }])
+    expect(result.checks).toEqual(["errors", "requests"])
+    expect(result.findings).toEqual([
+      { check: "errors", rule: "page_error", severity: "fail", ...LOAD, excerpt: "Error: before the stop" },
+      { check: "requests", rule: "page_failed", severity: "fail", ...LOAD, excerpt: "Timeout 30000ms exceeded" },
+    ])
+    expect(result.counts).toEqual({ errors: { fail: 1, warn: 0 }, requests: { fail: 1, warn: 0 } })
+  })
+
+  test("says so in a fixed sentence when the driver gave no detail, and names no detail in not_run", async () => {
+    const result = await checked([loadReply(1, { outcome: "load_failed", status: null, final_url: null })])
+    expect(result.not_run).toEqual([{ reason: "load_failed", ...LOAD }])
+    expect(result.findings.map((finding) => finding.excerpt)).toEqual(["The page did not get ready."])
+  })
+
+  test("cuts what the driver said to an excerpt", async () => {
+    const result = await checked([loadReply(1, { ...failed, detail: "x".repeat(400) })])
+    const [entry] = result.not_run
+    expect(pointsOf(entry!.detail!)).toBe(MAX_EXCERPT)
+    expect(pointsOf(result.findings.find((finding) => finding.rule === "page_failed")!.excerpt!)).toBe(MAX_EXCERPT)
+  })
+
+  test("reports a status of 400 or more besides, as the page's own answer", async () => {
+    const result = await checked([loadReply(1, { ...failed, status: 503 })])
+    expect(result.findings.map((finding) => finding.rule)).toEqual(["page_error", "page_failed", "page_status"])
+    expect(result.findings[2]!.excerpt).toBe(`HTTP 503 ${HOME_URL}`)
+  })
+})
+
+describe("a redirect the rule stopped", () => {
+  const redirected = {
+    outcome: "redirect_blocked" as const,
+    detail: "The page redirected to example.com",
+    status: null,
+    final_url: null,
+    console: [{ type: "error", text: "left unread", url: null }],
+    blocked: [BLOCKED],
+  }
+
+  test("is a not_run, runs no check and reports no finding, but lists what was blocked", async () => {
+    const result = await checked([loadReply(1, redirected)])
+    expect(result.not_run).toEqual([
+      { reason: "redirect_blocked", ...LOAD, detail: "The page redirected to example.com" },
+    ])
+    expect(result.checks).toEqual([])
+    expect(result.findings).toEqual([])
+    expect(result.counts).toEqual({})
+    expect(result.blocked).toEqual([BLOCKED])
+  })
+})
+
+describe("a load the call did not reach", () => {
+  const late = { outcome: "time_limit" as const, detail: "not carried", status: null, final_url: null }
+
+  test("is a not_run without detail, runs no check and reports no finding", async () => {
+    const result = await checked([loadReply(1, late)])
+    expect(result.not_run).toEqual([{ reason: "time_limit", ...LOAD }])
+    expect(result.checks).toEqual([])
+    expect(result.findings).toEqual([])
+    expect(result.counts).toEqual({})
+  })
+})
+
+describe("a call with loads of every outcome", () => {
+  test("lists the entries in the plan's order and the checks that ran on at least one load", async () => {
+    const args = checkArgs({
+      pages: [
+        { name: "home", url: HOME_URL },
+        { name: "about", url: `${HOME_URL}about` },
+      ],
+      viewports: [DESKTOP, PHONE],
+      color_schemes: ["light"],
+    })
+    const result = await checked(
+      [
+        loadReply(1, { page_errors: ["boom"] }),
+        loadReply(2, { outcome: "time_limit", status: null, final_url: null }),
+        loadReply(3, { outcome: "redirect_blocked", detail: "away", status: null, final_url: null }),
+        loadReply(4, { outcome: "load_failed", status: null, final_url: null }),
+      ],
+      args,
+    )
+    expect(result.not_run.map(({ reason, page, viewport }) => [reason, page, viewport])).toEqual([
+      ["time_limit", "home", PHONE],
+      ["redirect_blocked", "about", DESKTOP],
+      ["load_failed", "about", PHONE],
+    ])
+    expect(result.checks).toEqual(["errors", "requests"])
+    expect(result.counts).toEqual({ errors: { fail: 1, warn: 0 }, requests: { fail: 1, warn: 0 } })
+  })
+
+  test("lists no check when no load ran one", async () => {
+    const result = await checked(
+      loadReplies(2, () => ({ outcome: "time_limit", status: null, final_url: null })),
+      checkArgs({ viewports: [DESKTOP, PHONE] }),
+    )
+    expect(result.checks).toEqual([])
+    expect(result.counts).toEqual({})
+    expect(result.not_run).toHaveLength(2)
+  })
+})
