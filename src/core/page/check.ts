@@ -1,20 +1,42 @@
 import { cut } from "../describe"
 import type { ToolContext } from "../tool"
 import { PAGE_CHECK_SPECS } from "./checks"
+import { framesNotRun, framesStep } from "./checks/frames"
 import type { LoadChecked, PageCheckSpec } from "./checks/spec"
 import { DEFAULT_LIMIT, MAX_EXCERPT } from "./limits"
 import { loadPages, type EngineUnavailable, type LoadedPages, type PagesRequest } from "./load"
-import { pageLoadsOf, planLoads, type LoadPlan } from "./plan"
+import { pageLoadsOf, planLoads, type LoadPlan, type PlannedLoad } from "./plan"
+import type { DriverStep, DriverStepResult } from "./protocol"
 import { buildReport, type LoadResult } from "./report"
-import { PAGE_CHECKS, type NotRun, type PageReadInput, type PageReadOutput } from "./schemas"
+import { PAGE_CHECKS, type NotRun, type PageCheck, type PageReadInput, type PageReadOutput } from "./schemas"
+
+/** A check and the steps it asks for on one load. */
+type PlannedCheck = { spec: PageCheckSpec; steps: readonly DriverStep[] }
+
+type CheckPlan = { plan: LoadPlan; request: PagesRequest }
+
+/** The plan and request, with the steps of each load grouped by the check that reads them. */
+type PreparedCheck = CheckPlan & { checks: ReadonlyMap<PlannedLoad, readonly PlannedCheck[]> }
+
+function prepareCheck(args: PageReadInput, options: ToolContext["options"]): PreparedCheck {
+  const plan = planLoads(args, options)
+  const checks = new Map(
+    plan.loads.map((load) => [
+      load,
+      PAGE_CHECK_SPECS.map((spec): PlannedCheck => ({ spec, steps: spec.steps?.(load) ?? [] })),
+    ]),
+  )
+  const loads = pageLoadsOf(plan, {
+    waitFor: args.wait_for,
+    steps: (load) => [framesStep, ...checks.get(load)!.flatMap(({ steps }) => steps)],
+  })
+  return { plan, request: { loads }, checks }
+}
 
 /** The plan of a `check` call, and the request the loader is given for it. */
-export function planCheck(
-  args: PageReadInput,
-  options: ToolContext["options"],
-): { plan: LoadPlan; request: PagesRequest } {
-  const plan = planLoads(args, options)
-  return { plan, request: { loads: pageLoadsOf(plan, { waitFor: args.wait_for }) } }
+export function planCheck(args: PageReadInput, options: ToolContext["options"]): CheckPlan {
+  const { plan, request } = prepareCheck(args, options)
+  return { plan, request }
 }
 
 /** Every check as not run, for an engine that cannot be used, with the command that installs it. */
@@ -27,51 +49,67 @@ function engineNotRun(engine: EngineUnavailable): NotRun[] {
   }))
 }
 
-/** The checks that run on a load: all of them on a page that is ready, only those that need no ready page on one that failed, none otherwise. */
-function specsFor(outcome: LoadChecked["reply"]["outcome"]): readonly PageCheckSpec[] {
-  if (outcome === "loaded") return PAGE_CHECK_SPECS
-  if (outcome === "load_failed") return PAGE_CHECK_SPECS.filter((spec) => !spec.needsReadyPage)
-  return []
-}
-
-function checkLoad(input: LoadChecked): LoadResult {
+/** Each check that can run gets its own step results in request order. */
+function checkLoad(input: Omit<LoadChecked, "steps">, planned: readonly PlannedCheck[]) {
   const { load, reply } = input
-  return {
-    load,
-    checked: specsFor(reply.outcome).map((spec) => ({ check: spec.name, outcome: spec.run(input) })),
-    blocked: reply.blocked,
-    blockedCut: reply.cut.blocked ?? 0,
-  }
-}
-
-/** The whole-load entry of `not_run` for a load that did not get ready; `undefined` for one that did. */
-function loadNotRun({ load, reply }: LoadChecked): NotRun | undefined {
   const { outcome } = reply
-  if (outcome === "loaded") return undefined
-  return {
-    reason: outcome,
+  const place = {
     page: load.page.name,
     viewport: load.viewport.label,
     color_scheme: load.colorScheme,
-    ...(outcome !== "time_limit" && reply.detail !== undefined && { detail: cut(reply.detail, MAX_EXCERPT) }),
   }
+  const results = reply.steps.values()
+  const takeStepResult = ({ kind }: DriverStep): DriverStepResult => {
+    const next = results.next()
+    return next.done ? { ok: false, kind, error: "The step did not run." } : next.value
+  }
+  const notRun: NotRun[] = []
+  if (outcome === "loaded") {
+    const frames = framesNotRun(takeStepResult(framesStep))
+    if (frames !== undefined) notRun.push({ ...frames, ...place })
+  } else {
+    notRun.push({
+      reason: outcome,
+      ...place,
+      ...(outcome !== "time_limit" && reply.detail !== undefined && { detail: cut(reply.detail, MAX_EXCERPT) }),
+    })
+  }
+
+  const checked: LoadResult["checked"][number][] = []
+  const failed = new Map<PageCheck, NotRun>()
+  for (const { spec, steps } of planned) {
+    if (outcome !== "loaded" && (outcome !== "load_failed" || spec.needsReadyPage)) continue
+    const result = spec.run({ ...input, steps: outcome === "loaded" ? steps.map(takeStepResult) : [] })
+    if (result.ran) checked.push({ check: spec.name, outcome: result })
+    else failed.set(spec.name, { check: spec.name, ...result.notRun, ...place })
+  }
+  notRun.push(...PAGE_CHECKS.flatMap((check) => failed.get(check) ?? []))
+  const result: LoadResult = { load, checked, blocked: reply.blocked, blockedCut: reply.cut.blocked ?? 0 }
+  return { result, notRun }
 }
 
-function reportOf(plan: LoadPlan, args: PageReadInput, pages: LoadedPages | EngineUnavailable): PageReadOutput {
+function reportOf(
+  plan: LoadPlan,
+  checks: PreparedCheck["checks"],
+  args: PageReadInput,
+  pages: LoadedPages | EngineUnavailable,
+): PageReadOutput {
   const held = { viewports: plan.viewports, colorSchemes: plan.colorSchemes, limit: args.limit ?? DEFAULT_LIMIT }
   if (!pages.available) return buildReport({ ...held, loads: [], notRun: engineNotRun(pages) })
   const ignoreConsole = args.ignore_console ?? []
   // The loader answers the request's loads in its order.
-  const inputs = plan.loads.map((load, index): LoadChecked => ({ load, reply: pages.loads[index]!, ignoreConsole }))
+  const read = plan.loads.map((load, index) =>
+    checkLoad({ load, reply: pages.loads[index]!, ignoreConsole }, checks.get(load)!),
+  )
   return buildReport({
     ...held,
-    loads: inputs.map(checkLoad),
-    notRun: inputs.flatMap((input) => loadNotRun(input) ?? []),
+    loads: read.map(({ result }) => result),
+    notRun: read.flatMap(({ notRun }) => notRun),
   })
 }
 
 /** The method `check`: loads every page at every viewport and color scheme, runs the checks on what each load gave, and reports. */
 export async function checkPages(args: PageReadInput, ctx: ToolContext): Promise<PageReadOutput> {
-  const { plan, request } = planCheck(args, ctx.options)
-  return loadPages(ctx, request, (pages) => reportOf(plan, args, pages))
+  const { plan, request, checks } = prepareCheck(args, ctx.options)
+  return loadPages(ctx, request, (pages) => reportOf(plan, checks, args, pages))
 }

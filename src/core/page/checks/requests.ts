@@ -32,6 +32,6 @@ export const requestsCheck: PageCheckSpec = {
       findings.push(findingOf("subresource_failed", "warn", `${error} ${url}`))
     }
     const left = (reply.cut.http_failures ?? 0) + (reply.cut.failed_requests ?? 0)
-    return { findings: collapsed(findings), ...(left > 0 && { leftOut: { warn: left } }) }
+    return { ran: true, findings: collapsed(findings), ...(left > 0 && { leftOut: { warn: left } }) }
   },
 }

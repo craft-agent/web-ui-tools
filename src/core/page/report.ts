@@ -22,7 +22,7 @@ import type { ColorScheme, Viewport } from "./viewport"
 export type LoadResult = {
   load: PlannedLoad
   /** The checks that ran on the load, each with what it found. */
-  checked: readonly { check: PageCheck; outcome: CheckOutcome }[]
+  checked: readonly { check: PageCheck; outcome: Extract<CheckOutcome, { ran: true }> }[]
   blocked: DriverLoadReply["blocked"]
   /** How many blocked hosts the driver itself left out of `blocked`. */
   blockedCut: number

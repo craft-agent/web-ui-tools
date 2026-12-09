@@ -50,6 +50,7 @@ export const errorsCheck: PageCheckSpec = {
     )
     const left = (reply.cut.page_errors ?? 0) + (reply.cut.console ?? 0)
     return {
+      ran: true,
       findings: collapsed([
         ...reply.page_errors.map((text) => findingOf("page_error", text)),
         ...consoleErrors.map(({ text }) => findingOf("console_error", text)),
