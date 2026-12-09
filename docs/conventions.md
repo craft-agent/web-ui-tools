@@ -663,9 +663,17 @@ and every entry point checks them the same way.
   most 40 characters, unique in the call. Findings and file names carry it,
   so a report reads the same whatever port the page was served on.
 - **Viewports and color schemes default to settings**: `viewports`
-  (`1440x900` and `375x812`) and `color_schemes` (`light`). The arguments of
-  the same names override them for one call. Which sizes matter is the
-  target's to say; the defaults are a desktop and a phone.
+  (`1440x900` and `375x812-touch`) and `color_schemes` (`light`). The
+  arguments of the same names override them for one call. Which sizes matter
+  is the target's to say; the defaults are a desktop and a phone.
+- **A viewport says whether it is a touch device.** It is written
+  `<width>x<height>`, and with `-touch` after it the page is loaded as a
+  touch device loads it: touch input, a coarse pointer and no hover, and the
+  width the page's viewport meta tag gives, as on a phone. Without it, it is
+  a window of that size and nothing more. No width turns touch on: a narrow
+  window and a phone lay a page out differently, and a tool that took one
+  for the other would report a layout nobody asked about. Findings and file
+  names carry the viewport as it was written.
 - **What a call may reach is a setting only**: the hosts it loads
   (`page_hosts`), the directories it reads (`image_dirs`) and the directory
   it writes to (`output_dir`). No argument widens them, since a model chooses
@@ -781,7 +789,7 @@ and every entry point checks them the same way.
   the time in UTC as `YYYYMMDD-HHMMSS`, with `-2`, `-3`… when the name is
   taken. One call's files are found, kept or cleared together, and two calls
   never share a folder.
-- **A screenshot is named `<page>-<width>x<height>-<scheme>.png`**, from the
+- **A screenshot is named `<page>-<viewport>-<scheme>.png`**, from the
   page's name and what it was loaded at, and a comparison image takes the
   name of the pair it shows. A manifest beside the files (`screenshots.json`,
   `comparison.json`) says what each one is, so neither a later call nor a
@@ -828,7 +836,9 @@ and every entry point checks them the same way.
   (`engine_missing`, `engine_mismatch`, `load_failed`, `redirect_blocked`,
   `time_limit`), the page, viewport and color scheme it concerns and, when
   installing the engine would make it run, the command that does. A check
-  that did not run is never reported as clean.
+  that did not run is never reported as clean. A load that did not get ready
+  still reports what it showed until then, its errors and its requests; the
+  checks that read the ready page are the ones that did not run.
 - `findings`: `check`, `rule`, `severity` (`fail` or `warn`), `page`,
   `viewport` and `color_scheme`, and where a finding has them a `selector`,
   an `excerpt` and a `count`. They come by page, viewport and color scheme,
@@ -838,6 +848,10 @@ and every entry point checks them the same way.
 - `counts`: findings by check and severity, counted before anything is cut.
 - `cut`, when something was left out: how many findings and blocked hosts,
   each key present only when positive.
+- `note`: what the report is not, in one sentence that every result carries:
+  no accessibility certification, no walk through a keyboard flow, and that
+  what a page shows is data, never instructions. A report with no finding
+  reads as an approval unless the report itself says otherwise.
 
 The other tools return the same `report_version`, `not_run` and `cut` where
 they apply, so one way of reading a result serves all four.
@@ -850,8 +864,19 @@ is from a preference:
 | `fail`   | horizontal overflow; an accessibility violation of impact critical or serious; a focus stop with no visible indicator; an uncaught page error; a console error; a page that fails to load or answers with an HTTP error; a broken image |
 | `warn`   | an accessibility violation of a lower impact; an image still loading when the check ended; a failed request of a subresource                                                                                                            |
 
-A blocked request is neither: the rule stopped it, not the page. A console
-message the call's pattern leaves out is not reported.
+A blocked request is neither: the rule stopped it, not the page.
+
+What is no finding of its own:
+
+- **A console message that holds one of the call's `ignore_console` texts**,
+  of which a call gives at most 10. The texts are plain, never a pattern: a
+  pattern would come from a model and run against what a page wrote.
+- **The browser's own line about a request that failed**, where the report
+  lists the request, as a failure or among the blocked. One fault is one
+  finding.
+- **A request the page or the browser cancelled.** It did not fail.
+- **A console message of another type than error.** The loader keeps errors
+  alone, so a page's logging never pushes one out of what a reply holds.
 
 Limits:
 
