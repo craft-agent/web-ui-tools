@@ -90,6 +90,20 @@ export {
   type PagesRequest,
 } from "./page/load"
 export { checkPageUrl } from "./page/url"
+export {
+  COLOR_SCHEMES,
+  COLOR_SCHEMES_OPTION,
+  DEFAULT_COLOR_SCHEMES,
+  DEFAULT_VIEWPORTS,
+  MAX_COLOR_SCHEMES,
+  MAX_VIEWPORTS,
+  VIEWPORTS_OPTION,
+  colorSchemesOf,
+  parseViewport,
+  viewportsOf,
+  type ColorScheme,
+  type Viewport,
+} from "./page/viewport"
 export type { ToolRuntime } from "./runtime"
 export { ANY_TARGET, writeTargets } from "./targets"
 export {
