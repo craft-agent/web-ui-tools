@@ -116,18 +116,23 @@ function driverRequestOf(rule: HostRule, request: PagesRequest, dirs: Directorie
   }
 }
 
+/** Refuses a call that makes more than MAX_LOADS loads; throws a ToolError `invalid_argument`. */
+export function checkLoadCount(count: number): void {
+  if (count > MAX_LOADS) {
+    throw new ToolError(
+      "invalid_argument",
+      `A call makes at most ${MAX_LOADS} loads (pages times viewports times color schemes), not ${count}. Split it into several calls.`,
+      { details: { max: MAX_LOADS } },
+    )
+  }
+}
+
 /** Refuses, before anything runs, a request the loader would not carry out; throws a ToolError. */
 export function checkPagesRequest(ctx: ToolContext, request: PagesRequest): void {
   if (request.loads.length === 0) {
     throw new ToolError("invalid_argument", "A call loads at least one page.")
   }
-  if (request.loads.length > MAX_LOADS) {
-    throw new ToolError(
-      "invalid_argument",
-      `A call makes at most ${MAX_LOADS} loads (pages times viewports times color schemes), not ${request.loads.length}. Split it into several calls.`,
-      { details: { max: MAX_LOADS } },
-    )
-  }
+  checkLoadCount(request.loads.length)
   const rule = hostRuleOf(ctx.options)
   for (const load of request.loads) checkPageUrl(load.url, rule)
   const parsed = driverRequestSchema.safeParse(driverRequestOf(rule, request, PLACEHOLDER_DIRS))
