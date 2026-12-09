@@ -8,9 +8,14 @@ import type { BrowserContext, Page, PageRequest } from "./library"
 const WEBSOCKET_KIND = "websocket"
 /** The text of a failed request whose failure the library does not describe. */
 const UNKNOWN_FAILURE = "failed"
+/** The failure text of a request that the page or the browser cancelled, which is no failed request. */
+const ABORTED_FAILURE = "net::ERR_ABORTED"
+/** The only console message type the reply keeps. */
+const CONSOLE_ERROR = "error"
 
 /** What a page showed while it loaded, kept as the reply will carry it, before the entries are bounded. */
 export type Watch = {
+  /** The messages of type `error` only: no check uses another, and logging must not push an error out of the reply. */
   console: DriverLoadReply["console"]
   pageErrors: DriverLoadReply["page_errors"]
   httpFailures: DriverLoadReply["http_failures"]
@@ -59,8 +64,9 @@ export function watchPage(page: Page, context: BrowserContext, rule: HostRule): 
   }
 
   page.on("console", (message) => {
+    if (message.type() !== CONSOLE_ERROR) return
     watch.console.push({
-      type: replyText(message.type()),
+      type: CONSOLE_ERROR,
       text: replyText(message.text()),
       url: replyText(message.location().url) || null,
     })
@@ -73,9 +79,11 @@ export function watchPage(page: Page, context: BrowserContext, rule: HostRule): 
   })
   page.on("requestfailed", (request) => {
     if (note(request)) return
+    const error = request.failure()?.errorText ?? UNKNOWN_FAILURE
+    if (error === ABORTED_FAILURE) return
     watch.failedRequests.push({
       url: replyText(request.url()),
-      error: replyText(request.failure()?.errorText ?? UNKNOWN_FAILURE),
+      error: replyText(error),
       kind: replyText(request.resourceType()),
     })
   })

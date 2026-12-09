@@ -29,12 +29,21 @@ describe("the console and the page's errors", () => {
   test("are listed with their type, text and the URL they come from", async () => {
     const { reply } = await load([
       { event: "console", payload: message("error", "Failed to fetch", "http://localhost:3000/app.js") },
-      { event: "console", payload: message("log", "hello") },
+      { event: "console", payload: message("error", "second") },
     ])
     expect(reply.console).toEqual([
       { type: "error", text: "Failed to fetch", url: "http://localhost:3000/app.js" },
-      { type: "log", text: "hello", url: null },
+      { type: "error", text: "second", url: null },
     ])
+  })
+
+  test("keep errors only, so logging cannot push one out", async () => {
+    const { reply } = await load([
+      { event: "console", payload: message("log", "hello") },
+      { event: "console", payload: message("warning", "careful") },
+      { event: "console", payload: message("error", "boom") },
+    ])
+    expect(reply.console).toEqual([{ type: "error", text: "boom", url: null }])
   })
 
   test("keep the first line of a page error", async () => {
@@ -48,7 +57,7 @@ describe("the console and the page's errors", () => {
   test("keep the first 50 entries and say how many were left out", async () => {
     const events = Array.from({ length: MAX_ENTRIES + 1 }, (_, index): Emission => ({
       event: "console",
-      payload: message("log", `line ${index}`),
+      payload: message("error", `line ${index}`),
     }))
     const { reply } = await load(events)
     expect(reply.console).toHaveLength(MAX_ENTRIES)
@@ -57,7 +66,7 @@ describe("the console and the page's errors", () => {
   })
 
   test("are cut to the text budget", async () => {
-    const { reply } = await load([{ event: "console", payload: message("log", "x".repeat(400)) }])
+    const { reply } = await load([{ event: "console", payload: message("error", "x".repeat(400)) }])
     expect(Array.from(reply.console[0].text)).toHaveLength(MAX_TEXT)
     expect(reply.console[0].text.endsWith("…")).toBe(true)
   })
@@ -110,6 +119,12 @@ describe("the requests that failed", () => {
       { url: "http://localhost:3000/other", error: "failed", kind: "xhr" },
     ])
     expect(reply.blocked).toEqual([])
+  })
+
+  test("that the page or the browser cancelled is none", async () => {
+    const cancelled = fakeRequest("http://localhost:3000/api", { kind: "fetch", error: "net::ERR_ABORTED" })
+    const { reply } = await load([{ event: "requestfailed", payload: cancelled }])
+    expect(reply.failed_requests).toEqual([])
   })
 })
 
