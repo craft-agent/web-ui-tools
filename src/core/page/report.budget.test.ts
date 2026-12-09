@@ -72,7 +72,12 @@ describe("the byte budget", () => {
     expect(severities(result, "warn")).toBeGreaterThan(0)
     expect(severities(result, "warn")).toBeLessThan(2 * ENTRIES)
     expect(result.cut).toEqual({ findings: 300 - result.findings.length })
-    expect(result.counts).toEqual({ errors: { fail: 100, warn: 0 }, requests: { fail: 0, warn: 200 } })
+    expect(result.counts).toEqual({
+      overflow: { fail: 0, warn: 0 },
+      errors: { fail: 100, warn: 0 },
+      requests: { fail: 0, warn: 200 },
+      images: { fail: 0, warn: 0 },
+    })
   })
 
   test("stops cutting as soon as the result fits", async () => {
@@ -97,7 +102,12 @@ describe("the byte budget", () => {
     expect(kept).toBeLessThan(4 * ENTRIES)
     expect(severities(result, "warn")).toBe(0)
     expect(originsOf(result)).toEqual(order.slice(0, kept))
-    expect(result.counts).toEqual({ errors: { fail: 200, warn: 0 }, requests: { fail: 0, warn: 100 } })
+    expect(result.counts).toEqual({
+      overflow: { fail: 0, warn: 0 },
+      errors: { fail: 200, warn: 0 },
+      requests: { fail: 0, warn: 100 },
+      images: { fail: 0, warn: 0 },
+    })
     expect(result.cut).toEqual({ findings: 300 - kept })
   })
 

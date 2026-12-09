@@ -3,8 +3,12 @@ import { PAGE_CHECKS } from "../schemas"
 import { PAGE_CHECK_SPECS } from "./index"
 
 describe("the list of checks", () => {
-  test("holds one check for each name, in the order of PAGE_CHECKS", () => {
-    expect(PAGE_CHECK_SPECS.map((spec) => spec.name)).toEqual([...PAGE_CHECKS])
+  test("holds one check for each name in PAGE_CHECKS", () => {
+    expect(PAGE_CHECK_SPECS.map((spec) => spec.name).sort()).toEqual([...PAGE_CHECKS].sort())
+  })
+
+  test("lists the checks in step order, not report order", () => {
+    expect(PAGE_CHECK_SPECS.map((spec) => spec.name)).toEqual(["overflow", "images", "errors", "requests"])
   })
 
   test("marks the checks that read only what the load showed as needing no ready page", () => {

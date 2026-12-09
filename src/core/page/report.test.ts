@@ -85,8 +85,13 @@ describe("what the report says the call was held to", () => {
 describe("the counts", () => {
   test("hold zeros for a check that ran and found nothing, and the checks that ran", async () => {
     const result = await checked([loadReply(1)])
-    expect(result.checks).toEqual(["errors", "requests"])
-    expect(result.counts).toEqual({ errors: { fail: 0, warn: 0 }, requests: { fail: 0, warn: 0 } })
+    expect(result.checks).toEqual(["overflow", "errors", "requests", "images"])
+    expect(result.counts).toEqual({
+      overflow: { fail: 0, warn: 0 },
+      errors: { fail: 0, warn: 0 },
+      requests: { fail: 0, warn: 0 },
+      images: { fail: 0, warn: 0 },
+    })
     expect(result.findings).toEqual([])
     expect(result.cut).toBeUndefined()
     expect(result.not_run).toEqual([])
@@ -104,7 +109,12 @@ describe("the counts", () => {
       ],
       args,
     )
-    expect(result.counts).toEqual({ errors: { fail: 3, warn: 0 }, requests: { fail: 0, warn: 1 } })
+    expect(result.counts).toEqual({
+      overflow: { fail: 0, warn: 0 },
+      errors: { fail: 3, warn: 0 },
+      requests: { fail: 0, warn: 1 },
+      images: { fail: 0, warn: 0 },
+    })
   })
 })
 
@@ -127,7 +137,12 @@ describe("the limit", () => {
     const result = await checked(REPLIES, { ...TWO_LOADS, limit })
     expect(result.findings.map(({ excerpt }) => excerpt?.split(" ").pop())).toEqual(kept)
     expect(result.cut).toEqual(left === undefined ? undefined : { findings: left })
-    expect(result.counts).toEqual({ errors: { fail: 2, warn: 0 }, requests: { fail: 0, warn: 2 } })
+    expect(result.counts).toEqual({
+      overflow: { fail: 0, warn: 0 },
+      errors: { fail: 2, warn: 0 },
+      requests: { fail: 0, warn: 2 },
+      images: { fail: 0, warn: 0 },
+    })
   })
 
   test("is 50 when left out, and the counts stay whole", async () => {

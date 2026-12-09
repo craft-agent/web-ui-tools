@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test"
 import { removeTempDirs } from "../engine/engine.testing"
 import { DESKTOP, HOME_URL, PHONE, checkArgs, checked, loadReplies, loadReply, pointsOf } from "./check.testing"
 import { MAX_EXCERPT } from "./limits"
+import { PAGE_CHECKS } from "./schemas"
 
 afterEach(removeTempDirs)
 
@@ -106,8 +107,13 @@ describe("a call with loads of every outcome", () => {
       ["redirect_blocked", "about", DESKTOP],
       ["load_failed", "about", PHONE],
     ])
-    expect(result.checks).toEqual(["errors", "requests"])
-    expect(result.counts).toEqual({ errors: { fail: 1, warn: 0 }, requests: { fail: 1, warn: 0 } })
+    expect(result.checks).toEqual([...PAGE_CHECKS])
+    expect(result.counts).toEqual({
+      overflow: { fail: 0, warn: 0 },
+      errors: { fail: 1, warn: 0 },
+      requests: { fail: 1, warn: 0 },
+      images: { fail: 0, warn: 0 },
+    })
   })
 
   test("lists no check when no load ran one", async () => {

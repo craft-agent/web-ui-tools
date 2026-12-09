@@ -61,7 +61,12 @@ describe("the blocked hosts", () => {
   test("are no findings, and change no count", async () => {
     const result = await checked([loadReply(1, { blocked: [blocked("cdn.example.com", 443, 4, ["script"])] })])
     expect(result.findings).toEqual([])
-    expect(result.counts).toEqual({ errors: { fail: 0, warn: 0 }, requests: { fail: 0, warn: 0 } })
+    expect(result.counts).toEqual({
+      overflow: { fail: 0, warn: 0 },
+      errors: { fail: 0, warn: 0 },
+      requests: { fail: 0, warn: 0 },
+      images: { fail: 0, warn: 0 },
+    })
   })
 
   test(`are at most ${MAX_BLOCKED}, and cut counts the hosts left out and the driver's own`, async () => {
