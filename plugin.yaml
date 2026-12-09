@@ -7,6 +7,7 @@ provides_tools:
   - webui_grant_create
   - webui_grant_read
   - webui_grant_revoke
+  - webui_page_read
 provides_hooks:
   - pre_tool_call
 config_schema:

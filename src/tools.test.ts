@@ -1,8 +1,13 @@
 import { describe, expect, test } from "bun:test"
+import { pageRead } from "./core"
 import { PROJECT } from "./project"
 import { ALL_TOOLS } from "./tools"
 
 describe("the registry", () => {
+  test("lists the page tool", () => {
+    expect(ALL_TOOLS).toContain(pageRead)
+  })
+
   test("every tool id is unique", () => {
     const ids = ALL_TOOLS.map((spec) => spec.id)
     expect(new Set(ids).size).toBe(ids.length)
