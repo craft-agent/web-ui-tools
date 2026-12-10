@@ -98,6 +98,25 @@ describe("the loads", () => {
   })
 })
 
+describe("the sources of a request", () => {
+  const steps = [{ kind: "evaluate" as const, script: "(arg, load) => load()", source: "rules" }]
+
+  test("reach the steps that name them", async () => {
+    const fakes = fakeLibrary()
+    const request = driverRequest({ sources: { rules: "window.rules = 1" }, loads: [driverLoad({ steps })] })
+    const reply = await runDriver(request, fakeDeps(fakes))
+    expect(reply.loads[0]!.steps).toEqual([{ ok: true, kind: "evaluate", value: null }])
+    expect(fakes.browser.contexts[0]!.pages[0]!.evaluated[0]).toContain("window.rules = 1")
+  })
+
+  test("are none when the request has none, and a step that names one fails as a step", async () => {
+    const reply = await runDriver(driverRequest({ loads: [driverLoad({ steps })] }), fakeDeps(fakeLibrary()))
+    expect(reply.loads[0]!.steps).toEqual([
+      { ok: false, kind: "evaluate", error: "The request holds no source named rules." },
+    ])
+  })
+})
+
 describe("the end of a run", () => {
   test("closes the browser and then the proxy", async () => {
     const fakes = fakeLibrary()

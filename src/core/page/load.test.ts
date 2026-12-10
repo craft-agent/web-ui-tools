@@ -53,7 +53,13 @@ describe("loadPages with a ready engine", () => {
     const { ctx, ownDir, host } = await loaderSetup()
     await host.reply(replyFor(GIVEN))
     const pages = await loadPages(ctx, GIVEN, (loaded) => loaded)
-    expect(pages).toEqual({ available: true, browserVersion: FAKE_BROWSER_VERSION, loads: replyFor(GIVEN).loads })
+    const { scratch_dir: scratchDir } = await host.request()
+    expect(pages).toEqual({
+      available: true,
+      browserVersion: FAKE_BROWSER_VERSION,
+      scratchDir,
+      loads: replyFor(GIVEN).loads,
+    })
     expect(await host.calls()).toBe(1)
     expect(await host.args()).toEqual([join(ownDir, "dist", "driver.js")])
   })

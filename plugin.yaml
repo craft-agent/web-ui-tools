@@ -7,6 +7,8 @@ provides_tools:
   - webui_grant_create
   - webui_grant_read
   - webui_grant_revoke
+  - webui_page_read
+  - webui_screenshot_create
 provides_hooks:
   - pre_tool_call
 config_schema:
@@ -32,9 +34,18 @@ config_schema:
   state_dir:
     type: str
     description: Where the engine is kept; default under the user's state directory.
+  output_dir:
+    type: str
+    description: Where the tools that save put their files; default ~/Downloads/web-ui-tools.
   page_hosts:
     type: list
     description: "The hosts a call may load, at most 50: host names, *. patterns, addresses and address ranges. Replaces the default, the local machine."
+  viewports:
+    type: list
+    description: "The viewports a page is loaded at when a call names none, at most 4, each <width>x<height> with -touch after it for a touch device."
+  color_schemes:
+    type: list
+    description: "The color schemes a page is loaded in when a call names none: light, dark or both."
   require_plugins:
     type: list
     description: The Hermes plugins that must be loaded; while one is not, every write is refused before it is approved.

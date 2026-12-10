@@ -55,8 +55,17 @@ class SettingsFlagsTest(unittest.TestCase):
 
 
 class OptionFlagsTest(unittest.TestCase):
-    def test_the_package_has_the_state_dir_and_page_hosts_options(self) -> None:
-        self.assertEqual(project.OPTIONS, {"state_dir": "path", "page_hosts": {"type": "list", "max": 50}})
+    def test_the_package_has_its_own_options(self) -> None:
+        self.assertEqual(
+            project.OPTIONS,
+            {
+                "state_dir": "path",
+                "output_dir": "path",
+                "page_hosts": {"type": "list", "max": 50},
+                "viewports": {"type": "list", "max": 4},
+                "color_schemes": {"type": "list", "max": 2},
+            },
+        )
 
     def test_each_kind_becomes_a_flag(self) -> None:
         options = {"note_text": "text", "note_pinned": "boolean", "note_count": "number", "note_tags": "list"}

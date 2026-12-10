@@ -28,6 +28,8 @@ export {
   ENGINE_PLATFORMS,
   LIBRARY_NAME,
   LIBRARY_VERSION,
+  RULES_NAME,
+  RULES_VERSION,
 } from "./engine/pin"
 export { engineInstallCommand } from "./engine/command"
 export { installEngine, type InstallOptions } from "./engine/install"
@@ -39,7 +41,7 @@ export {
   type EngineRecord,
   type EngineState,
 } from "./engine/state"
-export { isWithin } from "./paths"
+export { isWithin, isWithinPlanned } from "./paths"
 export {
   DEFAULT_PAGE_HOSTS,
   MAX_PAGE_HOSTS,
@@ -89,7 +91,53 @@ export {
   type PageLoad,
   type PagesRequest,
 } from "./page/load"
+export { MAX_PAGES } from "./page/arguments"
+export { DEFAULT_LIMIT, MAX_EXCERPT, MAX_LIMIT, MAX_RESULT_BYTES, REPORT_VERSION } from "./page/limits"
+export { pageLoadsOf, planLoads, type LoadPlan, type NamedPage, type PlanInput, type PlannedLoad } from "./page/plan"
+export { pageRead } from "./page/read"
+export {
+  NOT_RUN_REASONS,
+  PAGE_CHECKS,
+  PAGE_METHODS,
+  PAGE_REPORT_NOTE,
+  SEVERITIES,
+  pageReadInput,
+  pageReadOutput,
+  type Finding,
+  type NotRun,
+  type PageCheck,
+  type PageMethod,
+  type PageReadInput,
+  type PageReadOutput,
+  type Severity,
+} from "./page/schemas"
 export { checkPageUrl } from "./page/url"
+export { screenshotCreate } from "./screenshot/create"
+export {
+  SCREENSHOT_NOTE,
+  SCREENSHOT_NOT_RUN_REASONS,
+  screenshotCreateInput,
+  screenshotCreateOutput,
+  type SavedFile,
+  type ScreenshotCreateInput,
+  type ScreenshotCreateOutput,
+  type ScreenshotNotRun,
+  type ScreenshotNotRunReason,
+} from "./screenshot/schemas"
+export {
+  COLOR_SCHEMES,
+  COLOR_SCHEMES_OPTION,
+  DEFAULT_COLOR_SCHEMES,
+  DEFAULT_VIEWPORTS,
+  MAX_COLOR_SCHEMES,
+  MAX_VIEWPORTS,
+  VIEWPORTS_OPTION,
+  colorSchemesOf,
+  parseViewport,
+  viewportsOf,
+  type ColorScheme,
+  type Viewport,
+} from "./page/viewport"
 export type { ToolRuntime } from "./runtime"
 export { ANY_TARGET, writeTargets } from "./targets"
 export {

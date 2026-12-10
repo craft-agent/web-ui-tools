@@ -7,7 +7,7 @@ import {
   settingsFromOptions,
   settingVariables,
 } from "./settings"
-import { DEFAULT_GRANTS, DEFAULT_STATE, failure, profile } from "./settings.testing"
+import { DEFAULT_GRANTS, DEFAULT_OUTPUT, DEFAULT_STATE, failure, profile } from "./settings.testing"
 
 const fromOptions = (options: Record<string, unknown> | undefined, env: Record<string, string | undefined> = {}) =>
   settingsFromOptions(options, env, profile)
@@ -26,9 +26,15 @@ describe("settingsFromOptions language", () => {
       options: {},
       grants: DEFAULT_GRANTS,
       ...DEFAULT_STATE,
+      ...DEFAULT_OUTPUT,
     })
     expect(fromOptions({ language: " ja-JP " }).language).toBe("ja-JP")
-    expect(fromOptions({ language: "  " })).toEqual({ options: {}, grants: DEFAULT_GRANTS, ...DEFAULT_STATE })
+    expect(fromOptions({ language: "  " })).toEqual({
+      options: {},
+      grants: DEFAULT_GRANTS,
+      ...DEFAULT_STATE,
+      ...DEFAULT_OUTPUT,
+    })
     expect(fromOptions({ language: "xx-unknown" }).language).toBe("xx-unknown")
   })
 
@@ -39,7 +45,12 @@ describe("settingsFromOptions language", () => {
 
   test("falls back to the environment, and an option wins over it", () => {
     expect(fromOptions({}, { DEMO_LANGUAGE: " fr " }).language).toBe("fr")
-    expect(fromOptions({}, { DEMO_LANGUAGE: " " })).toEqual({ options: {}, grants: DEFAULT_GRANTS, ...DEFAULT_STATE })
+    expect(fromOptions({}, { DEMO_LANGUAGE: " " })).toEqual({
+      options: {},
+      grants: DEFAULT_GRANTS,
+      ...DEFAULT_STATE,
+      ...DEFAULT_OUTPUT,
+    })
     expect(fromOptions({ language: "ja" }, { DEMO_LANGUAGE: "fr" }).language).toBe("ja")
   })
 
@@ -61,8 +72,14 @@ describe("the command-line parsers", () => {
       options: {},
       grants: DEFAULT_GRANTS,
       ...DEFAULT_STATE,
+      ...DEFAULT_OUTPUT,
     })
-    expect(parseToolSettings([], env, profile)).toEqual({ options: {}, grants: DEFAULT_GRANTS, ...DEFAULT_STATE })
+    expect(parseToolSettings([], env, profile)).toEqual({
+      options: {},
+      grants: DEFAULT_GRANTS,
+      ...DEFAULT_STATE,
+      ...DEFAULT_OUTPUT,
+    })
   })
 })
 

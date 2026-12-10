@@ -4,9 +4,13 @@ import type { JsonValue } from "../errors"
 import { MAX_PAGE_HOSTS } from "./hosts"
 
 /** The version of the request and the reply; a driver of another version is not spoken to. */
-export const DRIVER_PROTOCOL = 1
+export const DRIVER_PROTOCOL = 2
 /** How many loads one request holds: the conventions' 24 loads in all. */
 export const MAX_LOADS = 24
+/** How many named scripts one request carries for its steps. */
+export const MAX_SOURCES = 4
+/** The UTF-16 units one named script may take. */
+export const MAX_SOURCE_UNITS = 2_000_000
 /** How many steps one load runs. */
 export const MAX_STEPS = 16
 /** How many presses one tab step makes. */
@@ -31,9 +35,12 @@ const DEADLINE_MS = { min: 1_000, max: 600_000 }
 /** How many characters a load's id may have. */
 const MAX_ID_LENGTH = 120
 /** How many characters the `wait_for` of a load may have. */
-const MAX_WAIT_FOR_LENGTH = 500
+export const MAX_WAIT_FOR_LENGTH = 500
 /** A screenshot's name: a file name part, lower case, without a path. */
 const SCREENSHOT_NAME = /^[a-z0-9][a-z0-9_.-]{0,99}$/
+/** The name of a script a request carries, which a step names. */
+const SOURCE_NAME = /^[a-z][a-z0-9_]{0,39}$/
+const sourceName = z.string().regex(SOURCE_NAME)
 /** The UTF-16 units a text of a reply may take: a generous ceiling for MAX_TEXT code points. */
 const MAX_TEXT_UNITS = 4 * MAX_TEXT
 /** The UTF-16 units a path in a reply may take. */
@@ -55,7 +62,12 @@ export const jsonValueSchema: z.ZodType<JsonValue> = z.lazy(() =>
 
 /** One step a load runs after the page is ready. */
 export const stepSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("evaluate"), script: z.string().min(1), arg: jsonValueSchema.optional() }),
+  z.strictObject({
+    kind: z.literal("evaluate"),
+    script: z.string().min(1),
+    arg: jsonValueSchema.optional(),
+    source: sourceName.optional(),
+  }),
   z.strictObject({
     kind: z.literal("tab"),
     max: z.int().min(1).max(MAX_TAB_PRESSES),
@@ -88,6 +100,10 @@ export const driverRequestSchema = z
     hosts: z.array(z.string()).min(1).max(MAX_PAGE_HOSTS),
     page_timeout_ms: z.int().min(PAGE_TIMEOUT_MS.min).max(PAGE_TIMEOUT_MS.max),
     deadline_ms: z.int().min(DEADLINE_MS.min).max(DEADLINE_MS.max),
+    sources: z
+      .record(sourceName, z.string().min(1).max(MAX_SOURCE_UNITS))
+      .refine((sources) => Object.keys(sources).length <= MAX_SOURCES, { message: `At most ${MAX_SOURCES} sources.` })
+      .optional(),
     loads: z.array(loadSchema).min(1).max(MAX_LOADS),
   })
   .refine((request) => new Set(request.loads.map((load) => load.id)).size === request.loads.length, {

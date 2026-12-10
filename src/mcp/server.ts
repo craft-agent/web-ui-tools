@@ -22,6 +22,7 @@ import {
   type Toolsets,
 } from "../core"
 import { errorBody } from "../entry/errors"
+import { outputDirContext } from "../entry/output-dir"
 import { PROJECT_PROFILE } from "../entry/profile"
 import { createToolRuntime, type RuntimeOptions } from "../entry/runtime"
 import type { EntrySettings } from "../entry/settings"
@@ -100,6 +101,7 @@ export function createServer(specs: ToolSpec[], settings: EntrySettings, options
         options: settings.options,
         grants: settings.grants,
         ...stateDirContext(settings),
+        ...outputDirContext(settings),
         runtime,
         signal: extra.signal,
         ...(confirm && { confirm }),

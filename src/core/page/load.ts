@@ -19,6 +19,7 @@ import {
   type DriverRequest,
   type DriverStep,
 } from "./protocol"
+import { placeholderSources, readSources, type EngineSource } from "./sources"
 import { checkPageUrl } from "./url"
 
 /** How long a page has to be ready, in milliseconds: the conventions' 30 seconds. */
@@ -60,6 +61,8 @@ export type PageLoad = {
 
 export type PagesRequest = {
   loads: readonly PageLoad[]
+  /** The scripts of the engine the loads' steps name; the loader reads each and sends it once. */
+  sources?: readonly EngineSource[]
   /** PAGE_READY_MS when left out. */
   pageTimeoutMs?: number
   /** CALL_BUDGET_MS when left out. */
@@ -76,8 +79,11 @@ export type EngineUnavailable = {
   command: string
 }
 
-/** What the loads gave, in the request's order. Screenshots are files of the scratch directory, which exists only while `use` runs. */
-export type LoadedPages = { available: true; browserVersion: string; loads: DriverLoadReply[] }
+/**
+ * What the loads gave, in the request's order. Screenshots are files of the scratch directory, which exists only
+ * while `use` runs; `scratchDir` is its real path.
+ */
+export type LoadedPages = { available: true; browserVersion: string; scratchDir: string; loads: DriverLoadReply[] }
 
 /** The directories a request names for the driver. */
 type Directories = { engineDir: string; scratchDir: string }
@@ -104,7 +110,12 @@ function driverLoadOf(load: PageLoad): DriverLoad {
   }
 }
 
-function driverRequestOf(rule: HostRule, request: PagesRequest, dirs: Directories): DriverRequest {
+function driverRequestOf(
+  rule: HostRule,
+  request: PagesRequest,
+  dirs: Directories,
+  sources: Record<string, string>,
+): DriverRequest {
   return {
     protocol: DRIVER_PROTOCOL,
     engine_dir: dirs.engineDir,
@@ -112,7 +123,19 @@ function driverRequestOf(rule: HostRule, request: PagesRequest, dirs: Directorie
     hosts: [...rule.entries],
     page_timeout_ms: request.pageTimeoutMs ?? PAGE_READY_MS,
     deadline_ms: request.budgetMs ?? CALL_BUDGET_MS,
+    ...(Object.keys(sources).length > 0 && { sources }),
     loads: request.loads.map(driverLoadOf),
+  }
+}
+
+/** Refuses a call that makes more than MAX_LOADS loads; throws a ToolError `invalid_argument`. */
+export function checkLoadCount(count: number): void {
+  if (count > MAX_LOADS) {
+    throw new ToolError(
+      "invalid_argument",
+      `A call makes at most ${MAX_LOADS} loads (pages times viewports times color schemes), not ${count}. Split it into several calls.`,
+      { details: { max: MAX_LOADS } },
+    )
   }
 }
 
@@ -121,16 +144,12 @@ export function checkPagesRequest(ctx: ToolContext, request: PagesRequest): void
   if (request.loads.length === 0) {
     throw new ToolError("invalid_argument", "A call loads at least one page.")
   }
-  if (request.loads.length > MAX_LOADS) {
-    throw new ToolError(
-      "invalid_argument",
-      `A call makes at most ${MAX_LOADS} loads (pages times viewports times color schemes), not ${request.loads.length}. Split it into several calls.`,
-      { details: { max: MAX_LOADS } },
-    )
-  }
+  checkLoadCount(request.loads.length)
   const rule = hostRuleOf(ctx.options)
   for (const load of request.loads) checkPageUrl(load.url, rule)
-  const parsed = driverRequestSchema.safeParse(driverRequestOf(rule, request, PLACEHOLDER_DIRS))
+  const parsed = driverRequestSchema.safeParse(
+    driverRequestOf(rule, request, PLACEHOLDER_DIRS, placeholderSources(request.sources)),
+  )
   if (!parsed.success) {
     const [issue] = parsed.error.issues
     const path = issue!.path.join(".")
@@ -217,12 +236,18 @@ export async function loadPages<T>(
 
   const driver = join(ownDir, ...DRIVER_PATH)
   await requireDriver(driver)
+  const paths = enginePaths(stateDir)
+  const sources = await readSources(request.sources ?? [], paths, engineInstallCommand(runtime.cli, stateDir))
 
   const made = await mkdtemp(join(tmpdir(), SCRATCH_PREFIX))
   try {
     const scratchDir = await realpath(made)
-    const paths = enginePaths(stateDir)
-    const driverRequest = driverRequestOf(hostRuleOf(ctx.options), request, { engineDir: paths.dir, scratchDir })
+    const driverRequest = driverRequestOf(
+      hostRuleOf(ctx.options),
+      request,
+      { engineDir: paths.dir, scratchDir },
+      sources,
+    )
     // A ready state always names the Node the install ran under.
     const result = await run([state.node!, driver], {
       env: runtime.env,
@@ -235,7 +260,7 @@ export async function loadPages<T>(
     })
     if (result.code !== 0) throw exitFailure(result, DRIVER)
     const reply = readReply(result.stdout, driverRequest)
-    return await use({ available: true, browserVersion: reply.browser_version, loads: reply.loads })
+    return await use({ available: true, browserVersion: reply.browser_version, scratchDir, loads: reply.loads })
   } finally {
     // A browser that is being stopped may still write into its profile for a moment, so the removal is tried again.
     await rm(made, {

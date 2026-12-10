@@ -72,20 +72,20 @@ contract.
 What lets a write reach the package when no one can answer:
 
 - **OpenCode** `opencode run` rejects every question unless an allow rule
-  names the tool (`"permission": { "webui_note_create": "allow" }`) or the
+  names the tool (`"permission": { "webui_screenshot_create": "allow" }`) or the
   run starts with `--auto`.
 - **Claude Code** `claude -p` needs the tool in `--allowedTools`, as
-  `mcp__plugin_web-ui-tools_web-ui-tools__webui_note_create`.
+  `mcp__plugin_web-ui-tools_web-ui-tools__webui_screenshot_create`.
 - **Codex** `codex exec` needs `approval_mode = "approve"` for that tool under
   the plugin's MCP server in `config.toml`
   (`[mcp_servers.<server>.tools.<tool>]`), since the plugin's default asks
   before every write.
 - **Grok Build** `grok -p` needs both allow rules:
-  `--allow 'MCPTool(web-ui-tools__webui_note_create)'` and
-  `--allow 'MCPTool(webui_note_create)'`, for the qualified and short names
+  `--allow 'MCPTool(web-ui-tools__webui_screenshot_create)'` and
+  `--allow 'MCPTool(webui_screenshot_create)'`, for the qualified and short names
   described under [Reads and writes](#reads-and-writes).
 - **Antigravity** `agy -p` needs
-  `mcp(web-ui-tools_web-ui-tools/webui_note_create)` in
+  `mcp(web-ui-tools_web-ui-tools/webui_screenshot_create)` in
   `permissions.allow`.
 - **Hermes** `hermes chat -q` denies by `approvals.single_query_mode` unless
   allowed. `-z` and `--yolo` skip approvals and run the write; the grant is

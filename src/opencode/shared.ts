@@ -14,6 +14,7 @@ import {
 } from "../core"
 import { DESCRIBE_TIMEOUT_MS, approvalPrompt, standIn, type ShownDescription } from "../entry/description"
 import { errorText } from "../entry/errors"
+import { outputDirContext, type OutputDirContext } from "../entry/output-dir"
 import { ANY_RESOURCE } from "../entry/permission"
 import { checkPin } from "../entry/pin"
 import { PROJECT_PROFILE, type EntryProfile } from "../entry/profile"
@@ -73,13 +74,14 @@ export function needsPermission(spec: Pick<ToolSpec, "class">): boolean {
 /**
  * The tools the plugin options (and the environment behind them) select from
  * `specs`, the translator of the prompt language they set over the plugin's
- * translations, the package's own settings, the grants' context and the state directory.
+ * translations, the package's own settings, the grants' context and the state and output directories.
  */
 export function selectedTools(
   specs: ToolSpec[],
   options: PluginOptions | undefined,
   deps: PluginDeps,
-): { specs: ToolSpec[]; translator: Translator; options: ToolOptions; grants: GrantContext } & StateDirContext {
+): { specs: ToolSpec[]; translator: Translator; options: ToolOptions; grants: GrantContext } & StateDirContext &
+  OutputDirContext {
   const profile = deps.profile ?? PROJECT_PROFILE
   const settings = settingsFromOptions(options, deps.env ?? process.env, profile)
   return {
@@ -88,6 +90,7 @@ export function selectedTools(
     options: settings.options,
     grants: settings.grants,
     ...stateDirContext(settings),
+    ...outputDirContext(settings),
   }
 }
 

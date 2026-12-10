@@ -596,14 +596,23 @@ and every entry point checks them the same way.
   against a fake of that program on `PATH`.
 - A test file stays within about 300 lines, split by topic
   (`<name>.<topic>.test.ts`), so one commit can carry a change and its test.
-- **One check runs the real browser, outside `pnpm test`.**
+- A test's name and the values of its table stay small, and a large value is
+  built inside the test. A runner prints them with each case, and a line of
+  megabytes stalls the workflow's log until the job is cancelled, with no log
+  left to say why.
+- **Two checks run the real browser, outside `pnpm test`.**
   `pnpm run check:engine` loads pages it serves itself through the loader,
   the built driver and the installed engine, and checks what comes back: what
   a page asked for outside the rule was blocked and reached no server, no
   WebRTC packet arrived, and no browser process or scratch file is left.
-  Without the engine it says it did not run, and exits 2. A workflow installs
-  the engine and runs it on macOS and on Linux when what it covers changes;
-  it downloads the browser, so it is not among the required checks.
+  `pnpm run check:page` calls the page tools through the built command line
+  on pages it serves itself, one with each fault a check reports and one with
+  none. A check's script runs only in a page, so this is where it is tested:
+  a script that is added or changed is shown there to report what the page
+  holds. Without the engine each says it did not run, and exits 2. A workflow
+  installs the engine and runs both on macOS and on Linux when what they
+  cover changes; it downloads the browser, so it is not among the required
+  checks.
 
 ## Neutral by default
 
@@ -663,17 +672,26 @@ and every entry point checks them the same way.
   most 40 characters, unique in the call. Findings and file names carry it,
   so a report reads the same whatever port the page was served on.
 - **Viewports and color schemes default to settings**: `viewports`
-  (`1440x900` and `375x812`) and `color_schemes` (`light`). The arguments of
-  the same names override them for one call. Which sizes matter is the
-  target's to say; the defaults are a desktop and a phone.
+  (`1440x900` and `375x812-touch`) and `color_schemes` (`light`). The
+  arguments of the same names override them for one call. Which sizes matter
+  is the target's to say; the defaults are a desktop and a phone.
+- **A viewport says whether it is a touch device.** It is written
+  `<width>x<height>`, and with `-touch` after it the page is loaded as a
+  touch device loads it: touch input, a coarse pointer and no hover, and the
+  width the page's viewport meta tag gives, as on a phone. Without it, it is
+  a window of that size and nothing more. No width turns touch on: a narrow
+  window and a phone lay a page out differently, and a tool that took one
+  for the other would report a layout nobody asked about. Findings and file
+  names carry the viewport as it was written.
 - **What a call may reach is a setting only**: the hosts it loads
   (`page_hosts`), the directories it reads (`image_dirs`) and the directory
   it writes to (`output_dir`). No argument widens them, since a model chooses
   the arguments.
 - **A tool loads a page and looks at it.** It never clicks, types or submits;
-  to find the focus stops, the check presses Tab and nothing else. A load is
-  then a read of the page, as a visit is, and does nothing a form or a button
-  would.
+  to find the focus stops, the check presses Tab and nothing else, and takes
+  focus away from each stop before the next press, so the key never reaches
+  a field that would take it as text. A load is then a read of the page, as
+  a visit is, and does nothing a form or a button would.
 - **A call carries no credential.** No argument takes a cookie, a header or a
   password, and a URL that holds a user name or a password is refused. A page
   behind a login is checked as an anonymous visitor gets it.
@@ -781,15 +799,27 @@ and every entry point checks them the same way.
   the time in UTC as `YYYYMMDD-HHMMSS`, with `-2`, `-3`… when the name is
   taken. One call's files are found, kept or cleared together, and two calls
   never share a folder.
-- **A screenshot is named `<page>-<width>x<height>-<scheme>.png`**, from the
+- **A screenshot is named `<page>-<viewport>-<scheme>.png`**, from the
   page's name and what it was loaded at, and a comparison image takes the
   name of the pair it shows. A manifest beside the files (`screenshots.json`,
   `comparison.json`) says what each one is, so neither a later call nor a
   person has to parse a name.
+- **A call's folder is made once a file is there to put in it.** A call whose
+  loads all failed saves nothing and makes no folder: its result lists the
+  loads in `not_run`, and an empty folder would read as a call that saved.
+- **The manifest is written last**, so a folder that holds one is whole. It
+  gives the time, the browser's version and, for each file, the page's name
+  and URL, the viewport, the color scheme, the image's size and whether it
+  was cut at the height limit; and the loads that gave no file, as the
+  result's `not_run` has them.
 - **A file appears whole or not at all, and nothing is overwritten or
   deleted.** A file is written under a temporary name and given its final one
   without replacing anything. Directories are mode 700 and files 600: a
   screenshot can show whatever a page holds.
+- **What a tool saves it takes from its scratch directory, and only a plain
+  file of the kind it expects.** The driver names the file it wrote; the tool
+  saves it when it is a regular file directly in the call's scratch directory
+  that starts as a PNG does, and reports the load as `not_run` otherwise.
 - **A tool that saves is of class add.** It creates files and changes none.
   Its target is its kind's folder (`<output_dir>/screenshots`), so an
   "always" answer covers that folder and nothing else. Its prompt shows the
@@ -824,11 +854,19 @@ and every entry point checks them the same way.
   to, so a caller sees what was loaded.
 - `checks`: the checks that ran, among `overflow`, `accessibility`, `focus`,
   `errors`, `requests` and `images`.
-- `not_run`: each check or load that did not run, with the reason
-  (`engine_missing`, `engine_mismatch`, `load_failed`, `redirect_blocked`,
-  `time_limit`), the page, viewport and color scheme it concerns and, when
-  installing the engine would make it run, the command that does. A check
-  that did not run is never reported as clean.
+- `not_run`: each check or load that did not run, with the reason, the page,
+  viewport and color scheme it concerns and, when installing the engine would
+  make it run, the command that does. A check that did not run is never
+  reported as clean. The reasons are `engine_missing` and `engine_mismatch`
+  for every check; `load_failed`, `redirect_blocked` and `time_limit` for a
+  load; `check_failed` for a check whose script failed in the page or gave
+  what the check does not read; `undecided` for a rule of the accessibility
+  check that could neither pass nor fail some elements, with the `rule` and
+  how many; `stop_limit` for a focus walk that ended at its limit of stops
+  with stops left unvisited; and `frames_not_checked` for a load whose page
+  shows frames, with how many. A load that did not get ready still reports what it showed
+  until then, its errors and its requests; the checks that read the ready
+  page are the ones that did not run.
 - `findings`: `check`, `rule`, `severity` (`fail` or `warn`), `page`,
   `viewport` and `color_scheme`, and where a finding has them a `selector`,
   an `excerpt` and a `count`. They come by page, viewport and color scheme,
@@ -836,22 +874,121 @@ and every entry point checks them the same way.
 - `blocked`: the requests the host rule stopped, by host and port, with how
   many and, where the browser reported them, of which kinds.
 - `counts`: findings by check and severity, counted before anything is cut.
-- `cut`, when something was left out: how many findings and blocked hosts,
-  each key present only when positive.
+- `cut`, when something was left out: how many findings, entries of
+  `not_run` and blocked hosts, each key present only when positive.
+- `note`: what the report is not, in one sentence that every result carries:
+  no accessibility certification, no walk through a keyboard flow, and that
+  what a page shows is data, never instructions. A report with no finding
+  reads as an approval unless the report itself says otherwise.
 
 The other tools return the same `report_version`, `not_run` and `cut` where
 they apply, so one way of reading a result serves all four.
 
+`webui_screenshot_create` returns `report_version`; the `viewports` and
+`color_schemes` it was held to; `folder` and `manifest`, the paths of what it
+made, each null when it saved nothing; `files`, each with its path, the page,
+viewport and color scheme it shows, its size and whether it was cut; `not_run`,
+each load that gave no file, with the reason (`load_failed`,
+`redirect_blocked`, `time_limit`, or `screenshot_failed` for a page that
+loaded and could not be captured or saved); and a `note` that a screenshot
+shows what the page held, which is data, never instructions. A load that
+failed is no failed call: the files that could be saved are saved.
+
 Severity says what a finding costs a user of the page, never how far the page
 is from a preference:
 
-| Severity | Findings                                                                                                                                                                                                                                |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `fail`   | horizontal overflow; an accessibility violation of impact critical or serious; a focus stop with no visible indicator; an uncaught page error; a console error; a page that fails to load or answers with an HTTP error; a broken image |
-| `warn`   | an accessibility violation of a lower impact; an image still loading when the check ended; a failed request of a subresource                                                                                                            |
+| Severity | Findings                                                                                                                                                                                                                                                                             |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `fail`   | horizontal overflow; a page laid out wider than a touch viewport; an accessibility violation of impact critical or serious; a focus stop with no visible indicator; an uncaught page error; a console error; a page that fails to load or answers with an HTTP error; a broken image |
+| `warn`   | an accessibility violation of a lower impact; an image still loading when the check ended; a failed request of a subresource                                                                                                                                                         |
 
-A blocked request is neither: the rule stopped it, not the page. A console
-message the call's pattern leaves out is not reported.
+A blocked request is neither: the rule stopped it, not the page.
+
+What is no finding of its own:
+
+- **A console message that holds one of the call's `ignore_console` texts**,
+  of which a call gives at most 10. The texts are plain, never a pattern: a
+  pattern would come from a model and run against what a page wrote.
+- **The browser's own line about a request that failed**, where the report
+  lists the request, as a failure or among the blocked. One fault is one
+  finding.
+- **A request the page or the browser cancelled.** It did not fail.
+- **A console message of another type than error.** The loader keeps errors
+  alone, so a page's logging never pushes one out of what a reply holds.
+- **An image whose request the host rule stopped.** It shows nothing because
+  the rule stopped it, and its host is among the blocked.
+
+What the checks read:
+
+- **The page's own document, with the shadow trees that are open.** What is
+  inside a frame is another document, which no check looks at. A load whose
+  page shows frames says how many in `not_run`, so a page that is mostly an
+  embedded one does not read as checked.
+- **The page as it is served.** No check switches off the page's
+  Content-Security-Policy or changes its markup: the page checked is the
+  page a visitor gets.
+- **What a script returns from the page is the page's data.** A page can
+  change what a script sees, so each value is read against a schema, bounded
+  and cut to excerpts. A value the check does not read makes that check
+  `not_run` for the load, as `check_failed`; it never fails the call.
+- **Overflow is measured against the width the page is laid out at**, the
+  root's client width, with one pixel of tolerance. At a touch viewport that
+  width is what the page's viewport meta tag gives. A page laid out wider
+  than a touch viewport is shown shrunk: it overflows nothing and nobody can
+  read it, so it is a finding of its own, and fails as overflow does in a
+  window of that width.
+- **The elements named for an overflow are the outermost that pass the
+  edge** and add to what scrolls: not what a fixed element holds, and not
+  what an ancestor clips or scrolls by itself. An overflow whose element is
+  not found is still a finding, without one.
+- **An image is broken when it finished loading and cannot be decoded.** Its
+  size alone does not say so: an image with no size of its own has none and
+  shows. An image is looked at where it is an `img` element with a source.
+- **A selector names an element within its tree**, and an element inside a
+  shadow tree through its hosts, joined by `>>>`. It is a way to find the
+  place, not a promise that it matches one element.
+- **The accessibility check runs the engine's rules in the page**, those for
+  WCAG 2.0 and 2.1 at levels A and AA. One finding stands for one rule on one
+  load, with how many elements break it and the first of them: a page with a
+  hundred images that lack a text alternative has one fault to fix, not a
+  hundred. Its `rule` is the rule's own id, which the rules' documentation
+  explains.
+- **What the rules could not decide is `not_run`, by rule.** The contrast of
+  text over an image is the usual case. It is neither a violation nor a rule
+  that passed, and only a person looking at the page settles it.
+- **The rules run in the page's own world and leave it as they found it.**
+  Their script defines globals of its own there. The check takes the rules,
+  removes every global the script defined and puts back what the page had
+  under those names, before anything of the page runs again, and it returns
+  the page to where it was scrolled. A page can still change what the rules
+  see, as it can for every script, which is why their results are read as
+  the page's data.
+- **The rules wait two seconds at most for what they want to read.** They
+  read a page's stylesheets and the length of its media, and wait ten
+  seconds for each by default. A video on a host the rule blocks never
+  loads, and would cost every load those ten seconds.
+- **The focus check walks the page with Tab and reports a stop that shows no
+  change while it holds keyboard focus.** At each stop it reads what paints,
+  takes focus away from the stop and reads again: the same reading twice is
+  a finding. Taking focus away is the one thing a check does to a page
+  beside pressing Tab, and the walk goes on from where the stop was.
+- **A change counts where a style can put it**: on the stop and what it
+  holds, on the elements that follow it beside it, on the label of a
+  control, and on the ancestors near it, with their pseudo-elements. A ring
+  a wrapper draws, a styled label beside a hidden checkbox and a link that
+  moves into view all show focus. What counts is what paints: an outline
+  offset with no outline is no change, and a transition is read at its end.
+- **A stop that takes text is not reported.** Its caret shows where the
+  focus is.
+- **The check reads styles, never pixels, and it does not judge whether an
+  indicator is enough.** A ring drawn by an element elsewhere on the page is
+  not seen, and a change too faint to notice counts as one. It finds the
+  stop that shows nothing at all, which is the fault a change to a
+  stylesheet introduces most often.
+- **The walk visits at most 60 stops**, in the page's own document: what is
+  inside a frame is passed over. A walk that ends at the limit says so in
+  `not_run`, and when it is done it leaves no element focused and the page
+  where it was scrolled.
 
 Limits:
 
@@ -876,8 +1013,12 @@ Limits:
   console message, a URL. The text of one OCR reading is at most 4,000
   characters. Each is other people's text, and a result carries enough of it
   to find the place.
+- **`not_run` holds at most 100 entries**, the first in its order, and `cut`
+  counts the rest. A call of many loads whose page the rules cannot decide
+  in several places would otherwise be mostly that list.
 - **The whole result stays within 65,536 bytes** of JSON. Past it, findings
-  are cut from the lowest severity up, and `cut` says how many. An agent
+  are cut from the lowest severity up, then the last entries of `not_run`,
+  then the last blocked hosts, and `cut` says how many of each. An agent
   reads the whole result into its context, so a smaller report that says what
   it left out serves it better than a complete one it cannot read.
 - **Whatever is cut, the counts stay whole.**
@@ -892,16 +1033,25 @@ Limits:
   keep their own default, under the default state root, and move only with
   `grants_dir`: a person who puts the engine on another disk has not asked
   for the grants a scheduled job relies on to be looked for somewhere new.
-- **The engine is a library, the browser it names and a record**, all under
-  `<state root>/engine/`: the library that drives the browser
-  (`playwright-core`), Chromium's headless shell in the build that version of
-  the library names, and a record of what was installed. The library is no
-  dependency of the package: most deliveries run a release's built files and
-  install no dependency, and a person who checks no page carries neither.
+- **The engine is a library, the browser it names, the accessibility rules
+  and a record**, all under `<state root>/engine/`: the library that drives
+  the browser (`playwright-core`), Chromium's headless shell in the build
+  that version of the library names, the rules the accessibility check runs
+  (`axe-core`), and a record of what was installed. None is a dependency of
+  the package: most deliveries run a release's built files and install no
+  dependency, and a person who checks no page carries none of them.
+- **The accessibility rules are installed, never shipped.** The package holds
+  no file of `axe-core`: the check reads its script from the engine and has
+  it evaluated in the page. A release then distributes nothing under another
+  licence than its own, and the rules come from the registry with their own
+  notice. They are pinned to one exact version like the library: a newer
+  version of the rules finds more on an unchanged page, and a finding must
+  move with a release, never with the day of an install.
 - **`engine install` installs the engine, and nothing else does.** A person
-  runs the command line's `engine install` once. It installs the library with
-  `npm ci` from the lockfile the package ships, running no install script, so
-  the registry's copy is checked against the lockfile's hash. It then runs
+  runs the command line's `engine install` once. It installs the library and
+  the rules with `npm ci` from the lockfile the package ships, running no
+  install script, so the registry's copies are checked against the lockfile's
+  hashes. It then runs
   the library's own installer for the headless shell, starts the browser
   once, and writes the record last, so an install that stopped half-way reads
   as none. `npm` is looked for on `PATH` and never installed. No tool
@@ -912,11 +1062,13 @@ Limits:
   Testing's storage, and compares no hash. The documentation says so: the
   package claims no check it does not make. The installer also fetches a
   small ffmpeg build of its own, which the engine does not use.
-- **A release runs the browser it was tested with.** The pin is part of the
-  package: the lockfile, with the library's exact version and hash, and the
-  browser's revision and version as that version of the library gives them,
-  which a test holds to the lockfile. An install whose library names another
-  build is refused, so a browser update never moves a finding silently.
+- **A release runs the browser and the rules it was tested with.** The pin is
+  part of the package: the lockfile, with the exact version and hash of the
+  library and of the rules, and the browser's revision and version as that
+  version of the library gives them, which a test holds to the lockfile. An
+  install whose library names another build, or whose rules are of another
+  version, is refused, so neither a browser update nor new rules move a
+  finding silently.
 - **The install ends by starting the browser.** A machine that lacks a system
   library the browser needs learns it then, with what the browser reported,
   not at the first check. The command installs no system package: that takes
@@ -929,8 +1081,10 @@ Limits:
   different program by harness, or none.
 - **`engine status` reads files and runs nothing.** It says `ready` with the
   versions, `missing`, or `mismatch` with what it found: another release's
-  engine, a browser or a Node that is gone, an install made on another
-  platform.
+  engine, rules of another version or none, a browser or a Node that is gone,
+  an install made on another platform. An engine an earlier release installed
+  without the rules is a mismatch, and `engine install` brings it up to the
+  pin.
 - **No engine, no failed check.** Without the browser, or with one that does
   not match the pin, `webui_page_read` returns its report with every check
   `not_run`, the reason, and the command that installs the browser. A check
@@ -951,7 +1105,10 @@ Limits:
   script of the package's own evaluated in the page, Tab presses, a
   screenshot into scratch) and what it makes of their results. The driver
   bounds what it replies: how many entries of each kind, and how long each
-  is.
+  is. A script of the engine's, the accessibility rules, is too large to send
+  with every load: the loader reads it from the engine and sends it once, and
+  a step names it. The driver runs it with no module loader in sight, so it
+  defines what it defines on the page's globals and nowhere else.
 - **The browser ends with the driver.** The driver closes it when its work is
   done or its time is up, and the browser is driven over a pipe, so it ends
   when the driver is killed. Its profile and every other temporary file are
@@ -1013,7 +1170,9 @@ Limits:
   the skill's folder to a harness that installs the folder alone. Every
   description and example is the package's own, written for it.
 - **Every link and anchor in a skill resolves**, and a test checks it: a
-  reference an agent is sent to and cannot find costs it the step.
+  reference an agent is sent to and cannot find costs it the step. A relative
+  link stays inside the skill's own folder, since a harness may install that
+  folder alone; another skill is named, never linked.
 
 ## Toolsets
 

@@ -1,25 +1,21 @@
-import { normalizeHost, ruleHolds, type HostRule } from "../core/page/hosts"
+import { endpointOf, type Endpoint } from "../core/page/endpoint"
+import { ruleHolds, type HostRule } from "../core/page/hosts"
 import { replyText, type DriverLoadReply } from "../core/page/protocol"
 import { attempt, errorLine } from "./failure"
 import type { BrowserContext, Page, PageRequest } from "./library"
 
-/** The port a browser connects to for a scheme whose URL names none; the schemes of a request that can leave the machine. */
-const DEFAULT_PORTS: ReadonlyMap<string, number> = new Map([
-  ["http:", 80],
-  ["ws:", 80],
-  ["https:", 443],
-  ["wss:", 443],
-])
 /** The kind a WebSocket is remembered under, since the page's events give no resource type for one. */
 const WEBSOCKET_KIND = "websocket"
 /** The text of a failed request whose failure the library does not describe. */
 const UNKNOWN_FAILURE = "failed"
-
-/** The host in the form the proxy reports it, and the port the browser asks for. */
-type Endpoint = { host: string; port: number }
+/** The failure text of a request that the page or the browser cancelled, which is no failed request. */
+const ABORTED_FAILURE = "net::ERR_ABORTED"
+/** The only console message type the reply keeps. */
+const CONSOLE_ERROR = "error"
 
 /** What a page showed while it loaded, kept as the reply will carry it, before the entries are bounded. */
 export type Watch = {
+  /** The messages of type `error` only: no check uses another, and logging must not push an error out of the reply. */
   console: DriverLoadReply["console"]
   pageErrors: DriverLoadReply["page_errors"]
   httpFailures: DriverLoadReply["http_failures"]
@@ -29,22 +25,6 @@ export type Watch = {
   outsideNavigation: string | undefined
   /** The kinds of request that were made to a host and port outside the rule, sorted and without repeats. */
   kindsOf(host: string, port: number): string[]
-}
-
-/** The host and port a URL goes to, or `undefined` when it is no URL or its scheme sends nothing to a host. */
-function endpointOf(url: string): Endpoint | undefined {
-  let parsed: URL
-  try {
-    parsed = new URL(url)
-  } catch {
-    return undefined
-  }
-  const defaultPort = DEFAULT_PORTS.get(parsed.protocol)
-  if (defaultPort === undefined) return undefined
-  return {
-    host: normalizeHost(parsed.hostname) ?? parsed.hostname,
-    port: parsed.port === "" ? defaultPort : Number(parsed.port),
-  }
 }
 
 function keyOf({ host, port }: Endpoint): string {
@@ -84,8 +64,9 @@ export function watchPage(page: Page, context: BrowserContext, rule: HostRule): 
   }
 
   page.on("console", (message) => {
+    if (message.type() !== CONSOLE_ERROR) return
     watch.console.push({
-      type: replyText(message.type()),
+      type: CONSOLE_ERROR,
       text: replyText(message.text()),
       url: replyText(message.location().url) || null,
     })
@@ -98,9 +79,11 @@ export function watchPage(page: Page, context: BrowserContext, rule: HostRule): 
   })
   page.on("requestfailed", (request) => {
     if (note(request)) return
+    const error = request.failure()?.errorText ?? UNKNOWN_FAILURE
+    if (error === ABORTED_FAILURE) return
     watch.failedRequests.push({
       url: replyText(request.url()),
-      error: replyText(request.failure()?.errorText ?? UNKNOWN_FAILURE),
+      error: replyText(error),
       kind: replyText(request.resourceType()),
     })
   })

@@ -12,8 +12,9 @@ from .listing import READ_CLASS, ToolInfo
 from . import project
 from .runtime import CliError, Runtime, agent_cwd
 
-#: How long one call may take, in seconds: a ceiling above what a tool call is expected to take.
-RUN_TIMEOUT_SECONDS = 150
+#: How long one call may take, in seconds: the 300 a call's loads may take together, the 15 the loader then
+#: gives the driver to stop, and 30 for the command line to start and to save.
+RUN_TIMEOUT_SECONDS = 345
 
 #: The toolset name of a tool in ``hermes tools``: the package's toolset after this prefix.
 TOOLSET_PREFIX = f"{project.PLUGIN_NAME}-"

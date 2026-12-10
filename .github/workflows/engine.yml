@@ -14,9 +14,9 @@ on:
       - src/core/page/**
       - src/core/exec.ts
       - src/core/runner.ts
-      - src/cli/engine.ts
+      - src/cli/**
       - scripts/build.mjs
-      - scripts/check-engine.mjs
+      - scripts/check-*.mjs
       - .github/workflows/engine.yml
   pull_request:
     branches: [main]
@@ -27,9 +27,9 @@ on:
       - src/core/page/**
       - src/core/exec.ts
       - src/core/runner.ts
-      - src/cli/engine.ts
+      - src/cli/**
       - scripts/build.mjs
-      - scripts/check-engine.mjs
+      - scripts/check-*.mjs
       - .github/workflows/engine.yml
   workflow_dispatch:
 
@@ -76,3 +76,5 @@ jobs:
         run: node dist/cli.js engine status --state-dir "$RUNNER_TEMP/state"
       - name: Load pages in the real browser
         run: node scripts/check-engine.mjs --state-dir "$RUNNER_TEMP/state"
+      - name: Check pages with the tools
+        run: node scripts/check-page.mjs --state-dir "$RUNNER_TEMP/state"

@@ -1,4 +1,5 @@
-import { chmod, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises"
+import type { Buffer } from "node:buffer"
+import { chmod, mkdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 import { tempDir, writeReadyEngine } from "../engine/engine.testing"
 import { enginePaths, type EngineRecord } from "../engine/state"
@@ -14,6 +15,8 @@ export const FAKE_BROWSER_VERSION = "1.2.3.4"
 
 /** The variables a shell adds to its own environment, which no caller passed. */
 const SHELL_ADDED = new Set(["PWD", "OLDPWD", "SHLVL", "_"])
+/** What a reply holds in the place of the directory the fake driver host was given as its scratch directory. */
+export const SCRATCH = "{{scratch}}"
 /** How often and how long a test waits for the fake driver to have been started. */
 const POLL_MS = 10
 const POLL_LIMIT_MS = 5_000
@@ -21,7 +24,8 @@ const POLL_LIMIT_MS = 5_000
 /**
  * The fake driver host, in the place of the Node the engine's record names: it ignores the driver's path it is given,
  * records its arguments, working directory, environment and standard input beside itself, counts the call last, and
- * then hangs, fails or prints the reply, as the control files beside it say. It leaves a file in its own TMPDIR.
+ * then hangs, fails or prints the reply, as the control files beside it say. It leaves a file in its own TMPDIR, and
+ * copies the files and links a test left in its `files` directory there; the reply's `SCRATCH` is replaced by TMPDIR.
  */
 const FAKE_HOST_SCRIPT = `#!/bin/sh
 dir=$(dirname "$0")
@@ -30,10 +34,11 @@ pwd -P > "$dir/cwd"
 env > "$dir/env"
 cat > "$dir/stdin"
 : > "$TMPDIR/screenshot.png"
+if [ -d "$dir/files" ]; then cp -RP "$dir/files/." "$TMPDIR/"; fi
 echo call >> "$dir/calls"
 if [ -f "$dir/hang" ]; then exec sleep 30; fi
 if [ -f "$dir/exit-code" ]; then cat "$dir/stderr" >&2; exit "$(cat "$dir/exit-code")"; fi
-cat "$dir/reply"
+sed "s|${SCRATCH}|$TMPDIR|g" "$dir/reply"
 `
 
 /** What a test can tell the fake driver host, and read of what it was called with. */
@@ -44,6 +49,10 @@ export type DriverHost = {
   reply(value: unknown): Promise<void>
   /** Makes the host print a line on standard error and exit with the code. */
   fail(code: number, line: string): Promise<void>
+  /** Makes the host leave a file of that name and content in its scratch directory. */
+  leave(name: string, content: string | Buffer): Promise<void>
+  /** Makes the host leave a link of that name to `target` in its scratch directory. */
+  leaveLink(name: string, target: string): Promise<void>
   /** Makes the host run on until it is stopped. */
   hang(): Promise<void>
   /** How many times the host was started. */
@@ -95,6 +104,14 @@ function driverHost(node: string): DriverHost {
     fail: async (code, line) => {
       await control("exit-code", String(code))
       await control("stderr", `${line}\n`)
+    },
+    leave: async (name, content) => {
+      await mkdir(join(dir, "files"), { recursive: true })
+      await writeFile(join(dir, "files", name), content)
+    },
+    leaveLink: async (name, target) => {
+      await mkdir(join(dir, "files"), { recursive: true })
+      await symlink(target, join(dir, "files", name))
     },
     hang: () => control("hang", ""),
     calls,

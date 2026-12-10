@@ -21,6 +21,8 @@ export type LoadEnv = {
   rule: HostRule
   /** The directory a screenshot is written to; an absolute path. */
   scratchDir: string
+  /** The scripts the request carries, by name, for the steps that name one. */
+  sources: Readonly<Record<string, string>>
   /** The most a page may take to be ready, in milliseconds. */
   pageTimeoutMs: number
   /** The clock, in milliseconds. */
@@ -122,7 +124,12 @@ async function drive(env: LoadEnv, load: DriverLoad, page: Page, watch: Watch): 
     progress.verdict = { outcome: "time_limit", detail: TIME_UP }
   }
   if (progress.verdict.outcome === "loaded") {
-    const stepEnv = { page, scratchDir: env.scratchDir, remaining: () => env.deadline - env.now() }
+    const stepEnv = {
+      page,
+      scratchDir: env.scratchDir,
+      sources: env.sources,
+      remaining: () => env.deadline - env.now(),
+    }
     for (const step of load.steps) {
       progress.steps.push(
         env.now() >= env.deadline ? { ok: false, kind: step.kind, error: TIME_UP } : await runStep(stepEnv, step),

@@ -1,0 +1,79 @@
+/** How `check-page.mjs` calls the built command line, and how it reads the report that comes back. */
+import { execFile } from "node:child_process"
+import { join } from "node:path"
+import { IGNORED } from "./check-page-fixtures.mjs"
+import { ROOT, notRun } from "./check-shared.mjs"
+
+/** The built command line a call runs. */
+export const CLI = join(ROOT, "dist", "cli.js")
+/** The tool a call runs. */
+const TOOL = "webui_page_read"
+/** The viewport of a call that names no other. */
+export const DESKTOP = "1280x800"
+/** The size of a phone's screen, which is a touch viewport once it is written with `-touch`. */
+export const PHONE = "375x812"
+/** The touch viewport. */
+export const TOUCH = `${PHONE}-touch`
+/** The checks a page that ran them all lists, in the order of a report. */
+const CHECKS = ["overflow", "accessibility", "focus", "errors", "requests", "images"]
+
+/** Runs the built command line with the arguments and the text on standard input; gives its exit status with the JSON it printed. */
+export function runCli(args, stdin = "") {
+  return new Promise((resolve, reject) => {
+    const child = execFile(process.execPath, [CLI, ...args], (error, stdout, stderr) => {
+      try {
+        resolve({ status: error?.code ?? 0, json: JSON.parse(stdout) })
+      } catch {
+        reject(error ?? new Error(`The command did not give a JSON result: ${stderr}`))
+      }
+    })
+    child.stdin.on("error", reject)
+    child.stdin.end(stdin)
+  })
+}
+
+/** Calls the command line with one `check` call and the flags after its own; gives its exit status with the JSON it printed. */
+export async function call(dir, pages, viewports, flags = []) {
+  const input = { method: "check", pages, viewports, color_schemes: ["light"], ignore_console: [IGNORED] }
+  const { status, json } = await runCli(
+    ["run", TOOL, "--cwd", ROOT, "--state-dir", dir, ...flags],
+    JSON.stringify(input),
+  )
+  return { status, ...json }
+}
+
+/** The report of the named pages of the server at `origin`, or the end of the run when the engine is not there. */
+export async function reportOf(dir, origin, names, viewports) {
+  const pages = names.map((name) => ({ name, url: `${origin}/${name}` }))
+  const callResult = await call(dir, pages, viewports)
+  const { status, result, error } = callResult
+  if (status !== 0 || result === undefined) throw new Error(`The command failed: ${JSON.stringify(error)}`)
+  const engine = result.not_run.find(({ reason }) => reason === "engine_missing" || reason === "engine_mismatch")
+  if (engine) notRun(`${engine.reason}; run: ${engine.action}`)
+  return result
+}
+
+/** Whether a report lists every check as having run, and no other. */
+export function ranAll(report) {
+  return only(report.checks, CHECKS)
+}
+
+/** The findings of one page at one viewport. */
+export function findingsOf(report, page, viewport = DESKTOP) {
+  return report.findings.filter((finding) => finding.page === page && finding.viewport === viewport)
+}
+
+/** The rules of the findings, sorted. */
+export function rulesOf(findings) {
+  return findings.map(({ rule }) => rule).sort()
+}
+
+/** Whether a finding of the rule, that `matches` where it is given, is among the findings. */
+export function has(findings, rule, matches = () => true) {
+  return findings.some((finding) => finding.rule === rule && matches(finding))
+}
+
+/** Whether the list is exactly the expected values, in order. */
+export function only(list, expected) {
+  return list.length === expected.length && expected.every((value, index) => list[index] === value)
+}

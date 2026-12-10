@@ -2,7 +2,10 @@ import { join } from "node:path"
 import {
   BROWSER_REVISION,
   BROWSER_VERSION,
+  LIBRARY_NAME,
   LIBRARY_VERSION,
+  RULES_NAME,
+  RULES_VERSION,
   ToolError,
   installEngine,
   readEngineState,
@@ -50,7 +53,7 @@ async function install(target: CommandStateDir, io: CommandIo): Promise<number> 
       progress: (line) => io.stderr(`${line}\n`),
     })
     io.stdout(
-      `The engine is ready: playwright-core ${LIBRARY_VERSION} with Chromium headless shell ${BROWSER_VERSION} in ${state.dir}.\n`,
+      `The engine is ready: ${LIBRARY_NAME} ${LIBRARY_VERSION} with Chromium headless shell ${BROWSER_VERSION} and ${RULES_NAME} ${RULES_VERSION} in ${state.dir}.\n`,
     )
     return EXIT_OK
   } catch (error) {
@@ -62,7 +65,9 @@ async function install(target: CommandStateDir, io: CommandIo): Promise<number> 
 function mismatchReason(state: EngineState): string {
   switch (state.reason) {
     case "library":
-      return `found playwright-core ${state.library_version ?? UNKNOWN}; this release pins ${LIBRARY_VERSION}`
+      return `found ${LIBRARY_NAME} ${state.library_version ?? UNKNOWN}; this release pins ${LIBRARY_VERSION}`
+    case "rules":
+      return `found ${RULES_NAME} ${state.rules_version ?? UNKNOWN}; this release pins ${RULES_VERSION}`
     case "browser":
       return `found Chromium headless shell ${state.browser_version ?? UNKNOWN}, revision ${state.browser_revision ?? UNKNOWN}; this release pins ${BROWSER_VERSION}, revision ${BROWSER_REVISION}`
     case "platform":
@@ -70,7 +75,7 @@ function mismatchReason(state: EngineState): string {
     case "node":
       return `the Node it was installed with is gone: ${state.node ?? UNKNOWN}`
     default:
-      return "its record cannot be read"
+      return "its record is not one this release reads"
   }
 }
 
@@ -78,7 +83,7 @@ function statusLines(state: EngineState, target: CommandStateDir): string[] {
   switch (state.status) {
     case "ready":
       return [
-        `engine: ready (playwright-core ${state.library_version ?? UNKNOWN}, Chromium headless shell ${state.browser_version ?? UNKNOWN})`,
+        `engine: ready (${LIBRARY_NAME} ${state.library_version ?? UNKNOWN}, Chromium headless shell ${state.browser_version ?? UNKNOWN}, ${RULES_NAME} ${state.rules_version ?? UNKNOWN})`,
         `directory: ${state.dir}`,
         `node: ${state.node ?? UNKNOWN}`,
       ]
