@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>number ticker</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .ticker {
+        font-variant-numeric: tabular-nums;
+        font-weight: 700;
+      }
+      .wheels {
+        display: inline-flex;
+      }
+      /* A window one line high: one digit of the wheel shows through it. */
+      .window {
+        block-size: 1lh;
+        overflow: hidden;
+      }
+      /*
+       * The ten digits, one to a line: the wheel is as narrow as one of them, so each wraps. It is ten lines high, and
+       * a tenth of its own height is one digit.
+       */
+      .wheel {
+        display: block;
+        translate: 0 calc(var(--digit) * -10%);
+        inline-size: min-content;
+        transition: translate var(--duration) var(--curve-move);
+      }
+      /* Out of sight, and still read by assistive technology. */
+      .spoken {
+        position: absolute;
+        clip-path: inset(50%);
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        white-space: nowrap;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .wheel {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="number ticker" data-trigger="press" data-moves="translate">
+        <h1 data-read>The fish quay</h1>
+        <button type="button" data-control data-read>Land a pallet of 15 crates</button>
+        <p role="status" data-read>
+          Crates on the quay
+          <span class="ticker">
+            <span class="spoken">128</span>
+            <span class="wheels" aria-hidden="true">
+              <span class="window"><span class="wheel" style="--digit: 1" data-watch>0 1 2 3 4 5 6 7 8 9</span></span>
+              <span class="window"><span class="wheel" style="--digit: 2" data-watch>0 1 2 3 4 5 6 7 8 9</span></span>
+              <span class="window"><span class="wheel" style="--digit: 8" data-watch>0 1 2 3 4 5 6 7 8 9</span></span>
+            </span>
+          </span>
+        </p>
+      </section>
+    </main>
+    <script>
+      const spoken = document.querySelector(".spoken")
+      const wheels = [...document.querySelectorAll(".wheel")]
+      /* The crates of one pallet, and the most the wheels can show. */
+      const pallet = 15
+      const most = 10 ** wheels.length - 1
+      const first = Number(spoken.textContent)
+      document.querySelector("button").addEventListener("click", () => {
+        const now = Number(spoken.textContent)
+        const crates = now + pallet > most ? first : now + pallet
+        spoken.textContent = crates
+        /* A wheel whose digit stays is given the value it has, and does not move. */
+        const digits = String(crates).padStart(wheels.length, "0")
+        wheels.forEach((wheel, place) => wheel.style.setProperty("--digit", digits[place]))
+      })
+    </script>
+  </body>
+</html>

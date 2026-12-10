@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>svg stroke draw</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .map {
+        margin: 1rem 0;
+      }
+      .map svg {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      .map path {
+        fill: none;
+        stroke: #17324d;
+        stroke-width: 3;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      /*
+       * Every stroke counts as one unit long (pathLength), whatever its real length: a dash of one covers it, and an
+       * offset of one moves the dash off it. One rule then draws them all. The gap is longer than the stroke, so that
+       * no second dash begins at its end: a round cap would show there as a dot before the stroke is drawn. A stroke
+       * is a path with one start: the dashes begin again at every start within a path, and its parts would be drawn
+       * all at once.
+       */
+      .armed .map path {
+        stroke-dasharray: 1 2;
+        stroke-dashoffset: 1;
+      }
+      /* A stroke waits for the ones before it. */
+      .armed .map.shown path {
+        stroke-dashoffset: 0;
+        transition: stroke-dashoffset var(--duration) var(--curve-move);
+        transition-delay: calc(var(--place) * var(--duration));
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .armed .map path {
+          stroke-dashoffset: 0;
+        }
+        .armed .map.shown path {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="filler"><p>Scroll down.</p></div>
+      <section data-entry="svg stroke draw" data-trigger="enter" data-moves="stroke-dashoffset">
+        <h1>The harbor</h1>
+        <figure class="map">
+          <svg
+            viewBox="0 0 320 170"
+            role="img"
+            aria-label="Map of the harbor: the shore, the fish quay, the pier, the breakwater with its light, and a boat at anchor"
+          >
+            <path d="M10 130 C60 118 90 140 140 128 S250 112 310 124" pathLength="1" style="--place: 0" data-watch />
+            <path d="M60 126 V92 H112 V130" pathLength="1" style="--place: 1" data-watch />
+            <path d="M150 127 V84 H140 H160" pathLength="1" style="--place: 2" data-watch />
+            <path d="M310 70 C270 74 230 66 204 44" pathLength="1" style="--place: 3" data-watch />
+            <path d="M204 44 V20 H198 H210" pathLength="1" style="--place: 4" data-watch />
+            <path d="M248 76 V96 H228 L234 108 H262 L268 96 H248" pathLength="1" style="--place: 5" data-watch />
+          </svg>
+          <figcaption>
+            The fish quay and the pier stand on the shore, the breakwater with its light closes the harbor from the
+            east, and boats anchor between them.
+          </figcaption>
+        </figure>
+      </section>
+      <div class="filler"></div>
+    </main>
+    <script>
+      const seen = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue
+          entry.target.classList.add("shown")
+          seen.unobserve(entry.target)
+        }
+      })
+      for (const map of document.querySelectorAll(".map")) seen.observe(map)
+      document.documentElement.classList.add("armed")
+    </script>
+  </body>
+</html>

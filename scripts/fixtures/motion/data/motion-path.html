@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>motion path</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .map {
+        margin: 1rem 0;
+      }
+      .map svg {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      .map .land {
+        fill: #dcdcdc;
+        stroke: #767676;
+      }
+      .map .route {
+        fill: none;
+        stroke: #2457c5;
+        stroke-width: 2;
+        stroke-dasharray: 6 6;
+      }
+      .map .buoy {
+        fill: #b3261e;
+      }
+      /*
+       * The ferry is drawn about its own origin, with its bow along the x axis: the origin is the point that rides
+       * the path, and the x axis is what turns with it. The path is the route's own data.
+       */
+      .ferry {
+        --passage: 1.5s;
+        fill: #17324d;
+        offset-path: path("M40 150 C100 150 90 60 160 70 S240 130 290 40");
+        offset-rotate: auto;
+      }
+      @keyframes sail {
+        from {
+          offset-distance: 0%;
+        }
+      }
+      .ferry.sailed {
+        offset-distance: 100%;
+        animation: sail var(--passage) var(--curve-move);
+      }
+      /* Where a mark cannot follow a path, a transform puts it at the route's first point, and at its last once it has sailed. */
+      @supports not (offset-path: path("M0 0")) {
+        .ferry {
+          transform: translate(40px, 150px);
+        }
+        .ferry.sailed {
+          transform: translate(290px, 40px);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .ferry.sailed {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="motion path" data-trigger="press" data-moves="offset-distance">
+        <h1 data-read>The ferry's channel</h1>
+        <button type="button" data-control data-read>Send the ferry out</button>
+        <p role="status" data-read>The ferry is at the quay.</p>
+        <figure class="map" data-read>
+          <svg
+            viewBox="0 0 320 180"
+            role="img"
+            aria-label="Map of the channel: from the quay it bends north round a sandbank, then south round a shoal, and ends at the outer buoy"
+          >
+            <path class="land" d="M0 136 H40 V164 H0 Z" />
+            <ellipse class="land" cx="170" cy="118" rx="40" ry="14" />
+            <ellipse class="land" cx="214" cy="40" rx="30" ry="10" />
+            <path class="route" d="M40 150 C100 150 90 60 160 70 S240 130 290 40" />
+            <circle class="buoy" cx="290" cy="40" r="5" />
+            <path class="ferry" d="M-10 -5 H2 L10 0 L2 5 H-10 Z" data-watch />
+          </svg>
+          <figcaption>
+            The channel leaves the quay to the east, bends north round the sandbank and south round the shoal, and ends
+            at the outer buoy.
+          </figcaption>
+        </figure>
+      </section>
+    </main>
+    <script>
+      const ferry = document.querySelector(".ferry")
+      const said = document.querySelector("[role=status]")
+      document.querySelector("button").addEventListener("click", () => {
+        /* A passage that is sailed again starts again: the class comes off, a value of the layout is read, and it goes on. */
+        ferry.classList.remove("sailed")
+        void ferry.getBBox()
+        ferry.classList.add("sailed")
+        said.textContent = "The ferry has left for the outer buoy."
+      })
+    </script>
+  </body>
+</html>
