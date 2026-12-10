@@ -101,8 +101,12 @@ What holds for all of them:
     `interpolate-size: allow-keywords` on the root lets a height go to
     `auto`. `::details-content` has no height, clips, and has a transition
     of `height` and of `content-visibility` with `allow-discrete`. With
-    `[open]` its height is `auto`. Without either feature the panel opens at
-    once.
+    `[open]` its height is `auto`. Without `interpolate-size`, the panel is a
+    grid whose row goes from `0fr` to `1fr`: the panel clips, and its child
+    may shrink to nothing. Without `::details-content` the panel opens at
+    once. No script can wait for this panel: its transition is not among the
+    animations a script can ask for, and no event of it reaches the
+    `details`.
   - Reduced: it opens at once.
 - **chevron turn**（矢印の回転）. The small arrow beside a heading that opens a
   panel turns to point the other way as the panel opens, and back as it
@@ -120,8 +124,11 @@ What holds for all of them:
   - Tell: the others give way as it grows. An item that fades in over a gap
     already made is a **fade slide**.
   - Build: every item is a grid of one row, with a transition of
-    `grid-template-rows` and `opacity`, and its child clips and may shrink
-    to nothing. A new item carries a class that only the script gives, and
+    `grid-template-rows` and `opacity`. The item clips, and its child may
+    shrink to nothing (`min-height`). Between nothing and the whole, the row
+    is shorter than its grid: at a half the grid has half the height and the
+    row a quarter, so a child that clips shows less than the item has room
+    for. A new item carries a class that only the script gives, and
     `@starting-style` for that class has a row of `0fr` and no `opacity`.
   - Reduced: the item is there at once.
 - **list trim collapse**（リスト項目の削除）. An item fades and closes up, the

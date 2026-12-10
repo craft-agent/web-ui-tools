@@ -14,6 +14,7 @@
       .boats li {
         display: grid;
         grid-template-rows: 1fr;
+        overflow: clip;
         transition:
           grid-template-rows var(--duration) var(--curve-move),
           opacity var(--duration) var(--curve-leave);
@@ -22,9 +23,10 @@
         grid-template-rows: 0fr;
         opacity: 0;
       }
+      /* The row may shrink to nothing. The item clips, and not its child: between nothing and the whole the row is
+         shorter than the item, and a child that clipped would show less than the item has room for. */
       .boats li > div {
         min-height: 0;
-        overflow: hidden;
       }
       .boats .card {
         display: flex;
