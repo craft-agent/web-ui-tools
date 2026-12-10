@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>button press</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .book {
+        --pressed: 0.97;
+        border: 0;
+        border-radius: 6px;
+        background: #17324d;
+        padding: 0.75rem 1.5rem;
+        color: #fff;
+        font: inherit;
+        transition:
+          scale var(--duration-short) var(--curve),
+          background-color var(--duration-short) var(--curve);
+      }
+      .book:active {
+        scale: var(--pressed);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .book:active {
+          scale: none;
+          background-color: #3d6a94;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="button press" data-trigger="press" data-moves="scale">
+        <p>The east quay has six berths free tonight.</p>
+        <p><button type="button" class="book" data-watch>Book a berth</button></p>
+      </section>
+    </main>
+  </body>
+</html>

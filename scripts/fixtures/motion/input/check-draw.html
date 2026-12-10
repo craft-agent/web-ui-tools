@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>check draw</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .tick {
+        display: inline-flex;
+        position: relative;
+        align-items: center;
+        gap: 0.75rem;
+        margin-block: 1.5rem;
+      }
+      /* The real checkbox lies over the whole label, unseen: a press, a finger and a screen reader find it there. */
+      .tick input {
+        position: absolute;
+        opacity: 0;
+        inset: 0;
+        margin: 0;
+        width: 100%;
+        height: 100%;
+      }
+      .box {
+        border: 2px solid #17324d;
+        border-radius: 4px;
+        background: #fff;
+        width: 1.25rem;
+        height: 1.25rem;
+        transition: background-color var(--duration-short) var(--curve);
+      }
+      /*
+       * The path counts as one unit long (pathLength), whatever its real length: a dash of one covers it, and an
+       * offset of one moves the dash off it.
+       */
+      .mark {
+        fill: none;
+        stroke: #fff;
+        stroke-dasharray: 1;
+        stroke-dashoffset: 1;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 3;
+        transition: stroke-dashoffset var(--duration) var(--curve);
+      }
+      .tick input:checked + .box {
+        background: #17324d;
+      }
+      .tick input:checked + .box .mark {
+        stroke-dashoffset: 0;
+      }
+      .tick input:focus-visible + .box {
+        outline: 2px solid #17324d;
+        outline-offset: 2px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .mark {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="check draw" data-trigger="press" data-moves="stroke-dashoffset">
+        <label class="tick" data-control>
+          <input type="checkbox" />
+          <svg class="box" viewBox="0 0 24 24" aria-hidden="true">
+            <path class="mark" d="M5 12.5 10 17.5 19 7" pathLength="1" data-watch />
+          </svg>
+          <span data-read>The lifejackets are on board</span>
+        </label>
+      </section>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>switch</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .switch {
+        display: inline-flex;
+        position: relative;
+        align-items: center;
+        gap: 0.75rem;
+        margin-block: 1.5rem;
+      }
+      /* The real checkbox lies over the whole label, unseen: a press, a finger and a screen reader find it there. */
+      .switch input {
+        position: absolute;
+        opacity: 0;
+        inset: 0;
+        margin: 0;
+        width: 100%;
+        height: 100%;
+      }
+      /* Two thumbs wide inside its padding, so the thumb's own width is the way to the other end. */
+      .track {
+        --thumb: 1.25rem;
+        border-radius: 999px;
+        background: #767676;
+        padding: 0.125rem;
+        width: calc(var(--thumb) * 2);
+        transition: background-color var(--duration-short) var(--curve);
+      }
+      .thumb {
+        display: block;
+        border-radius: 50%;
+        background: #fff;
+        width: var(--thumb);
+        height: var(--thumb);
+        transition: translate var(--duration-short) var(--curve);
+      }
+      .switch input:checked + .track {
+        background: #17324d;
+      }
+      .switch input:checked + .track .thumb {
+        translate: 100%;
+      }
+      .switch input:focus-visible + .track {
+        outline: 2px solid #17324d;
+        outline-offset: 2px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .thumb {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="switch" data-trigger="press" data-moves="translate">
+        <label class="switch" data-control>
+          <input type="checkbox" role="switch" />
+          <span class="track"><span class="thumb" data-watch></span></span>
+          <span data-read>Harbor lights</span>
+        </label>
+      </section>
+    </main>
+  </body>
+</html>
