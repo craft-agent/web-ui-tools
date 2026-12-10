@@ -37,6 +37,9 @@ config_schema:
   output_dir:
     type: str
     description: Where the tools that save put their files; default ~/Downloads/web-ui-tools.
+  image_dirs:
+    type: list
+    description: "The directories a call may read images from besides the working directory and the output directory, at most 20 absolute paths."
   page_hosts:
     type: list
     description: "The hosts a call may load, at most 50: host names, *. patterns, addresses and address ranges. Replaces the default, the local machine."
