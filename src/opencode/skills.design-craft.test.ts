@@ -18,10 +18,18 @@ const MOODS_HEADING = "The moods"
 const WORKED_DIRECTION_HEADING = "A worked direction"
 /** The header cell of the mood table's name column: the row it sits in lists no mood. */
 const MOOD_COLUMN_HEADER = "Mood"
-/** The point between two signs: a top-level list item that opens with a bold name. */
-const SIGN_START = /^(?=- \*\*)/m
-/** A label of a sign, a nested list item such as `  - Costs:`; the label is captured. */
-const SIGN_LABEL = /^ {2}- ([A-Z][a-z ]+):/gm
+/** What opens the first label of every entry of the profile: what the preference buys. */
+const PROFILE_BUYS = "Buys"
+/** The one label an entry of the profile may add: what is checked on the screen whatever the entry says. */
+const PROFILE_CHECK = "Check"
+/** The sections of the profile that hold no entry: when it applies, and its sources. */
+const PROFILE_SECTIONS_WITHOUT_ENTRIES = ["When it applies", "Sources"]
+/** How an entry opens: a top-level list item with a bold name. */
+const ENTRY_OPENING = "- **"
+/** The point between two entries, of the signs or of the profile. */
+const ENTRY_START = /^(?=- \*\*)/m
+/** A label of an entry, a nested list item such as `  - Costs:`; the label is captured. */
+const ENTRY_LABEL = /^ {2}- ([A-Z][a-z ]+):/gm
 /** A row of the mood table, whose first cell is captured as the mood's name. */
 const MOOD_ROW = /^\| ([A-Z][A-Za-z ]+?) +\|/gm
 /** A label of a mood, a list item such as `- **Watch**:`; the label is captured. */
@@ -47,24 +55,49 @@ function sectionsOf(markdown: string, level: number): { heading: string; text: s
 /** The labels a text gives, in order, by the pattern that finds one. */
 const labelsOf = (text: string, pattern: RegExp) => [...text.matchAll(pattern)].map((match) => match[1]!)
 
+/** The entries of some sections, each from its bold name to the entry that follows. */
+const entriesOf = (sections: { text: string }[]) =>
+  sections.flatMap(({ text }) => text.split(ENTRY_START).filter((entry) => entry.startsWith(ENTRY_OPENING)))
+
+/** The first line of an entry, which names it. */
+const nameOf = (entry: string) => entry.split("\n")[0]
+
 describe("the signs", () => {
   const groups = sectionsOf(reference("signs.md"), 2)
-  const signs = groups
-    .slice(
+  const signs = entriesOf(
+    groups.slice(
       0,
       groups.findIndex(({ heading }) => heading === AFTER_THE_SIGNS),
-    )
-    .flatMap(({ text }) => text.split(SIGN_START).filter((entry) => entry.startsWith("- **")))
+    ),
+  )
 
   test("are there, in their groups", () => {
     expect(signs.length).toBeGreaterThan(0)
   })
 
   test("each say what the sign costs, its correction and when it is fixed", () => {
-    const incomplete = signs
-      .filter((sign) => labelsOf(sign, SIGN_LABEL).join() !== SIGN_PARTS.join())
-      .map((sign) => sign.split("\n")[0])
+    const incomplete = signs.filter((sign) => labelsOf(sign, ENTRY_LABEL).join() !== SIGN_PARTS.join()).map(nameOf)
     expect(incomplete).toEqual([])
+  })
+})
+
+describe("the profile", () => {
+  const sections = sectionsOf(reference("profile-quiet.md"), 2)
+  const entries = entriesOf(sections.filter(({ heading }) => !PROFILE_SECTIONS_WITHOUT_ENTRIES.includes(heading)))
+
+  test("has the sections that say when it applies and what it took from elsewhere", () => {
+    expect(sections.map(({ heading }) => heading)).toEqual(expect.arrayContaining(PROFILE_SECTIONS_WITHOUT_ENTRIES))
+    expect(entries.length).toBeGreaterThan(0)
+  })
+
+  test("says of every entry what it buys, and after that only what is checked", () => {
+    const unmarked = entries
+      .filter((entry) => {
+        const [first, ...rest] = labelsOf(entry, ENTRY_LABEL)
+        return first !== PROFILE_BUYS || rest.length > 1 || rest.some((label) => label !== PROFILE_CHECK)
+      })
+      .map(nameOf)
+    expect(unmarked).toEqual([])
   })
 })
 
