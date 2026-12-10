@@ -42,7 +42,16 @@ export {
   type EngineState,
 } from "./engine/state"
 export { isWithin, isWithinPlanned } from "./paths"
-export { IMAGE_DIRS_OPTION, MAX_IMAGE_DIRS, requireReadableDir } from "./readable"
+export { IMAGE_DIRS_OPTION, MAX_IMAGE_DIRS, requireReadableDir, type ReadableContext } from "./readable"
+export { MAX_IMAGE_BYTES, readImageFile, type FileFailure, type ImageFile } from "./image/file"
+export {
+  IMAGE_TYPES,
+  ImageKindError,
+  readImageKind,
+  type ImageFault,
+  type ImageKind,
+  type ImageType,
+} from "./image/kind"
 export {
   DEFAULT_PAGE_HOSTS,
   MAX_PAGE_HOSTS,

@@ -11,7 +11,7 @@ export const IMAGE_DIRS_OPTION = "image_dirs"
 export const MAX_IMAGE_DIRS = 20
 
 /** The parts of the call's context that the rule reads. */
-type ReadableContext = Pick<ToolContext, "cwd" | "ownDir" | "stateDir" | "outputDir" | "options">
+export type ReadableContext = Pick<ToolContext, "cwd" | "ownDir" | "stateDir" | "outputDir" | "options">
 
 /** Builds the refusal of a directory outside the rule, which holds no path and does not say whether the directory exists. */
 function outside(): ToolError {
