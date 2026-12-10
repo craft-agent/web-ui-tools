@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>image fade-in</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .picture {
+        margin: 1rem 0;
+      }
+      .picture .frame {
+        background: #dfe6ec;
+      }
+      .picture img {
+        display: block;
+        max-width: 100%;
+        height: auto;
+      }
+      .armed .picture img {
+        opacity: 0;
+      }
+      .armed .picture img.loaded {
+        opacity: 1;
+        transition: opacity var(--duration) var(--curve);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="image fade-in" data-trigger="load" data-moves="opacity">
+        <h1 data-read>The harbor at dawn</h1>
+        <figure class="picture">
+          <div class="frame">
+            <img
+              src="picture.svg"
+              width="640"
+              height="360"
+              loading="lazy"
+              alt="A sailing boat on calm water, with the sun low over the sea."
+              data-watch
+              data-read
+            />
+          </div>
+          <figcaption data-read>The first boat out, a little after six.</figcaption>
+        </figure>
+      </section>
+    </main>
+    <script>
+      for (const image of document.querySelectorAll(".picture img")) {
+        const show = () => image.classList.add("loaded")
+        if (image.complete) show()
+        else for (const end of ["load", "error"]) image.addEventListener(end, show, { once: true })
+      }
+      document.documentElement.classList.add("armed")
+    </script>
+  </body>
+</html>

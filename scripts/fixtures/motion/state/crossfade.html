@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>crossfade</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .tides {
+        margin-block: 1rem;
+      }
+      .tides p {
+        margin: 0;
+      }
+      .armed .tides {
+        display: grid;
+      }
+      .armed .tides > * {
+        grid-area: 1 / 1;
+        visibility: hidden;
+        opacity: 0;
+        transition:
+          opacity var(--duration) var(--curve-move),
+          visibility 0s var(--duration);
+      }
+      .armed .tides > .current {
+        visibility: visible;
+        opacity: 1;
+        transition-delay: 0s;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="crossfade" data-trigger="press" data-moves="opacity">
+        <h1 data-read>High water</h1>
+        <button type="button" aria-pressed="false" data-control data-read>Tomorrow</button>
+        <div class="tides">
+          <p class="card current" data-watch data-read>Today the water is high at ten past six, morning and evening.</p>
+          <p class="card" data-watch data-read>Tomorrow the water is high at seven, morning and evening.</p>
+        </div>
+      </section>
+    </main>
+    <script>
+      const button = document.querySelector("[aria-pressed]")
+      const [today, tomorrow] = document.querySelectorAll(".tides > *")
+      button.addEventListener("click", () => {
+        const pressed = button.getAttribute("aria-pressed") !== "true"
+        button.setAttribute("aria-pressed", String(pressed))
+        today.classList.toggle("current", !pressed)
+        tomorrow.classList.toggle("current", pressed)
+      })
+      document.documentElement.classList.add("armed")
+    </script>
+  </body>
+</html>

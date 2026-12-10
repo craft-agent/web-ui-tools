@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>pop scale</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .about {
+        --small: 0.9;
+        transform-origin: top left;
+        max-width: 20rem;
+        transition:
+          opacity var(--duration-short) var(--curve),
+          scale var(--duration-short) var(--curve),
+          display var(--duration-short) allow-discrete;
+      }
+      @starting-style {
+        .about {
+          opacity: 0;
+          scale: var(--small);
+        }
+      }
+      .about[hidden] {
+        opacity: 0;
+        scale: var(--small);
+        transition-timing-function: var(--curve-leave);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .about[hidden] {
+          scale: none;
+        }
+        @starting-style {
+          .about {
+            scale: none;
+          }
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="pop scale" data-trigger="press" data-moves="opacity scale">
+        <h1 data-read>Berths</h1>
+        <button type="button" aria-expanded="true" aria-controls="berth" data-control data-read>About berth 12</button>
+        <p class="about card" id="berth" data-watch data-read>
+          Berth 12 takes boats up to nine metres, and has water and power.
+        </p>
+      </section>
+    </main>
+    <script>
+      const button = document.querySelector("[aria-controls]")
+      const about = document.getElementById("berth")
+      const show = (open) => {
+        about.hidden = !open
+        button.setAttribute("aria-expanded", String(open))
+      }
+      show(false)
+      button.addEventListener("click", () => show(about.hidden))
+    </script>
+  </body>
+</html>
