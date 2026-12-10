@@ -32,6 +32,19 @@ proposed.
 
 [`conventions.md`](conventions.md) has the rules each step follows.
 
+A skill an agent follows with or without the tools belongs to no toolset. It
+is a folder `skills/<prefix>-<name>/` with `SKILL.md` and, where it needs
+them, references in `references/`. Its frontmatter has no `metadata`, so
+every harness registers it whatever tools are on. It links only to files of
+its own folder, names a tool by its ID where a step can use one and says what
+to do without it, and credits what it takes from elsewhere in a section of
+sources at the end of the file that uses it. The tests in
+`src/opencode/skills.shipped.test.ts` hold every skill to its name, its
+description, its links and the names no skill may hold, and a test of its
+own can hold a reference to its shape, as
+`src/opencode/skills.design-craft.test.ts` does. List the skill in the
+README's [Tools and skills](../README.md#tools-and-skills).
+
 A package declares each option as `text`, `boolean`, `number`, `list`, `path`
 or `paths`, or as an object with `type` and optional bounds. For example, in
 `src/project.ts`:
@@ -152,9 +165,11 @@ A change to what an OCR program is handed, to how its output is read or to
 - `engine/` — the lockfile `engine install` installs that library from;
   `pnpm run engine:lock` rewrites it when the pin moves.
 - `src/hermes/`, `plugin.yaml` and `__init__.py` — the Hermes plugin.
-- `skills/` — one skill per toolset, `skills/<name>/SKILL.md`, which every
-  harness that takes skills loads from the package or plugin root; the native
-  plugins load only those of the toolsets that are on.
+- `skills/` — one skill per toolset, and the skills that belong to none,
+  each `skills/<name>/SKILL.md` with its references beside it. Every harness
+  that takes skills loads them from the package or plugin root. The native
+  plugins load a skill of a toolset only while that toolset is on, and a
+  skill of none always.
 - `docs/` — the tool conventions and the pages the README links to.
 - `.claude-plugin/`, `.codex-plugin/`, `.agents/plugins/`, `.mcp.json`,
   `.antigravity-plugin/` and `mcp_config.json` — the plugin manifests of the
