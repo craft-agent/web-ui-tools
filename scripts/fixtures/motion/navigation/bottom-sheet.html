@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>bottom sheet</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      /*
+       * The panel stands on the bottom edge, as tall as what it holds. Closed, it is down by its own height: that
+       * is where it leaves to, and the transition of `display` and of `overlay` keeps it over the page until it is
+       * there. The `opacity` in the list is what the reduced form changes.
+       */
+      .sheet {
+        position: fixed;
+        inset: auto 0 0;
+        translate: 0 100%;
+        box-sizing: border-box;
+        margin: 0 auto;
+        border: 0;
+        border-radius: 12px 12px 0 0;
+        padding: 1.5rem;
+        width: 100%;
+        max-width: 32rem;
+        transition:
+          translate var(--duration-short) var(--curve-leave),
+          opacity var(--duration-short) var(--curve-leave),
+          display var(--duration-short) allow-discrete,
+          overlay var(--duration-short) allow-discrete;
+      }
+      .sheet[open] {
+        translate: none;
+        transition-duration: var(--duration);
+        transition-timing-function: var(--curve);
+      }
+      .sheet::backdrop {
+        background-color: rgb(0 0 0 / 0);
+        transition:
+          background-color var(--duration-short) var(--curve-leave),
+          display var(--duration-short) allow-discrete,
+          overlay var(--duration-short) allow-discrete;
+      }
+      .sheet[open]::backdrop {
+        background-color: rgb(0 0 0 / 0.4);
+        transition-duration: var(--duration);
+        transition-timing-function: var(--curve);
+      }
+      @starting-style {
+        .sheet[open] {
+          translate: 0 100%;
+        }
+        .sheet[open]::backdrop {
+          background-color: rgb(0 0 0 / 0);
+        }
+      }
+      .sheet form {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+      }
+      .sheet h2 {
+        margin: 0;
+        width: 100%;
+      }
+      /* It stays where it is and fades. */
+      @media (prefers-reduced-motion: reduce) {
+        .sheet {
+          translate: none;
+          opacity: 0;
+        }
+        .sheet[open] {
+          opacity: 1;
+        }
+        @starting-style {
+          .sheet[open] {
+            translate: none;
+            opacity: 0;
+          }
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="bottom sheet" data-trigger="press" data-moves="translate" data-frame="viewport">
+        <h1 data-read>Bread stall</h1>
+        <p data-read>The loaves come out of the oven at seven, and are gone by noon.</p>
+        <p><button type="button" class="open" aria-haspopup="dialog" data-control hidden>Keep a loaf for me</button></p>
+        <p class="said" role="status"></p>
+        <!-- `closedby` lets a press on the dimmed page close it, where the browser knows the attribute. -->
+        <dialog class="sheet" aria-labelledby="sheet-title" closedby="any" data-watch>
+          <form method="dialog">
+            <h2 id="sheet-title">When will you come for it?</h2>
+            <button value="eight">At eight</button>
+            <button value="ten">At ten</button>
+            <button value="noon">At noon</button>
+            <button>Not today</button>
+          </form>
+        </dialog>
+      </section>
+    </main>
+    <script>
+      const open = document.querySelector(".open")
+      const sheet = document.querySelector(".sheet")
+      const said = document.querySelector(".said")
+      /* Shown as a modal, the dialog takes the focus, closes on Escape and gives the focus back to the button. */
+      open.addEventListener("click", () => {
+        sheet.returnValue = ""
+        sheet.showModal()
+      })
+      sheet.addEventListener("close", () => {
+        if (sheet.returnValue !== "") said.textContent = `A loaf is kept for you until ${sheet.returnValue}.`
+      })
+      open.hidden = false
+    </script>
+  </body>
+</html>

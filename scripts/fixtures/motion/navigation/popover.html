@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>popover</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      /*
+       * Closed, the panel is clear and a little small. That is the state it leaves to, and the transition of
+       * `display` and of `overlay` keeps it shown, and over the page, until it has got there. Where nothing below
+       * places it, it stands where the browser puts a popover: in the middle of the view.
+       */
+      .fares {
+        --small: 0.9;
+        opacity: 0;
+        scale: var(--small);
+        border: 1px solid #c8c8c8;
+        border-radius: 8px;
+        padding: 1rem;
+        max-width: 18rem;
+        transition:
+          opacity var(--duration-short) var(--curve-leave),
+          scale var(--duration-short) var(--curve-leave),
+          display var(--duration-short) allow-discrete,
+          overlay var(--duration-short) allow-discrete;
+      }
+      .fares:popover-open {
+        opacity: 1;
+        scale: 1;
+        transition-timing-function: var(--curve);
+      }
+      @starting-style {
+        .fares:popover-open {
+          opacity: 0;
+          scale: var(--small);
+        }
+      }
+      .fares p {
+        margin: 0;
+      }
+      /* Where the browser can tie it to the button, it hangs under the button's left end, and grows from there. */
+      @supports (position-area: bottom) {
+        .opener {
+          anchor-name: --fares;
+        }
+        .fares {
+          position-anchor: --fares;
+          position-area: bottom span-right;
+          transform-origin: top left;
+          margin: 0.5rem 0 0;
+        }
+      }
+      /* The fade with no growth. */
+      @media (prefers-reduced-motion: reduce) {
+        .fares {
+          --small: 1;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="popover" data-trigger="press" data-moves="opacity scale">
+        <h1 data-read>Ferry to the island</h1>
+        <p data-read>The next ferry leaves pier two at nine.</p>
+        <!-- No script: the button names the panel it opens, and the browser tells the reader whether it is open. -->
+        <button type="button" class="opener" popovertarget="fares" data-control data-read>Fares</button>
+        <div class="fares" id="fares" popover data-watch>
+          <p>Four coins for the crossing, two for a child. A bicycle travels free.</p>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
