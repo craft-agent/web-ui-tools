@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>chart draw</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .chart {
+        margin: 1rem 0;
+      }
+      .chart svg {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      .chart .axis {
+        fill: none;
+        stroke: #767676;
+      }
+      .chart text {
+        fill: #555;
+        font-size: 10px;
+        text-anchor: middle;
+      }
+      .chart .line {
+        fill: none;
+        stroke: #2457c5;
+        stroke-width: 3;
+        stroke-linejoin: round;
+      }
+      /*
+       * The line counts as one unit long (pathLength), whatever its real length: a dash of one covers it, and an
+       * offset of one moves the dash off it.
+       */
+      .armed .chart .line {
+        stroke-dasharray: 1;
+        stroke-dashoffset: 1;
+      }
+      .armed .chart.shown .line {
+        stroke-dashoffset: 0;
+        transition: stroke-dashoffset var(--duration-long) var(--curve-move);
+      }
+      .chart table {
+        margin-block-start: 1rem;
+        border-collapse: collapse;
+      }
+      .chart :is(th, td) {
+        border-bottom: 1px solid #c8c8c8;
+        padding: 0.25rem 0.75rem;
+        text-align: start;
+      }
+      .chart td {
+        font-variant-numeric: tabular-nums;
+        text-align: end;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .armed .chart .line {
+          stroke-dashoffset: 0;
+        }
+        .armed .chart.shown .line {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="filler"><p>Scroll down.</p></div>
+      <section data-entry="chart draw" data-trigger="enter" data-moves="stroke-dashoffset">
+        <h1>Tons landed each month</h1>
+        <div class="chart">
+          <svg
+            viewBox="0 0 320 170"
+            role="img"
+            aria-label="Line chart of the tons landed each month, January to June: from 12 up to 31"
+          >
+            <path class="axis" d="M30 20 V140 H300" />
+            <text x="30" y="156">Jan</text>
+            <text x="82" y="156">Feb</text>
+            <text x="134" y="156">Mar</text>
+            <text x="186" y="156">Apr</text>
+            <text x="238" y="156">May</text>
+            <text x="290" y="156">Jun</text>
+            <text x="16" y="143">0</text>
+            <text x="16" y="23">40</text>
+            <path class="line" d="M30 104 L82 86 L134 95 L186 68 L238 53 L290 47" pathLength="1" data-watch />
+          </svg>
+          <table>
+            <caption>
+              The figures of the chart
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Month</th>
+                <th scope="col">Tons</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">January</th>
+                <td>12</td>
+              </tr>
+              <tr>
+                <th scope="row">February</th>
+                <td>18</td>
+              </tr>
+              <tr>
+                <th scope="row">March</th>
+                <td>15</td>
+              </tr>
+              <tr>
+                <th scope="row">April</th>
+                <td>24</td>
+              </tr>
+              <tr>
+                <th scope="row">May</th>
+                <td>29</td>
+              </tr>
+              <tr>
+                <th scope="row">June</th>
+                <td>31</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <div class="filler"></div>
+    </main>
+    <script>
+      const seen = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue
+          entry.target.classList.add("shown")
+          seen.unobserve(entry.target)
+        }
+      })
+      for (const chart of document.querySelectorAll(".chart")) seen.observe(chart)
+      document.documentElement.classList.add("armed")
+    </script>
+  </body>
+</html>

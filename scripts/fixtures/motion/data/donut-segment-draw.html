@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>donut segment draw</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .donut {
+        display: flex;
+        align-items: center;
+        gap: 1.5rem;
+        margin: 1rem 0;
+      }
+      /* A circle starts at three o'clock: the drawing is turned a quarter back, so that the shares start at the top. */
+      .donut svg {
+        flex: none;
+        rotate: -0.25turn;
+        width: 10rem;
+        height: 10rem;
+      }
+      /*
+       * The ring counts as a hundred long (pathLength). A segment is one dash as long as its share, then a gap as
+       * long as the ring, and the dashes begin where the shares before it end.
+       */
+      .donut circle {
+        fill: none;
+        stroke: var(--ink);
+        stroke-width: 6;
+        stroke-dasharray: var(--share) 100;
+        stroke-dashoffset: calc(0 - var(--start));
+      }
+      .armed .donut circle {
+        stroke-dasharray: 0 100;
+      }
+      /* Each segment waits for the ones before it, and all take the same time. */
+      .armed .donut.shown circle {
+        stroke-dasharray: var(--share) 100;
+        transition: stroke-dasharray var(--duration) linear;
+        transition-delay: calc(var(--place) * var(--duration));
+      }
+      .donut ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .donut li::before {
+        display: inline-block;
+        margin-inline-end: 0.5rem;
+        background: var(--ink);
+        width: 0.75rem;
+        height: 0.75rem;
+        content: "";
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .armed .donut circle {
+          stroke-dasharray: var(--share) 100;
+        }
+        .armed .donut.shown circle {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="filler"><p>Scroll down.</p></div>
+      <section data-entry="donut segment draw" data-trigger="enter" data-moves="stroke-dasharray">
+        <h1>What was landed this week</h1>
+        <div class="donut">
+          <svg viewBox="0 0 36 36" role="img" aria-label="Donut chart of this week's landings, by kind of fish">
+            <circle
+              cx="18"
+              cy="18"
+              r="14"
+              pathLength="100"
+              style="--share: 40; --start: 0; --place: 0; --ink: #17324d"
+              data-watch
+            />
+            <circle
+              cx="18"
+              cy="18"
+              r="14"
+              pathLength="100"
+              style="--share: 25; --start: 40; --place: 1; --ink: #2457c5"
+              data-watch
+            />
+            <circle
+              cx="18"
+              cy="18"
+              r="14"
+              pathLength="100"
+              style="--share: 20; --start: 65; --place: 2; --ink: #6f93dd"
+              data-watch
+            />
+            <circle
+              cx="18"
+              cy="18"
+              r="14"
+              pathLength="100"
+              style="--share: 15; --start: 85; --place: 3; --ink: #b9d3e6"
+              data-watch
+            />
+          </svg>
+          <ul>
+            <li style="--ink: #17324d">Herring, 40%</li>
+            <li style="--ink: #2457c5">Mackerel, 25%</li>
+            <li style="--ink: #6f93dd">Cod, 20%</li>
+            <li style="--ink: #b9d3e6">Crab, 15%</li>
+          </ul>
+        </div>
+      </section>
+      <div class="filler"></div>
+    </main>
+    <script>
+      const seen = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue
+          entry.target.classList.add("shown")
+          seen.unobserve(entry.target)
+        }
+      })
+      for (const chart of document.querySelectorAll(".donut")) seen.observe(chart)
+      document.documentElement.classList.add("armed")
+    </script>
+  </body>
+</html>
