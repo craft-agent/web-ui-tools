@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>stacking cards</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .stack {
+        display: grid;
+        gap: 40vh;
+        padding-bottom: 20vh;
+      }
+      .stack .card {
+        position: sticky;
+        top: calc(1rem + var(--place) * 0.75rem);
+        min-height: 12rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="filler"><p>Scroll down.</p></div>
+      <section data-entry="stacking cards" data-trigger="progress" data-moves="y" data-reduced="same">
+        <div class="stack">
+          <article class="card" style="--place: 0" data-watch>1. Cast off the bow line.</article>
+          <article class="card" style="--place: 1" data-watch>2. Cast off the stern line.</article>
+          <article class="card" style="--place: 2" data-watch>3. Leave the berth slowly.</article>
+        </div>
+      </section>
+      <div class="filler"></div>
+    </main>
+  </body>
+</html>

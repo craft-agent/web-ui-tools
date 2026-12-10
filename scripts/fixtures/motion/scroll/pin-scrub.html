@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>pin + scrub</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .stage {
+        display: grid;
+        align-content: center;
+        gap: 1rem;
+        padding: 2rem 1.5rem;
+      }
+      @keyframes arrive {
+        from {
+          opacity: 0.15;
+          scale: 0.9;
+        }
+      }
+      @supports (animation-timeline: view()) {
+        @media (prefers-reduced-motion: no-preference) {
+          .sequence {
+            height: 300vh;
+            view-timeline: --sequence block;
+          }
+          .stage {
+            position: sticky;
+            top: 0;
+            box-sizing: border-box;
+            height: 100vh;
+          }
+          .part {
+            animation: arrive linear both;
+            animation-timeline: --sequence;
+          }
+          .part:nth-child(1) {
+            animation-range: contain 0% contain 30%;
+          }
+          .part:nth-child(2) {
+            animation-range: contain 35% contain 65%;
+          }
+          .part:nth-child(3) {
+            animation-range: contain 70% contain 100%;
+          }
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="filler"><p>Scroll down.</p></div>
+    <section data-entry="pin + scrub" data-trigger="progress" data-moves="opacity scale">
+      <div class="sequence">
+        <div class="stage">
+          <p class="part card" data-watch>First the anchor is weighed.</p>
+          <p class="part card" data-watch>Then the sails are set.</p>
+          <p class="part card" data-watch>Then the boat leaves the bay.</p>
+        </div>
+      </div>
+    </section>
+    <div class="filler"></div>
+  </body>
+</html>

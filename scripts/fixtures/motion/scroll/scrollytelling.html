@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>scrollytelling</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .story {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        align-items: start;
+        gap: 2rem;
+      }
+      .graphic {
+        position: sticky;
+        top: 20vh;
+        border-radius: 8px;
+        background: #e7eef9;
+        height: 40vh;
+      }
+      /* The level of the water, which each step of the story sets. */
+      .water {
+        position: absolute;
+        inset: auto 0 0;
+        border-radius: 0 0 8px 8px;
+        background: #2457c5;
+        height: 100%;
+        scale: 1 0.2;
+        transform-origin: 50% 100%;
+        transition: scale var(--duration-long) var(--curve-move);
+      }
+      .graphic[data-step="2"] .water {
+        scale: 1 0.55;
+      }
+      .graphic[data-step="3"] .water {
+        scale: 1 0.9;
+      }
+      .steps p {
+        margin-block: 30vh 60vh;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .water {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="filler"><p>Scroll down.</p></div>
+      <section data-entry="scrollytelling" data-trigger="progress" data-moves="scale" data-reduced="same">
+        <div class="story">
+          <div class="graphic" data-watch data-step="1" aria-hidden="true"><div class="water" data-watch></div></div>
+          <div class="steps" data-read>
+            <p data-step="1">At six the tide is low.</p>
+            <p data-step="2">By nine it has covered the sand.</p>
+            <p data-step="3">At noon it reaches the wall.</p>
+          </div>
+        </div>
+      </section>
+      <div class="filler"></div>
+    </main>
+    <script>
+      const graphic = document.querySelector(".graphic")
+      const onTheLine = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) if (entry.isIntersecting) graphic.dataset.step = entry.target.dataset.step
+        },
+        { rootMargin: "-50% 0px -50% 0px" },
+      )
+      for (const step of document.querySelectorAll(".steps p")) onTheLine.observe(step)
+    </script>
+  </body>
+</html>
