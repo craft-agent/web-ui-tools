@@ -657,13 +657,21 @@ and every entry point checks them the same way.
 - **A style profile is optional and named.** It is a set of preferences (a
   spacing grid, a color ramp and its accent, an icon set, type weights, copy
   rules, motion presets), each marked as a preference with what it buys,
-  shipped as a reference of the design skill. A request chooses it by name,
-  and it is never applied to a target that has a design system: a profile
-  fills an absence, and a target's own system is never one.
+  shipped as a reference of the design skill. The package ships one, named
+  `quiet` for the look it gives and for no author or product. A request
+  chooses it by name: a person asks for it, or accepts it where the skill
+  offers it among its proposals. No setting chooses it, since a setting's
+  value reaches the tools and never a skill, which a harness gets as text; a
+  person who wants it every time says so in the project's own instructions.
+  It is never applied to a target that has a design system, even when the
+  request names it: a profile fills an absence, and a target's own system is
+  never one.
 - **Guidance for one language applies only when the interface is in that
   language.** It lives in a reference of its own, which a skill reads for
   such an interface, so a rule of Japanese typography never reaches an
-  English page.
+  English page. A profile's preferences for one language stay in the profile,
+  in a section read under the same condition, since a preference is stated
+  nowhere else.
 - **No caller, harness or agent is named** in a tool, its descriptions, its
   messages or a skill. A tool reports; what a caller does with a finding is
   the caller's.
