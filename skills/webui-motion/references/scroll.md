@@ -127,6 +127,15 @@ What holds for all of them:
     sentinel leaves the view. The class's rule has the compact padding, with
     a transition.
   - Reduced: the compact form at once.
+- **header shadow**（ヘッダーに影が付く）. A header that stays at the top gains
+  a shadow once the page has scrolled under it, and loses it at the top.
+  - Trigger: scroll progress.
+  - Tell: it says that something is under the header now. The header keeps
+    its size and its place.
+  - Build: a `position: sticky` header with a transition of `box-shadow`.
+    An observer on a sentinel at the very top of the page sets a class on
+    the header while the sentinel is out of the view.
+  - Reduced: the shadow appears at once.
 - **hide-on-scroll header**（スクロールで隠れるヘッダー）. The header slides out
   of the view when the reader scrolls down, and comes back as soon as they
   scroll up.
