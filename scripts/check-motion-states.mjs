@@ -15,6 +15,15 @@ export const PROPERTIES = [
   "color",
   "stroke-dashoffset",
   "visibility",
+  "background-size",
+  "background-position",
+  "box-shadow",
+  "outline-color",
+  "outline-offset",
+  "border-top-color",
+  "text-decoration-color",
+  "fill",
+  "stroke",
 ]
 /** The fields of a sample's rectangle. */
 const RECTANGLE = ["x", "y", "width", "height"]
