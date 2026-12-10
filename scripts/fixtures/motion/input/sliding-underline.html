@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>sliding underline</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .ways {
+        display: flex;
+        gap: 1.5rem;
+        padding-block: 1.5rem;
+      }
+      /* The line is a background one color deep, at the foot of the link, as wide as its size says. */
+      .ways a {
+        --line: 2px;
+        background: linear-gradient(currentColor, currentColor) no-repeat left bottom / 0% var(--line);
+        padding-bottom: 0.25rem;
+        color: #17324d;
+        text-decoration: none;
+        transition: background-size var(--duration) var(--curve);
+      }
+      @media (hover: hover) {
+        .ways a:hover {
+          background-size: 100% var(--line);
+        }
+      }
+      .ways a:focus-visible {
+        background-size: 100% var(--line);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .ways a {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="sliding underline" data-trigger="hover" data-moves="background-size">
+        <nav class="ways" aria-label="Harbor">
+          <a href="#tides" data-watch>Tide tables</a>
+          <a href="#berths">Berths</a>
+          <a href="#market">Fish market</a>
+        </nav>
+      </section>
+    </main>
+  </body>
+</html>

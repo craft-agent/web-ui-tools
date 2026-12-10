@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>hover zoom</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .catch {
+        position: relative;
+        margin-block: 1.5rem;
+        max-width: 20rem;
+        transition: border-color var(--duration-short) var(--curve);
+      }
+      /* The frame keeps its size and clips the picture that grows in it. */
+      .frame {
+        aspect-ratio: 16 / 9;
+        border-radius: 6px;
+        overflow: hidden;
+      }
+      .picture {
+        --zoom: 1.08;
+        background: linear-gradient(160deg, #9cc3dd 55%, #17324d 55%);
+        height: 100%;
+        transition: scale var(--duration) var(--curve);
+      }
+      .catch h2 {
+        margin-block: 0.75rem 0;
+        font-size: 1rem;
+      }
+      .catch p {
+        margin-block: 0;
+      }
+      /* The link takes the whole card, so a press anywhere on the card follows it. */
+      .catch a::after {
+        position: absolute;
+        inset: 0;
+        content: "";
+      }
+      @media (hover: hover) {
+        .catch:hover {
+          border-color: #17324d;
+        }
+        .catch:hover .picture {
+          scale: var(--zoom);
+        }
+      }
+      .catch:focus-within {
+        border-color: #17324d;
+      }
+      .catch:focus-within .picture {
+        scale: var(--zoom);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .catch:hover .picture,
+        .catch:focus-within .picture {
+          scale: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="hover zoom" data-trigger="hover" data-moves="scale">
+        <article class="card catch" data-control>
+          <div class="frame">
+            <div class="picture" role="img" aria-label="The bay at first light" data-watch></div>
+          </div>
+          <h2><a href="#landings" data-read>This morning's landings</a></h2>
+          <p data-read>Mackerel and crab, sold at the quay from seven.</p>
+        </article>
+      </section>
+    </main>
+  </body>
+</html>

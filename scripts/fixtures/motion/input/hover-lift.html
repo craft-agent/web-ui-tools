@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>hover lift</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .boat {
+        --lift: 4px;
+        --shadow-raised: 0 8px 16px rgb(0 0 0 / 0.2);
+        display: block;
+        position: relative;
+        margin-block: 1.5rem;
+        color: inherit;
+        transition:
+          translate var(--duration-short) var(--curve),
+          box-shadow var(--duration-short) var(--curve);
+      }
+      /* A card that rises leaves a pointer at its lower edge behind, and falls again: this keeps the edge under it. */
+      .boat::after {
+        position: absolute;
+        inset: 100% 0 auto;
+        height: var(--lift);
+        content: "";
+      }
+      @media (hover: hover) {
+        .boat:hover {
+          translate: 0 calc(var(--lift) * -1);
+          box-shadow: var(--shadow-raised);
+        }
+      }
+      .boat:focus-visible {
+        translate: 0 calc(var(--lift) * -1);
+        box-shadow: var(--shadow-raised);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .boat:hover,
+        .boat:focus-visible {
+          translate: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="hover lift" data-trigger="hover" data-moves="translate box-shadow">
+        <a class="card boat" href="#heron" data-watch>The Heron: four berths, moored at the east quay.</a>
+        <a class="card boat" href="#tern">The Tern: two berths, moored at the fish market.</a>
+      </section>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>nudge</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .onward {
+        color: #17324d;
+        transition: color var(--duration-short) var(--curve);
+      }
+      /* An inline box takes no transform: the arrow is an inline block, and moves without moving the words. */
+      .arrow {
+        --nudge: 4px;
+        display: inline-block;
+        transition: translate var(--duration-short) var(--curve);
+      }
+      @media (hover: hover) {
+        .onward:hover {
+          color: #3d6a94;
+        }
+        .onward:hover .arrow {
+          translate: var(--nudge);
+        }
+      }
+      .onward:focus-visible {
+        color: #3d6a94;
+      }
+      .onward:focus-visible .arrow {
+        translate: var(--nudge);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .onward:hover .arrow,
+        .onward:focus-visible .arrow {
+          translate: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="nudge" data-trigger="hover" data-moves="translate">
+        <p>The ferry leaves from the east quay, six times a day.</p>
+        <p>
+          <a class="onward" href="#timetable" data-control data-read
+            >See the timetable <span class="arrow" aria-hidden="true" data-watch>→</span></a
+          >
+        </p>
+      </section>
+    </main>
+  </body>
+</html>

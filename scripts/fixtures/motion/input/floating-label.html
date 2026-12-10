@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>floating label</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .field {
+        position: relative;
+        margin-block: 1.5rem;
+        max-width: 20rem;
+      }
+      /* The room above the value is the label's upper place. */
+      .field input {
+        box-sizing: border-box;
+        border: 1px solid #767676;
+        border-radius: 6px;
+        padding: 1.5rem 0.75rem 0.5rem;
+        width: 100%;
+        font: inherit;
+      }
+      /* The label lies where the value will be written, and a press on it goes through to the field. */
+      .field label {
+        --raised: -0.75rem;
+        --small: 0.75;
+        position: absolute;
+        inset: 1rem auto auto 0.75rem;
+        transform-origin: left top;
+        color: #595959;
+        pointer-events: none;
+        transition:
+          translate var(--duration-short) var(--curve),
+          scale var(--duration-short) var(--curve);
+      }
+      /* The placeholder of one space is shown only while the field is empty. */
+      .field:focus-within label,
+      .field input:not(:placeholder-shown) + label {
+        translate: 0 var(--raised);
+        scale: var(--small);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .field label {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="floating label" data-trigger="focus" data-moves="translate scale">
+        <form>
+          <div class="field">
+            <input id="boat" name="boat" type="text" placeholder=" " autocomplete="off" data-control />
+            <label for="boat" data-watch data-read>Name of the boat</label>
+          </div>
+        </form>
+      </section>
+    </main>
+  </body>
+</html>
