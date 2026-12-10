@@ -328,7 +328,9 @@ charts, the mark and the signature.
 ### Visuals
 
 Decides whether the screen needs an image at all, what it shows and where it
-comes from.
+comes from. Read [Visuals](references/visuals.md) before this pass: it says
+how a picture is briefed, what stands in for one and how one is fitted into
+the page.
 
 - An image shows something true of the product. A view of the product built
   in markup shows data the product could really hold.
