@@ -52,10 +52,12 @@ describe("the spec", () => {
     expect(IMAGE_METHODS).toEqual(["measure"])
   })
 
-  test("takes a method, a path and the four choices of a measure, and no argument that names where a file goes", () => {
+  test("takes a method, a path, the choices of a measure and of a text read, and no argument that names where a file goes", () => {
     expect(Object.keys(imageRead.input.shape).sort()).toEqual([
       "center_tolerance",
+      "find",
       "gap",
+      "languages",
       "method",
       "min_contrast",
       "path",
