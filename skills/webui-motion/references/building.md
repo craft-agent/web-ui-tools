@@ -76,34 +76,41 @@ for a drag, a measurement before and after a change of layout.
 
 ## The features a build may use
 
-The browsers are the first versions with the feature, read on 2026-12-10.
-They change: the target's own list of browsers decides, against the sources
-at the end of this file. The last column says what a browser without the
-feature does, and what the build does about it.
+The browsers are the first versions with the feature, read on 2026-12-10 and
+2026-12-11. They change: the target's own list of browsers decides, against
+the sources at the end of this file. The last column says what a browser
+without the feature does, and what the build does about it.
 
-| Feature                                                | Chrome | Firefox      | Safari | Without it                                                                                                                                    |
-| ------------------------------------------------------ | -----: | ------------ | ------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Transitions, keyframes, `prefers-reduced-motion`       |    all | all          | all    |                                                                                                                                               |
-| `IntersectionObserver`, `Element.animate()`            |    all | all          | all    |                                                                                                                                               |
-| `position: sticky`, scroll snap                        |    all | all          | all    |                                                                                                                                               |
-| `translate`, `rotate`, `scale` as properties           |    104 | 72           | 14.1   | the declaration is dropped: write `transform`                                                                                                 |
-| `linear()` as a curve                                  |    113 | 112          | 17.2   | the declaration is dropped: put one with `cubic-bezier()` before it, or keep the rule inside `@supports` where the curve is a custom property |
-| `@property`                                            |     85 | 128          | 16.4   | the custom property does not interpolate: its value jumps                                                                                     |
-| `@starting-style`                                      |    117 | 129          | 17.5   | the element appears at once, in its final state                                                                                               |
-| `transition-behavior: allow-discrete`                  |    117 | 129, in part | 17.4   | `display` changes at once, so what leaves is cut off                                                                                          |
-| The `popover` attribute                                |    114 | 125          | 17     | the attribute does nothing: a script shows and hides the element                                                                              |
-| `:user-invalid`                                        |    119 | 88           | 16.5   | the rule never applies: a script marks the field                                                                                              |
-| `::details-content`                                    |    131 | 143          | 18.4   | the panel of a `details` opens at once                                                                                                        |
-| View transitions in one document                       |    111 | 144          | 18     | the function is missing: the script makes the change without it                                                                               |
-| View transitions across documents (`@view-transition`) |    126 | 162          | 18.2   | the page changes as pages do                                                                                                                  |
-| Scroll-driven animations (`animation-timeline`)        |    115 | 159          | 26     | the animation is not tied to the scroll: keep it, and what it hides, inside `@supports`                                                       |
-| The `scrollend` event                                  |    114 | 109          | 26.2   | the event never comes: a timer after the last `scroll` event stands in                                                                        |
-| `interpolate-size`                                     |    129 | no           | no     | the size jumps: animate the row of a grid from `0fr` to `1fr`, or let it jump                                                                 |
-| `overlay`                                              |    117 | no           | no     | what leaves the top layer is cut off at once                                                                                                  |
-| `animation-trigger`                                    |    146 | no           | no     | nothing is set off: an `IntersectionObserver` does the same                                                                                   |
+| Feature                                                           | Chrome | Firefox      | Safari    | Without it                                                                                                                                    |
+| ----------------------------------------------------------------- | -----: | ------------ | --------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Transitions, keyframes, `prefers-reduced-motion`                  |    all | all          | all       |                                                                                                                                               |
+| `IntersectionObserver`, `Element.animate()`                       |    all | all          | all       |                                                                                                                                               |
+| `position: sticky`, scroll snap                                   |    all | all          | all       |                                                                                                                                               |
+| `translate`, `rotate`, `scale` as properties                      |    104 | 72           | 14.1      | the declaration is dropped: write `transform`                                                                                                 |
+| `linear()` as a curve                                             |    113 | 112          | 17.2      | the declaration is dropped: put one with `cubic-bezier()` before it, or keep the rule inside `@supports` where the curve is a custom property |
+| `@property`                                                       |     85 | 128          | 16.4      | the custom property does not interpolate: its value jumps                                                                                     |
+| `@starting-style`                                                 |    117 | 129          | 17.5      | the element appears at once, in its final state                                                                                               |
+| `transition-behavior: allow-discrete`                             |    117 | 129, in part | 17.4      | `display` changes at once, so what leaves is cut off                                                                                          |
+| The `popover` attribute                                           |    114 | 125          | 17        | the attribute does nothing: a script shows and hides the element                                                                              |
+| `:user-invalid`                                                   |    119 | 88           | 16.5      | the rule never applies: a script marks the field                                                                                              |
+| `::details-content`                                               |    131 | 143          | 18.4      | the panel of a `details` opens at once                                                                                                        |
+| View transitions in one document                                  |    111 | 144          | 18        | the function is missing: the script makes the change without it                                                                               |
+| View transitions across documents (`@view-transition`)            |    126 | 162          | 18.2      | the page changes as pages do                                                                                                                  |
+| The types of a view transition (`:active-view-transition-type()`) |    125 | 147          | 18.2      | no rule under a type applies: the script starts the transition without one, and the views fade across                                         |
+| Scroll-driven animations (`animation-timeline`)                   |    115 | 159          | 26        | the animation is not tied to the scroll: keep it, and what it hides, inside `@supports`                                                       |
+| The `scrollend` event                                             |    114 | 109          | 26.2      | the event never comes: a timer after the last `scroll` event stands in                                                                        |
+| `:has()`                                                          |    105 | 121          | 15.4      | the whole rule is dropped: a class a script sets stands in                                                                                    |
+| Anchor positioning (`anchor-name`, `position-area`)               |    129 | 147          | 26        | the declarations are dropped: keep the placement inside `@supports`, with a plain one outside it                                              |
+| A motion path (`offset-path` with `path()`)                       |     64 | 72           | 16        | the element is not on the path: keep it inside `@supports`, and place the element outside it                                                  |
+| The `d` property of an SVG path                                   |     52 | 97           | no        | the shape changes at once                                                                                                                     |
+| The `closedby` attribute of a `dialog`                            |    134 | 141          | unsettled | a press outside the dialog does not close it: a button in it does                                                                             |
+| `interpolate-size`                                                |    129 | no           | no        | the size jumps: animate the row of a grid from `0fr` to `1fr`, or let it jump                                                                 |
+| `overlay`                                                         |    117 | no           | no        | what leaves the top layer is cut off at once                                                                                                  |
+| `animation-trigger`                                               |    146 | no           | no        | nothing is set off: an `IntersectionObserver` does the same                                                                                   |
 
-The last three were in one engine on that day. A build that uses one says
-what the other browsers get.
+The last three were in one engine on those days, and the `d` property in
+two. For `closedby` in Safari the sources did not agree. A build that uses
+one of these says what the other browsers get.
 
 ## The reduced forms
 
