@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Broken demos for check-motion</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: system-ui, sans-serif;
+        line-height: 1.5;
+      }
+      body {
+        margin: 0;
+      }
+      section {
+        padding: 48px;
+        border-bottom: 1px solid #d0d7de;
+      }
+      h2 {
+        margin: 0 0 16px;
+        font-size: 1rem;
+      }
+      .room {
+        height: 100vh;
+      }
+      .card {
+        display: inline-block;
+        padding: 16px 24px;
+        border: 1px solid #d0d7de;
+        border-radius: 8px;
+      }
+
+      /* Broken: the style sheet hides the paragraph before any script has run. */
+      .veiled {
+        opacity: 0;
+        translate: 0 24px;
+        transition:
+          opacity 400ms ease-out,
+          translate 400ms ease-out;
+      }
+      .veiled.is-seen {
+        opacity: 1;
+        translate: none;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .veiled {
+          translate: none;
+        }
+      }
+
+      /* Broken: the lift has no reduced form. */
+      .rise {
+        transition: translate 200ms ease-out;
+      }
+      .rise:hover {
+        translate: 0 -6px;
+      }
+
+      /* Broken: the lift has no transition, so it is a change at once. */
+      .jump:hover {
+        translate: 0 -6px;
+      }
+    </style>
+  </head>
+  <body>
+    <section data-entry="travels-reduced" data-trigger="hover">
+      <h2>travels-reduced: fails under reduced motion only</h2>
+      <p class="card rise" data-watch>Lifts under the pointer, and under reduced motion too.</p>
+    </section>
+
+    <section data-entry="at-once" data-trigger="hover">
+      <h2>at-once: fails to move only</h2>
+      <p class="card jump" data-watch>Jumps under the pointer with no state between.</p>
+    </section>
+
+    <section data-entry="unwatched" data-trigger="hover">
+      <h2>unwatched: marks no element to watch</h2>
+      <p class="card rise">Nothing here is marked data-watch.</p>
+    </section>
+
+    <section data-entry="unknown-trigger" data-trigger="click">
+      <h2>unknown-trigger: names a trigger the protocol does not have</h2>
+      <p class="card rise" data-watch>Its trigger is no trigger of the protocol.</p>
+    </section>
+
+    <section data-entry="no-distance" data-trigger="drag">
+      <h2>no-distance: a drag with no data-drag</h2>
+      <p class="card rise" data-watch>Its drag has no distance.</p>
+    </section>
+
+    <section data-entry="at-once" data-trigger="hover">
+      <h2>at-once again: a name the file has already</h2>
+      <p class="card rise" data-watch>Its name is taken.</p>
+    </section>
+
+    <div class="room"></div>
+
+    <section data-entry="hidden-in-css" data-trigger="enter">
+      <h2>hidden-in-css: fails with scripts off only</h2>
+      <p class="veiled" data-watch>Hidden by the style sheet until a script shows it.</p>
+    </section>
+
+    <div class="room"></div>
+
+    <script>
+      const seen = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue
+            entry.target.classList.add("is-seen")
+            seen.unobserve(entry.target)
+          }
+        },
+        { threshold: 0.25 },
+      )
+      for (const element of document.querySelectorAll(".veiled")) seen.observe(element)
+    </script>
+  </body>
+</html>
