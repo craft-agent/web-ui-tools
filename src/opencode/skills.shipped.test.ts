@@ -143,6 +143,14 @@ describe("the webui-page skill", () => {
   })
 })
 
+describe("the webui-design-craft skill", () => {
+  test("is linked to no toolset, so it is registered whatever tools are on", () => {
+    const craft = shipped.find(({ skill }) => skill.id === "webui-design-craft")
+    expect(craft).toBeDefined()
+    expect(craft?.toolset).toBeUndefined()
+  })
+})
+
 describe("the link check", () => {
   let dir: string
 

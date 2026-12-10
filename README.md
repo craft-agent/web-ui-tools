@@ -89,13 +89,24 @@ setting allows: by default, those served on the local machine. A tool that
 measures writes no file, so `read_only` leaves every check and takes only the
 tools that save.
 
+One skill belongs to no toolset, and an agent follows it with or without the
+tools:
+
+- **`webui-design-craft`**: how to give a web interface a visual direction,
+  or to redesign one that reads as generated. It reads what the target's
+  brand and design system already settle, audits the screen for what costs
+  its readers, writes a direction for the person to approve, and then works
+  through nine passes, from spacing to motion. It holds no taste of its own:
+  where neither the request nor the target settles a choice, it proposes and
+  asks. One optional style profile, `quiet`, holds a set of preferences, and
+  is used only where the request names it and the target has no design
+  system.
+
 More is being built, and no release holds any of it yet:
 
-- three skills that need no tool: `webui-design-craft` (giving an interface a
-  direction, or redesigning one, under the taste the request and the target
-  give), `webui-motion` (the names of motion on a real page, and how each is
-  built) and `webui-live-page-capture` (recording a live page's motion to
-  video).
+- two more skills that need no tool: `webui-motion` (the names of motion on a
+  real page, and how each is built) and `webui-live-page-capture` (recording
+  a live page's motion to video).
 
 [`docs/tools.md`](docs/tools.md) lists every tool with what it does and its
 write class.
