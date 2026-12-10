@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>sidebar collapse</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      /* The grid of the page: the side column has one of two widths, and the content takes what is left. */
+      .layout {
+        --wide: 12rem;
+        --rail: 3.25rem;
+        display: grid;
+        grid-template-columns: var(--wide) 1fr;
+        gap: 1.5rem;
+        margin-top: 1.5rem;
+        transition: grid-template-columns var(--duration) var(--curve-move);
+      }
+      .layout:has(.fold[aria-expanded="false"]) {
+        grid-template-columns: var(--rail) 1fr;
+      }
+      /* What does not fit the column is cut off, and no line breaks as it narrows. */
+      .side {
+        border-right: 1px solid #c8c8c8;
+        overflow: clip;
+        white-space: nowrap;
+      }
+      .side ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .side a,
+      .fold {
+        display: flex;
+        box-sizing: border-box;
+        align-items: center;
+        gap: 0.75rem;
+        border: 0;
+        background: none;
+        padding: 0.5rem 1rem;
+        width: 100%;
+        color: inherit;
+        font: inherit;
+        text-decoration: none;
+      }
+      /* The ring of the focus is drawn inside what has it, where the column does not cut it off. */
+      .side a:focus-visible,
+      .fold:focus-visible {
+        outline-offset: -2px;
+      }
+      .side svg {
+        flex: none;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        width: 1.25rem;
+        height: 1.25rem;
+      }
+      /* The words fade and stay the names of their links: an icon alone is what is left to see. */
+      .side .label {
+        transition: opacity var(--duration-short) var(--curve-move);
+      }
+      .layout:has(.fold[aria-expanded="false"]) .label {
+        opacity: 0;
+      }
+      .content h1 {
+        margin-top: 0;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .layout,
+        .side .label {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="sidebar collapse" data-trigger="press" data-moves="width">
+        <div class="layout">
+          <nav class="side" aria-label="Harbor guide" data-watch>
+            <button type="button" class="fold" aria-expanded="true" aria-controls="parts" data-control hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+              <span class="label">Harbor guide</span>
+            </button>
+            <ul id="parts">
+              <li>
+                <a href="#quays" data-read>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M6 14a6 6 0 0 0 12 0M9 8h6" /></svg>
+                  <span class="label">The quays</span>
+                </a>
+              </li>
+              <li>
+                <a href="#market" data-read>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16l-2 9H6zM8 10l4-6 4 6" /></svg>
+                  <span class="label">The market</span>
+                </a>
+              </li>
+              <li>
+                <a href="#ferry" data-read>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15h18l-3 5H6zM7 15V9h10v6M12 9V4" /></svg>
+                  <span class="label">The ferry</span>
+                </a>
+              </li>
+            </ul>
+          </nav>
+          <div class="content">
+            <h1 data-read>Harbor guide</h1>
+            <h2 id="quays" data-read>The quays</h2>
+            <p data-read>Visiting boats lie along the north quay, and the fishing boats along the south.</p>
+            <h2 id="market" data-read>The market</h2>
+            <p data-read>Fish is sold from the boats in the morning, and bread and cheese under the arches.</p>
+            <h2 id="ferry" data-read>The ferry</h2>
+            <p data-read>The ferry to the island leaves pier two, and the river boat pier three.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+    <script>
+      /* The grid is drawn from what the button says of itself. Without this script the column is wide. */
+      const fold = document.querySelector(".fold")
+      fold.addEventListener("click", () =>
+        fold.setAttribute("aria-expanded", String(fold.getAttribute("aria-expanded") !== "true")),
+      )
+      fold.hidden = false
+    </script>
+  </body>
+</html>

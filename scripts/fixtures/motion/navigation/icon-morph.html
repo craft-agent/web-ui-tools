@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>icon morph</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .menu-button {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.5rem 0.75rem;
+        font: inherit;
+      }
+      /* Three lines, one above the other. */
+      .lines {
+        --thick: 2px;
+        --gap: 4px;
+        --turn: 45deg;
+        display: grid;
+        gap: var(--gap);
+        width: 1.25rem;
+      }
+      .lines span {
+        background: currentColor;
+        height: var(--thick);
+        transition:
+          translate var(--duration) var(--curve-move),
+          rotate var(--duration) var(--curve-move),
+          opacity var(--duration) var(--curve-move);
+      }
+      /* Open, the outer two meet in the middle and turn, each its own way, and the middle one fades. */
+      [aria-expanded="true"] .lines span:first-child {
+        translate: 0 calc(var(--gap) + var(--thick));
+        rotate: var(--turn);
+      }
+      [aria-expanded="true"] .lines span:nth-child(2) {
+        opacity: 0;
+      }
+      [aria-expanded="true"] .lines span:last-child {
+        translate: 0 calc(-1 * (var(--gap) + var(--thick)));
+        rotate: calc(-1 * var(--turn));
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .lines span {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="icon morph" data-trigger="press" data-moves="rotate translate">
+        <h1 data-read>Fish market</h1>
+        <p>
+          <button type="button" class="menu-button" aria-expanded="false" aria-controls="stalls" data-control hidden>
+            <span class="lines" aria-hidden="true"
+              ><span data-watch></span><span data-watch></span><span data-watch></span
+            ></span>
+            Stalls
+          </button>
+        </p>
+        <nav id="stalls" aria-label="Stalls">
+          <ul>
+            <li><a href="#fish" data-read>Fish</a></li>
+            <li><a href="#bread" data-read>Bread</a></li>
+            <li><a href="#cheese" data-read>Cheese</a></li>
+          </ul>
+        </nav>
+        <h2 id="fish" data-read>Fish</h2>
+        <p data-read>Herring and mackerel from the night boats, sold until they are gone.</p>
+        <h2 id="bread" data-read>Bread</h2>
+        <p data-read>The loaves come out of the oven at seven.</p>
+        <h2 id="cheese" data-read>Cheese</h2>
+        <p data-read>From the farms up the river, on Wednesdays and Saturdays.</p>
+      </section>
+    </main>
+    <script>
+      const button = document.querySelector(".menu-button")
+      const stalls = document.getElementById("stalls")
+      /* The icon is drawn from what the button says of itself: nothing else knows whether the list is open. */
+      const set = (open) => {
+        stalls.hidden = !open
+        button.setAttribute("aria-expanded", String(open))
+      }
+      button.addEventListener("click", () => set(stalls.hidden))
+      /* Without this script the list is in the page and there is no button. */
+      set(false)
+      button.hidden = false
+    </script>
+  </body>
+</html>
