@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>star rating</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .stars {
+        margin: 1.5rem 0;
+        border: 0;
+        padding: 0;
+      }
+      .stars legend {
+        padding: 0;
+      }
+      /* Room for the ring of the star that has the focus. */
+      .row {
+        margin-top: 0.5rem;
+      }
+      /* Where :has() is missing, the stars are not drawn: these stay five radio buttons with their names. */
+      .shape {
+        display: none;
+      }
+      @supports selector(:has(a)) {
+        .row {
+          display: flex;
+        }
+        /* The stars touch, so that a pointer moving along the row is never between two of them. */
+        .star {
+          position: relative;
+          border-radius: 4px;
+          padding: 0.125rem;
+        }
+        /* The real radio button lies over its star, unseen: a press, a finger and a screen reader find it there. */
+        .star input {
+          position: absolute;
+          opacity: 0;
+          inset: 0;
+          margin: 0;
+          width: 100%;
+          height: 100%;
+        }
+        .name {
+          position: absolute;
+          clip-path: inset(50%);
+          width: 1px;
+          height: 1px;
+          overflow: hidden;
+          white-space: nowrap;
+        }
+        .shape {
+          --swell: 1.15;
+          display: block;
+          fill: transparent;
+          stroke: #17324d;
+          stroke-linejoin: round;
+          stroke-width: 1.5;
+          width: 2rem;
+          height: 2rem;
+          overflow: visible;
+          transition:
+            fill var(--duration-short) var(--curve),
+            scale var(--duration-short) var(--curve);
+        }
+        /* The chosen star, and every star that has the chosen one after it. */
+        .star:has(input:checked) .shape,
+        .star:has(~ .star input:checked) .shape {
+          fill: #f2b01e;
+        }
+        @media (hover: hover) {
+          /* The star under the pointer, and every star that has it after it. */
+          .star:hover .shape,
+          .star:has(~ .star:hover) .shape {
+            fill: #f2b01e;
+          }
+          /* The stars after it are shown empty, chosen or not: the row shows what a press would choose. */
+          .row .star:hover ~ .star .shape {
+            fill: transparent;
+          }
+          .star:hover .shape {
+            scale: var(--swell);
+          }
+        }
+        .star:has(input:focus-visible) {
+          outline: 2px solid #17324d;
+          outline-offset: 2px;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .shape {
+            transition: none;
+          }
+          .star:hover .shape {
+            scale: none;
+          }
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="star rating" data-trigger="hover" data-moves="fill scale">
+        <form>
+          <fieldset class="stars">
+            <legend data-read>How was the crossing?</legend>
+            <div class="row">
+              <label class="star">
+                <input type="radio" name="crossing" value="1" />
+                <svg class="shape" viewBox="0 0 24 24" aria-hidden="true" data-watch data-read>
+                  <path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z" />
+                </svg>
+                <span class="name">1 star</span>
+              </label>
+              <label class="star">
+                <input type="radio" name="crossing" value="2" />
+                <svg class="shape" viewBox="0 0 24 24" aria-hidden="true" data-watch data-read>
+                  <path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z" />
+                </svg>
+                <span class="name">2 stars</span>
+              </label>
+              <label class="star">
+                <input type="radio" name="crossing" value="3" />
+                <svg class="shape" viewBox="0 0 24 24" aria-hidden="true" data-watch data-read>
+                  <path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z" />
+                </svg>
+                <span class="name">3 stars</span>
+              </label>
+              <label class="star" data-control>
+                <input type="radio" name="crossing" value="4" />
+                <svg class="shape" viewBox="0 0 24 24" aria-hidden="true" data-watch data-read>
+                  <path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z" />
+                </svg>
+                <span class="name">4 stars</span>
+              </label>
+              <label class="star">
+                <input type="radio" name="crossing" value="5" />
+                <svg class="shape" viewBox="0 0 24 24" aria-hidden="true" data-watch data-read>
+                  <path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z" />
+                </svg>
+                <span class="name">5 stars</span>
+              </label>
+            </div>
+          </fieldset>
+        </form>
+      </section>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>pointer tilt</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      /* The stand lies flat and hears the pointer; the card on it tilts, seen from the stand's depth. */
+      .stand {
+        --depth: 50rem;
+        perspective: var(--depth);
+        margin-block: 1.5rem;
+        max-width: 22rem;
+      }
+      .chart {
+        --tilt: 8deg;
+        transition: border-color var(--duration-short) var(--curve);
+      }
+      .chart h2 {
+        margin-block: 0;
+        font-size: 1rem;
+      }
+      /* The script says where the pointer is, from -1 at one edge to 1 at the other; this turns it into angles. */
+      @media (pointer: fine) {
+        .chart {
+          transform: rotateX(calc(var(--at-y, 0) * var(--tilt) * -1)) rotateY(calc(var(--at-x, 0) * var(--tilt)));
+          transition:
+            transform var(--duration-short) var(--curve),
+            border-color var(--duration-short) var(--curve);
+        }
+      }
+      @media (hover: hover) {
+        .stand:hover .chart {
+          border-color: #17324d;
+        }
+      }
+      .chart:focus-within {
+        border-color: #17324d;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .chart {
+          transform: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="pointer tilt" data-trigger="hover" data-moves="transform">
+        <div class="stand">
+          <article class="card chart" data-watch>
+            <h2 data-read>Chart of the bay</h2>
+            <p data-read>Depths are in meters at low water.</p>
+            <p><a href="#chart" data-control data-read>Open the chart</a></p>
+          </article>
+        </div>
+      </section>
+    </main>
+    <script>
+      const stand = document.querySelector(".stand")
+      const chart = stand.querySelector(".chart")
+      stand.addEventListener("pointermove", (event) => {
+        if (event.pointerType === "touch") return
+        /* Measured on the stand, which does not tilt: the card's own box changes as it turns. */
+        const box = stand.getBoundingClientRect()
+        chart.style.setProperty("--at-x", ((event.clientX - box.left) / box.width) * 2 - 1)
+        chart.style.setProperty("--at-y", ((event.clientY - box.top) / box.height) * 2 - 1)
+      })
+      stand.addEventListener("pointerleave", () => {
+        chart.style.removeProperty("--at-x")
+        chart.style.removeProperty("--at-y")
+      })
+    </script>
+  </body>
+</html>
