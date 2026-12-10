@@ -1,4 +1,5 @@
 import type { PlannedLoad } from "../page/plan"
+import { createdAt } from "./folder"
 import { placeCopy, placeText } from "./place"
 import type { ScreenshotNotRun } from "./schemas"
 import type { TakenShot } from "./take"
@@ -88,7 +89,7 @@ export async function saveManifest(folder: string, input: ManifestInput): Promis
   )
   const manifest = {
     manifest_version: MANIFEST_VERSION,
-    created: input.time.toISOString().replace(/\.\d{3}Z$/, "Z"),
+    created: createdAt(input.time),
     browser_version: input.browserVersion,
     viewports: input.viewports,
     color_schemes: input.colorSchemes,

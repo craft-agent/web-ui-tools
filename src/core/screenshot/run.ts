@@ -4,7 +4,7 @@ import { MAX_EXCERPT, REPORT_VERSION } from "../page/limits"
 import { loadPages, type LoadedPages } from "../page/load"
 import type { LoadPlan } from "../page/plan"
 import { StepErrors, type ToolContext } from "../tool"
-import { clock, makeFolder, removeIfEmpty, requireOutputDir } from "./folder"
+import { SCREENSHOTS_FOLDER, clock, makeFolder, removeIfEmpty, requireOutputDir } from "./folder"
 import { engineRefusal } from "./gate"
 import { planScreenshots } from "./plan"
 import { MANIFEST_NAME, notRunOf, notRunsOf, saveManifest, saveShots, type LoadRead, type LoadSaved } from "./save"
@@ -96,7 +96,7 @@ async function save(
   if (!reads.some(({ ok }) => ok)) return resultOf(plan, [], notRunsOf(reads), undefined, errors)
 
   const time = clock.now()
-  const folder = await makeFolder(outputDir, ctx, time)
+  const folder = await makeFolder(outputDir, ctx, time, SCREENSHOTS_FOLDER)
   try {
     const loads = await saveShots(folder, reads)
     if (!loads.some(({ ok }) => ok)) {

@@ -5,7 +5,7 @@ import { removeTempDirs, tempDir } from "../engine/engine.testing"
 import { toolError } from "../page/load.testing"
 import { invoke } from "../tool"
 import { screenshotCreate } from "./create"
-import { clock, makeFolder } from "./folder"
+import { SCREENSHOTS_FOLDER, clock, makeFolder } from "./folder"
 import {
   AT,
   STAMP,
@@ -23,7 +23,7 @@ afterEach(async () => {
   await removeTempDirs()
 })
 
-const NOT_PLAIN = "The screenshots folder is not a plain directory directly inside the output_dir directory."
+const NOT_PLAIN = "The folder for this kind of file is not a plain directory directly inside the output_dir directory."
 
 describe("the screenshots folder", () => {
   test("a link to another directory is forbidden, and nothing is written through it", async () => {
@@ -77,7 +77,7 @@ describe("the output directory once it exists", () => {
     const setup = await screenshotSetup()
     const link = join(await tempDir(), "link")
     await symlink(setup.stateDir, link)
-    const error = await toolError(makeFolder(link, setup.ctx, clock.now()))
+    const error = await toolError(makeFolder(link, setup.ctx, clock.now(), SCREENSHOTS_FOLDER))
     expect(error.code).toBe("forbidden")
     expect(error.details).toEqual({ setting: "output_dir" })
     expect(await namesIn(setup.stateDir)).not.toContain("screenshots")
