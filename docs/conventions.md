@@ -605,7 +605,7 @@ and every entry point checks them the same way.
   built inside the test. A runner prints them with each case, and a line of
   megabytes stalls the workflow's log until the job is cancelled, with no log
   left to say why.
-- **Two checks run the real browser, outside `pnpm test`.**
+- **Two checks run the real browser through the loader, outside `pnpm test`.**
   `pnpm run check:engine` loads pages it serves itself through the loader,
   the built driver and the installed engine, and checks what comes back: what
   a page asked for outside the rule was blocked and reached no server, no
@@ -620,6 +620,18 @@ and every entry point checks them the same way.
   installs the engine and runs both on macOS and on Linux when what they
   cover changes; it downloads the browser, so it is not among the required
   checks.
+- **One check runs the demos of the motion skill in the real browser, outside
+  `pnpm test`.** `pnpm run check:motion` loads a page for each entry of the
+  skill, three ways, and holds it to what a script can tell: with motion
+  allowed, its trigger moves what the page says moves, through states
+  between; under reduced motion nothing travels; with scripts off its content
+  shows. It drives the engine's own library and not the loader: a hover, a
+  press and a drag must be the browser's real ones, which the loader does not
+  have, and the pages are the repository's, served by the script to a context
+  that reaches nothing else. Two files of demos made for the check show that
+  a verdict is earned: in one a demo of every trigger passes, and in the
+  other each demo fails for one reason. Without the engine it says it did not
+  run, and exits 2. The workflow that installs the engine runs it too.
 - **One check runs the real OCR programs, outside `pnpm test`.**
   `pnpm run check:image` calls the image tool through the built command line
   on images made for it: the measures, which need no program, and then the
