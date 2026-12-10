@@ -209,6 +209,10 @@ it has none, and from the profile where the request chose it and the two
 leave the value open. A pass below says what it decides and what to check
 under any brand. It gives no value.
 
+Where the interface is in Japanese, read
+[An interface in Japanese](references/japanese.md) before the copy and the
+type passes. For an interface in any other language it does not apply.
+
 ### Spacing
 
 Decides the scale every distance comes from, how dense each region is, and
