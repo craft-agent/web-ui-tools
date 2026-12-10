@@ -86,6 +86,11 @@ function failureOf(failure: FileFailure): ToolError {
   }
 }
 
+/** The refusal of a file that starts as an image does and cannot be read as one; `fault` is the reader's sentence on what is wrong. */
+export function unreadableImage(fault: string): ToolError {
+  return new ToolError("invalid_argument", `The file starts as an image does and cannot be read as one. ${fault}`)
+}
+
 /** The refusal of bytes that are no readable image; its message holds none of them. */
 function kindFailureOf(error: ImageKindError): ToolError {
   if (error.fault === "not_image") {
@@ -94,10 +99,7 @@ function kindFailureOf(error: ImageKindError): ToolError {
       "The file is no image of a type the tools tell: PNG, JPEG, GIF, WebP, BMP or ICO.",
     )
   }
-  return new ToolError(
-    "invalid_argument",
-    `The file starts as an image does and cannot be read as one. ${error.message}`,
-  )
+  return unreadableImage(error.message)
 }
 
 /** Reads the image file at `path`, absolute or relative to the working directory, when a call may read it. */

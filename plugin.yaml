@@ -7,6 +7,7 @@ provides_tools:
   - webui_grant_create
   - webui_grant_read
   - webui_grant_revoke
+  - webui_image_read
   - webui_page_read
   - webui_screenshot_compare
   - webui_screenshot_create

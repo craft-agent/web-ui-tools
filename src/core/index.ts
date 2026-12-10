@@ -52,6 +52,23 @@ export {
   type ImageKind,
   type ImageType,
 } from "./image/kind"
+export { imageRead } from "./image/read"
+export {
+  IMAGE_METHODS,
+  IMAGE_NOTE,
+  IMAGE_NOT_RUN_MEASURES,
+  IMAGE_NOT_RUN_REASONS,
+  STORED_BIT_DEPTHS,
+  STORED_COLORS,
+  imageReadInput,
+  imageReadOutput,
+  type ImageMethod,
+  type ImageNotRun,
+  type ImageReadInput,
+  type ImageReadOutput,
+  type Stored,
+  type StoredColor,
+} from "./image/schemas"
 export {
   DEFAULT_PAGE_HOSTS,
   MAX_PAGE_HOSTS,
