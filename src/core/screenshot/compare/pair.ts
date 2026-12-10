@@ -1,6 +1,7 @@
 import type { PngImage } from "../../png/decode"
+import { shareOf } from "../../share"
 import type { Side } from "./names"
-import { countChanged, rectangleOf, shareOf, withinLimits } from "./pixels"
+import { countChanged, rectangleOf, withinLimits } from "./pixels"
 import { readScreenshot } from "./read"
 import type { ComparedPair, FailedPair } from "./schemas"
 

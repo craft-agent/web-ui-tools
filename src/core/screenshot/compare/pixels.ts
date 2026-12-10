@@ -5,9 +5,6 @@ import { MAX_IMAGE_PIXELS } from "../../png/limit"
 /** The longest side of the rectangle a pair is compared over. */
 export const MAX_SIDE = 32_767
 
-/** The significant digits a share keeps. */
-const SHARE_DIGITS = 6
-
 /** The rectangle that covers both images of a pair, each placed at its top left. */
 export interface Rectangle {
   readonly width: number
@@ -99,9 +96,4 @@ export function countChanged(baseline: PngImage, current: PngImage, threshold: n
   let changed = 0
   for (let y = 0; y < height; y++) changed += changedInRow(baseline, current, y, threshold, undefined)
   return changed
-}
-
-/** The share of changed pixels, kept to six significant digits. */
-export function shareOf(changed: number, pixels: number): number {
-  return Number((changed / pixels).toPrecision(SHARE_DIGITS))
 }
