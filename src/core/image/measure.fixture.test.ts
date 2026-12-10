@@ -1,14 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { measurePixels, type Part } from "./measure"
-import { fillBlock, flat, pixelOf, setPixel } from "./measure.testing"
-
-/** The unit's acceptance image: 200 by 100 of #0b1f3a, a block of #ffffff 80 by 40 at 60, 30 and one #ff0000 pixel at 5, 7. */
-function acceptanceImage() {
-  const image = flat(200, 100, pixelOf("#0b1f3a"))
-  fillBlock(image, 60, 30, 80, 40, pixelOf("#ffffff"))
-  setPixel(image, 5, 7, pixelOf("#ff0000"))
-  return image
-}
+import { acceptanceImage } from "./measure.testing"
 
 const measures = measurePixels(acceptanceImage())
 

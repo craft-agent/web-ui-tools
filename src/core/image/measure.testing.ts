@@ -50,6 +50,14 @@ export function marked(
   return image
 }
 
+/** The unit's acceptance image: 200 by 100 of #0b1f3a, a block of #ffffff 80 by 40 at 60, 30 and one #ff0000 pixel at 5, 7. */
+export function acceptanceImage(): MeasuredImage {
+  const image = flat(200, 100, pixelOf("#0b1f3a"))
+  fillBlock(image, 60, 30, 80, 40, pixelOf("#ffffff"))
+  setPixel(image, 5, 7, pixelOf("#ff0000"))
+  return image
+}
+
 /** A generator of whole numbers from 0 up to but not including a bound, the same for the same seed. */
 export function seededRandom(seed: number): (bound: number) => number {
   let state = seed >>> 0
