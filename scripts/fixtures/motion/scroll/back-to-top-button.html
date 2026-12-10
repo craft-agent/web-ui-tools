@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>back-to-top button</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .to-top {
+        position: fixed;
+        inset: auto 1rem 1rem auto;
+        border-radius: 999px;
+        background: #17324d;
+        padding: 0.5rem 1rem;
+        color: #fff;
+      }
+      .armed .to-top {
+        visibility: hidden;
+        opacity: 0;
+        transition:
+          opacity var(--duration-short) var(--curve),
+          visibility 0s var(--duration-short);
+      }
+      .armed .to-top.shown {
+        visibility: visible;
+        opacity: 1;
+        transition-delay: 0s;
+      }
+      .page p {
+        margin-block: 0 60vh;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        html {
+          scroll-behavior: smooth;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .armed .to-top,
+        .armed .to-top.shown {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body id="top">
+    <section data-entry="back-to-top button" data-trigger="progress" data-moves="opacity" data-frame="viewport">
+      <span class="sentinel"></span>
+      <main class="page" data-read>
+        <h1>Notices to mariners</h1>
+        <p>The south light is out until Friday.</p>
+        <p>Dredging continues in the east channel.</p>
+        <p>The slipway is closed at low water.</p>
+        <p>Report floating timber to the harbor office.</p>
+      </main>
+      <a class="to-top" href="#top" data-watch data-read>Back to top</a>
+    </section>
+    <script>
+      const toTop = document.querySelector(".to-top")
+      new IntersectionObserver(([entry]) => toTop.classList.toggle("shown", !entry.isIntersecting)).observe(
+        document.querySelector(".sentinel"),
+      )
+      document.documentElement.classList.add("armed")
+    </script>
+  </body>
+</html>

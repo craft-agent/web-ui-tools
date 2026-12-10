@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>scroll progress bar</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .progress {
+        display: none;
+        position: fixed;
+        inset: 0 0 auto;
+        transform-origin: 0 50%;
+        background: #2457c5;
+        height: 4px;
+      }
+      .article p {
+        margin-block: 0 60vh;
+      }
+      @keyframes fill {
+        from {
+          scale: 0 1;
+        }
+        to {
+          scale: 1 1;
+        }
+      }
+      @supports (animation-timeline: scroll()) {
+        .progress {
+          display: block;
+          animation: fill linear both;
+          animation-timeline: scroll(root);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <section
+      data-entry="scroll progress bar"
+      data-trigger="progress"
+      data-moves="scale"
+      data-frame="viewport"
+      data-reduced="same"
+    >
+      <div class="progress" data-watch aria-hidden="true"></div>
+      <main class="article" data-read>
+        <h1>How the tide table is read</h1>
+        <p>The first column is the hour.</p>
+        <p>The second is the height of the water.</p>
+        <p>The third says whether it rises or falls.</p>
+        <p>The last line of the day is the first of the next.</p>
+      </main>
+    </section>
+  </body>
+</html>

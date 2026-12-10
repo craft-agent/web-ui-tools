@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>parallax</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .frame {
+        display: grid;
+        position: relative;
+        place-items: center;
+        height: 60vh;
+        overflow: clip;
+      }
+      .layer {
+        position: absolute;
+        inset: -20% 0;
+        background: repeating-linear-gradient(#cfe0ff 0 2rem, #a9c5f5 2rem 4rem);
+      }
+      .frame h2 {
+        position: relative;
+      }
+      @keyframes drift {
+        from {
+          translate: 0 calc(-1 * var(--drift));
+        }
+        to {
+          translate: 0 var(--drift);
+        }
+      }
+      @supports (animation-timeline: view()) {
+        @media (prefers-reduced-motion: no-preference) {
+          .layer {
+            --drift: 12%;
+            animation: drift linear both;
+            animation-timeline: view();
+          }
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="filler"><p>Scroll down.</p></div>
+    <section data-entry="parallax" data-trigger="progress" data-moves="translate">
+      <div class="frame">
+        <div class="layer" data-watch aria-hidden="true"></div>
+        <h2 data-read>The north shore</h2>
+      </div>
+    </section>
+    <div class="filler"></div>
+  </body>
+</html>

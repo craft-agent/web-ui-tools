@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>scale on scroll</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .frame {
+        margin: 0;
+        height: 50vh;
+        overflow: clip;
+      }
+      .picture {
+        display: grid;
+        place-items: center;
+        background: radial-gradient(#ffe2a8, #e9a43c);
+        height: 100%;
+      }
+      @keyframes grow {
+        to {
+          scale: var(--grown);
+        }
+      }
+      @supports (animation-timeline: view()) {
+        @media (prefers-reduced-motion: no-preference) {
+          .picture {
+            --grown: 1.25;
+            animation: grow linear both;
+            animation-timeline: view();
+          }
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="filler"><p>Scroll down.</p></div>
+      <section data-entry="scale on scroll" data-trigger="progress" data-moves="scale">
+        <figure class="frame">
+          <div class="picture" data-watch><p>The lighthouse at dusk</p></div>
+        </figure>
+      </section>
+      <div class="filler"></div>
+    </main>
+  </body>
+</html>
