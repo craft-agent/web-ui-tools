@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>highlight fade</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .sailings {
+        margin-block: 1rem;
+        border-collapse: collapse;
+      }
+      .sailings th,
+      .sailings td {
+        border-bottom: 1px solid #c8c8c8;
+        padding: 0.5rem 1rem;
+        text-align: start;
+      }
+      .sailings tr {
+        --tint: #ffe9a3;
+      }
+      @keyframes tint {
+        from {
+          background-color: var(--tint);
+        }
+      }
+      .sailings tr.changed {
+        animation: tint var(--duration-long) var(--curve-leave);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="highlight fade" data-trigger="press" data-moves="background-color">
+        <h1 data-read>Sailings today</h1>
+        <button type="button" data-control data-read>Delay the island ferry</button>
+        <table class="sailings" data-read>
+          <tr>
+            <th scope="row">Mainland ferry</th>
+            <td>09:00</td>
+          </tr>
+          <tr data-watch>
+            <th scope="row">Island ferry</th>
+            <td>10:30</td>
+          </tr>
+          <tr>
+            <th scope="row">Mail boat</th>
+            <td>12:15</td>
+          </tr>
+        </table>
+        <p role="status"></p>
+      </section>
+    </main>
+    <script>
+      const row = document.querySelector("tr[data-watch]")
+      const time = row.querySelector("td")
+      const said = document.querySelector("[role=status]")
+      /* The minutes one press puts the sailing back. */
+      const delay = 15
+      document.querySelector("button").addEventListener("click", () => {
+        const [hours, minutes] = time.textContent.split(":").map(Number)
+        const late = hours * 60 + minutes + delay
+        const pad = (number) => String(number).padStart(2, "0")
+        time.textContent = `${pad(Math.floor(late / 60) % 24)}:${pad(late % 60)}`
+        said.textContent = `The island ferry now sails at ${time.textContent}.`
+        row.classList.remove("changed")
+        void row.offsetWidth
+        row.classList.add("changed")
+      })
+    </script>
+  </body>
+</html>
