@@ -47,7 +47,7 @@ Where none of them gives a value:
   profile's motion values fill the gap. A profile is never applied to a
   target that has a design system.
 - **Otherwise, propose a value** from the table of fallbacks in
-  the building guide. Name
+  [references/building.md](references/building.md#fallbacks-by-feel). Name
   it in the plan, before anything is built, and say in the report that it
   was proposed. Never take a number from an example for a rule.
 
@@ -116,7 +116,7 @@ one with none, the same rows in the table of fallbacks say what to propose.
 
 ## The parts of an entry
 
-Read the building guide once, before the
+Read [references/building.md](references/building.md) once, before the
 entries: it says what holds for every build.
 
 ```md
@@ -132,13 +132,13 @@ entries: it says what holds for every build.
 - **The build is the form for a target with no library.** A target's own
   library builds the same entry: the trigger, the tell and the reduced form
   hold, and
-  the building guide
+  [references/building.md](references/building.md#a-targets-own-library)
   says what each mechanism is called there.
 - **A build holds no number.** It names the mechanism, and a duration, a
   curve or a distance in it is the target's token.
 - **Every build was run in a browser before it was written down**, in one
   engine. The browsers a feature needs are in
-  the building guide,
+  [references/building.md](references/building.md#the-features-a-build-may-use),
   and the target's own list of browsers decides.
 
 ## From a request to a motion
@@ -152,7 +152,7 @@ entries: it says what holds for every build.
 3. **Settle the values**, in the order above. A value you propose goes into
    the same plan.
 4. **Build**, in the order of
-   the building guide:
+   [references/building.md](references/building.md#the-order-of-building):
    what the target already has, then CSS, then the Web Animations API. A
    library the target lacks comes last, and only with the person's yes.
 5. **Give it its reduced form.** Every entry has one, and it ships in the
@@ -176,7 +176,7 @@ entries: it says what holds for every build.
   motion does not hold back the page's answer to an input.
 
 Each is said in full, with what the standards ask, in
-the building guide.
+[references/building.md](references/building.md).
 
 ## Checking in a browser
 
