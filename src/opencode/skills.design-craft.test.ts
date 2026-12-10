@@ -22,6 +22,10 @@ const MOOD_COLUMN_HEADER = "Mood"
 const PROFILE_BUYS = "Buys"
 /** The one label an entry of the profile may add: what is checked on the screen whatever the entry says. */
 const PROFILE_CHECK = "Check"
+/** What every check of the Japanese reference says after its name, in this order. */
+const JAPANESE_PARTS = ["Why", "Holds when"]
+/** The heading of the section that holds the checks of the Japanese reference. */
+const JAPANESE_CHECKS_HEADING = "What to check"
 /** The sections of the profile that hold no entry: when it applies, and its sources. */
 const PROFILE_SECTIONS_WITHOUT_ENTRIES = ["When it applies", "Sources"]
 /** How an entry opens: a top-level list item with a bold name. */
@@ -98,6 +102,20 @@ describe("the profile", () => {
       })
       .map(nameOf)
     expect(unmarked).toEqual([])
+  })
+})
+
+describe("the Japanese reference", () => {
+  const checks = entriesOf(
+    sectionsOf(reference("japanese.md"), 2).filter(({ heading }) => heading === JAPANESE_CHECKS_HEADING),
+  )
+
+  test("says of every check why it is made and when it holds", () => {
+    expect(checks.length).toBeGreaterThan(0)
+    const incomplete = checks
+      .filter((check) => labelsOf(check, ENTRY_LABEL).join() !== JAPANESE_PARTS.join())
+      .map(nameOf)
+    expect(incomplete).toEqual([])
   })
 })
 
