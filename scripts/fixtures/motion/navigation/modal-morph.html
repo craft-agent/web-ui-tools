@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>modal morph</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .thumb {
+        display: inline-block;
+      }
+      .thumb img {
+        display: block;
+        width: 12rem;
+        height: auto;
+      }
+      .lightbox {
+        border: 0;
+        padding: 1rem;
+        width: min(40rem, 90vw);
+      }
+      .lightbox::backdrop {
+        background-color: rgb(0 0 0 / 0.6);
+      }
+      .lightbox .large {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      .lightbox p {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
+        margin-block: 1rem 0;
+      }
+      /*
+       * One name, on the picture that shows: the large one while the dialog is open, the small one while it is
+       * closed. A view transition then takes the two for one picture, and moves it from one place to the other.
+       */
+      .thumb img,
+      .lightbox .large {
+        view-transition-name: picture;
+      }
+      :root:has(.lightbox[open]) .thumb img {
+        view-transition-name: none;
+      }
+      ::view-transition-group(*),
+      ::view-transition-old(*),
+      ::view-transition-new(*) {
+        animation-duration: var(--duration);
+        animation-timing-function: var(--curve-move);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="modal morph" data-trigger="press" data-moves="view-transition-place">
+        <h1 data-read>The harbor wall</h1>
+        <p data-read>The wall was built for the herring boats, and the light at its end was lit a year later.</p>
+        <!-- Without the script the small picture is a link to the large one. -->
+        <a class="thumb" href="sloop.svg" data-control data-read>
+          <img src="sloop.svg" alt="A sloop off the end of the harbor wall" width="640" height="360" data-watch />
+        </a>
+        <!-- `closedby` lets a press on the dimmed page ask it to close, where the browser knows the attribute. -->
+        <dialog class="lightbox" aria-labelledby="large-title" closedby="any">
+          <img class="large" src="sloop.svg" alt="A sloop off the end of the harbor wall" width="640" height="360" />
+          <p>
+            <span id="large-title">A sloop off the end of the harbor wall</span>
+            <button type="button">Close</button>
+          </p>
+        </dialog>
+      </section>
+    </main>
+    <script>
+      const thumb = document.querySelector(".thumb")
+      const lightbox = document.querySelector(".lightbox")
+      const lessMotion = matchMedia("(prefers-reduced-motion: reduce)")
+      /*
+       * Opening and closing run in a view transition, where the browser has one and the reader has not asked for
+       * less motion, and at once everywhere else.
+       */
+      const change = (update) => {
+        if (!document.startViewTransition || lessMotion.matches) update()
+        else document.startViewTransition(update)
+      }
+      /* Shown as a modal, the dialog takes the focus and gives it back to the small picture. */
+      const enlarge = () => change(() => lightbox.open || lightbox.showModal())
+      const shrink = () => change(() => lightbox.close())
+
+      thumb.setAttribute("aria-haspopup", "dialog")
+      thumb.addEventListener("click", (event) => {
+        event.preventDefault()
+        enlarge()
+      })
+      lightbox.querySelector("button").addEventListener("click", shrink)
+      /* Escape, or a press outside it, asks the dialog to close: the script closes it the way the button does. */
+      lightbox.addEventListener("cancel", (event) => {
+        event.preventDefault()
+        shrink()
+      })
+    </script>
+  </body>
+</html>

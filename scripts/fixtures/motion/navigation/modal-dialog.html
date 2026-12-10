@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>modal dialog</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      /*
+       * Closed, the dialog is clear and a little small. That is the state it leaves to, and the transition of
+       * `display` and of `overlay` keeps it shown, and over the page, until it has got there.
+       */
+      .sure {
+        --small: 0.96;
+        opacity: 0;
+        scale: var(--small);
+        border: 1px solid #c8c8c8;
+        border-radius: 8px;
+        padding: 1.5rem;
+        max-width: 22rem;
+        transition:
+          opacity var(--duration-short) var(--curve-leave),
+          scale var(--duration-short) var(--curve-leave),
+          display var(--duration-short) allow-discrete,
+          overlay var(--duration-short) allow-discrete;
+      }
+      .sure[open] {
+        opacity: 1;
+        scale: 1;
+        transition-duration: var(--duration);
+        transition-timing-function: var(--curve);
+      }
+      /* What dims the page behind it comes and goes with it. */
+      .sure::backdrop {
+        background-color: rgb(0 0 0 / 0);
+        transition:
+          background-color var(--duration-short) var(--curve-leave),
+          display var(--duration-short) allow-discrete,
+          overlay var(--duration-short) allow-discrete;
+      }
+      .sure[open]::backdrop {
+        background-color: rgb(0 0 0 / 0.4);
+        transition-duration: var(--duration);
+        transition-timing-function: var(--curve);
+      }
+      /* Where it enters from: the state it has as it is first shown. */
+      @starting-style {
+        .sure[open] {
+          opacity: 0;
+          scale: var(--small);
+        }
+        .sure[open]::backdrop {
+          background-color: rgb(0 0 0 / 0);
+        }
+      }
+      .sure form {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 1rem;
+      }
+      .sure h2,
+      .sure p {
+        margin-block: 0 1rem;
+        width: 100%;
+      }
+      /* The fade with no growth. */
+      @media (prefers-reduced-motion: reduce) {
+        .sure {
+          --small: 1;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="modal dialog" data-trigger="press" data-moves="opacity scale" data-frame="viewport">
+        <h1 data-read>Mooring seven</h1>
+        <p data-read>The Kestrel is moored here until Friday.</p>
+        <p><button type="button" class="ask" aria-haspopup="dialog" data-control hidden>Leave the mooring…</button></p>
+        <p class="said" role="status"></p>
+        <dialog class="sure" aria-labelledby="sure-title" data-watch>
+          <form method="dialog">
+            <h2 id="sure-title">Leave mooring seven?</h2>
+            <p>The mooring goes to the next boat that asks for it.</p>
+            <button value="stay" autofocus>Stay moored</button>
+            <button value="leave">Leave the mooring</button>
+          </form>
+        </dialog>
+      </section>
+    </main>
+    <script>
+      const ask = document.querySelector(".ask")
+      const sure = document.querySelector(".sure")
+      const said = document.querySelector(".said")
+      /* Shown as a modal, the dialog takes the focus, closes on Escape and gives the focus back to the button. */
+      ask.addEventListener("click", () => {
+        sure.returnValue = ""
+        sure.showModal()
+      })
+      sure.addEventListener("close", () => {
+        if (sure.returnValue === "leave") said.textContent = "The Kestrel has left mooring seven."
+      })
+      ask.hidden = false
+    </script>
+  </body>
+</html>

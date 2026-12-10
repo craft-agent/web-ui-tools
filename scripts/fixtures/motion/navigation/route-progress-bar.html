@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>route progress bar</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .pages {
+        display: flex;
+        gap: 1rem;
+        padding-block: 1rem;
+      }
+      /* The words that say a view is loading keep their line, so that nothing shifts when they come. */
+      .status {
+        margin: 0;
+        min-height: 1.5em;
+      }
+      /* The bar lies along the top edge with no length, and is not seen until a view is asked for. */
+      .bar {
+        --creep: 8s;
+        --short: 0.9;
+        position: fixed;
+        inset: 0 0 auto;
+        transform-origin: left;
+        scale: 0 1;
+        opacity: 0;
+        background: #17324d;
+        height: 3px;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        /* While the view loads, the bar creeps toward a share short of the whole, ever more slowly. */
+        .bar.loading {
+          scale: var(--short) 1;
+          opacity: 1;
+          transition: scale var(--creep) var(--curve);
+        }
+        /* When the view is there, it runs to the end from where it is, and then fades. */
+        .bar.arrived {
+          scale: 1;
+          opacity: 0;
+          transition:
+            scale var(--duration-short) var(--curve),
+            opacity var(--duration) var(--curve-leave) var(--duration-short);
+        }
+        /* The bar says it to the eye, so the words are kept for those who do not see it. */
+        .status {
+          position: absolute;
+          clip-path: inset(50%);
+          width: 1px;
+          height: 1px;
+          min-height: 0;
+          overflow: hidden;
+          white-space: nowrap;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="route progress bar" data-trigger="press" data-moves="scale" data-frame="viewport">
+        <div class="bar" data-watch></div>
+        <nav class="pages" aria-label="Harbor office">
+          <a href="#notices" data-read>Notices</a>
+          <a href="#tides" data-control data-read>Tide tables</a>
+        </nav>
+        <p class="status" role="status"></p>
+        <article id="notices" data-read>
+          <h1 tabindex="-1">Notices</h1>
+          <p>The fuel berth is closed on Thursday morning, and the crane is out of use until the new month.</p>
+        </article>
+        <article id="tides" data-read>
+          <h1 tabindex="-1">Tide tables</h1>
+          <p>Today the water is high at ten past six, morning and evening, and low at noon.</p>
+        </article>
+      </section>
+    </main>
+    <script>
+      const bar = document.querySelector(".bar")
+      const status = document.querySelector(".status")
+      const links = [...document.querySelectorAll(".pages a")]
+      const viewOf = (link) => document.getElementById(link.hash.slice(1))
+      /* How long the loading of a view is made to take here, in milliseconds. */
+      const wait = 1200
+      let visit = 0
+
+      /* Without this script the two views stand one after the other, and the links lead to them. */
+      const show = (link) => {
+        for (const other of links) {
+          viewOf(other).hidden = other !== link
+          if (other === link) other.setAttribute("aria-current", "page")
+          else other.removeAttribute("aria-current")
+        }
+      }
+      /* The bar starts again from nothing: its classes go, a value of the layout is read, and it creeps. */
+      const creep = () => {
+        bar.classList.remove("loading", "arrived")
+        bar.getBoundingClientRect()
+        bar.classList.add("loading")
+      }
+      /* The bar ends, and is put back once what the end set running is over: at once where nothing runs. */
+      const arrive = async () => {
+        bar.classList.replace("loading", "arrived")
+        await Promise.allSettled(bar.getAnimations().map((animation) => animation.finished))
+        bar.classList.remove("arrived")
+      }
+      const go = async (link) => {
+        visit += 1
+        const mine = visit
+        status.textContent = `Loading ${link.textContent.toLowerCase()}…`
+        creep()
+        await new Promise((done) => setTimeout(done, wait))
+        /* A later press has taken the bar over. */
+        if (mine !== visit) return
+        show(link)
+        status.textContent = ""
+        viewOf(link).querySelector("h1").focus()
+        arrive()
+      }
+      for (const link of links)
+        link.addEventListener("click", (event) => {
+          event.preventDefault()
+          go(link)
+        })
+      show(links[0])
+    </script>
+  </body>
+</html>
