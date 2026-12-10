@@ -11,7 +11,7 @@ import { LANGUAGE_NAME, MAX_LANGUAGE_LENGTH, MAX_OCR_LANGUAGES } from "./ocr/set
 import { OCR_ENGINES, OCR_FAILURES } from "./ocr/types"
 
 /** The methods of `webui_image_read`, in the order the schema lists them. */
-export const IMAGE_METHODS = ["measure"] as const
+export const IMAGE_METHODS = ["measure", "text"] as const
 
 /** One of {@link IMAGE_METHODS}. */
 export type ImageMethod = (typeof IMAGE_METHODS)[number]

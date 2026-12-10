@@ -26,7 +26,7 @@ const REFUSED_ARGUMENTS: [string, Record<string, unknown>][] = [
   ["an unknown key", { output_dir: "/tmp" }],
   ["an empty path", { path: "" }],
   ["a path of 4,097 characters", { path: "a".repeat(4_097) }],
-  ["an unknown method", { method: "text" }],
+  ["an unknown method", { method: "ocr" }],
 ]
 
 describe("the arguments of a call", () => {

@@ -49,7 +49,7 @@ describe("the spec", () => {
   })
 
   test("lists its methods", () => {
-    expect(IMAGE_METHODS).toEqual(["measure"])
+    expect(IMAGE_METHODS).toEqual(["measure", "text"])
   })
 
   test("takes a method, a path, the choices of a measure and of a text read, and no argument that names where a file goes", () => {

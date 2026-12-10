@@ -1,6 +1,6 @@
 import { shareOf } from "../share"
 import { alphaRangeOf } from "./measure/alpha"
-import { ColorIndex } from "./measure/colors"
+import { ColorIndex, type ColorTally } from "./measure/colors"
 import { colorDiffers, differsFrom, foregroundMask } from "./measure/foreground"
 import { describePart, type PartFrame } from "./measure/part"
 import { labelListedPixels, scanRegions } from "./measure/regions"
@@ -127,6 +127,16 @@ function notRunOf(parts: readonly Part[]): NotRun[] {
   return count === 0 ? [] : [{ measure: "contrast", reason: "not_opaque", count }]
 }
 
+/** The background of an image: the first of its most common colors, `top`, which the foreground is told apart from. */
+function backgroundOf(top: readonly ColorTally[]): Rgba {
+  return rgbaOfKey(top[0]!.key)
+}
+
+/** The background of the image whose pixels are `rgba`: its most common color, the one `measurePixels` tells the foreground from. */
+export function backgroundOfPixels(rgba: Uint8Array): Rgba {
+  return backgroundOf(new ColorIndex(rgba, 1, new Uint16Array(rgba.length >> 2)).top(0, 1).top)
+}
+
 /** What an image's pixels hold, with every pixel read. */
 export function measurePixels(image: MeasuredImage, options: MeasureOptions = {}): Measures {
   const { width, height, rgba } = image
@@ -141,7 +151,7 @@ export function measurePixels(image: MeasuredImage, options: MeasureOptions = {}
     pixels: tally.pixels,
     share: shareOf(tally.pixels, pixels),
   }))
-  const background = rgbaOfKey(everything.top[0]!.key)
+  const background = backgroundOf(everything.top)
   const { mask, pixels: foregroundPixels } = foregroundMask(rgba, background, tolerance)
   const frame: PartFrame = {
     width,
