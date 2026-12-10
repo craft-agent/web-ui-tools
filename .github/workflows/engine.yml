@@ -21,6 +21,7 @@ on:
       - src/cli/**
       - scripts/build.mjs
       - scripts/check-*.mjs
+      - "!scripts/check-image.mjs"
       - .github/workflows/engine.yml
   pull_request:
     branches: [main]
@@ -38,6 +39,7 @@ on:
       - src/cli/**
       - scripts/build.mjs
       - scripts/check-*.mjs
+      - "!scripts/check-image.mjs"
       - .github/workflows/engine.yml
   workflow_dispatch:
 
