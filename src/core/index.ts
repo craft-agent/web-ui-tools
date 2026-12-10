@@ -113,6 +113,19 @@ export {
   type Severity,
 } from "./page/schemas"
 export { checkPageUrl } from "./page/url"
+export {
+  COMPARE_NOT_RUN_REASONS,
+  COMPARE_NOTE,
+  FAILED_REASONS,
+  screenshotCompareInput,
+  screenshotCompareOutput,
+  type ComparedPair,
+  type CompareCounts,
+  type FailedPair,
+  type NotRunPair,
+  type ScreenshotCompareInput,
+  type ScreenshotCompareOutput,
+} from "./screenshot/compare/schemas"
 export { COMPARE_THRESHOLD_OPTION, MAX_THRESHOLD } from "./screenshot/compare/threshold"
 export { screenshotCreate } from "./screenshot/create"
 export {
