@@ -72,18 +72,20 @@ Every entry has one or more triggers, out of ten:
 
 The entries are in six references, by trigger or by what moves:
 
-| What sets it off, or what moves                                        | Reference                                            |
-| ---------------------------------------------------------------------- | ---------------------------------------------------- |
-| Scrolling: entering the view, scroll progress                          | [references/scroll.md](references/scroll.md)         |
-| A change of state, or time: something enters, leaves, loads or reports | [references/state.md](references/state.md)           |
-| The pointer or the keyboard on one control: hover, focus, press, drag  | [references/input.md](references/input.md)           |
-| Arriving somewhere: load, a change of route, what opens over the page  | [references/navigation.md](references/navigation.md) |
-| Text is what moves, whatever sets it off                               | [references/text.md](references/text.md)             |
-| A chart, a number or a drawn path is what moves, whatever sets it off  | [references/data.md](references/data.md)             |
+| What sets it off, or what moves                                         | Reference                                            |
+| ----------------------------------------------------------------------- | ---------------------------------------------------- |
+| Scrolling: entering the view, scroll progress                           | [references/scroll.md](references/scroll.md)         |
+| A change of state, or time: something enters, leaves, loads or reports  | [references/state.md](references/state.md)           |
+| The pointer or the keyboard on one control: hover, focus, press, drag   | [references/input.md](references/input.md)           |
+| Going somewhere: a change of route or of view, what opens over the page | [references/navigation.md](references/navigation.md) |
+| Text is what moves, whatever sets it off                                | [references/text.md](references/text.md)             |
+| A chart, a number or a drawn path is what moves, whatever sets it off   | [references/data.md](references/data.md)             |
 
 An entry is filed once. A heading that plays as the page loads is an entry
 of text; the same heading revealed as its section arrives is one of
-scrolling, applied to a heading. Read each file the request touches, and
+scrolling, applied to a heading. Load has no file of its own: what plays as
+a page is first shown is an entry of the file that holds its motion, such as
+a **fade slide**, a **stagger** or a **text reveal**. Read each file the request touches, and
 combine entries: "the cards bounce in one after another" is a stagger as the
 list enters the view, with an overshoot on each card, which passes its place
 and settles back.
@@ -109,6 +111,9 @@ of a motion lean:
 | lighter              | light, airy, 軽く, 軽快に, 軽やかに          | less time and less distance                                         |
 | bouncier             | springy, playful, 弾む, ぽよんと, バウンド   | an overshoot that settles                                           |
 | sharper              | mechanical, digital, カチッと, パキッと      | a change at once or in steps, and one speed where something travels |
+
+A word that names neither a motion nor a lean, such as "alive", "modern" or
+いい感じに, leaves the request open: propose entries by name, and wait.
 
 A feel changes values and never the entry: a stagger is a stagger at any
 speed. On a target with motion tokens, a feel chooses among its tokens. On
@@ -149,14 +154,17 @@ entries: it says what holds for every build.
 2. **Name what was asked.** Map the person's words to entries, and write the
    names into the plan, each with its trigger. A name is something a person
    can say yes to, or correct, before anything is built.
-3. **Settle the values**, in the order above. A value you propose goes into
-   the same plan.
+3. **Settle the values**, in the order above. Where the target has several
+   tokens and the request has no word of feel, an entry takes the token the
+   target already uses for a change of the same kind, and the plan says
+   which. A value you propose goes into the same plan.
 4. **Build**, in the order of
    [references/building.md](references/building.md#the-order-of-building):
    what the target already has, then CSS, then the Web Animations API. A
    library the target lacks comes last, and only with the person's yes.
 5. **Give it its reduced form.** Every entry has one, and it ships in the
-   same change.
+   same change. Where an entry allows two, at once or by a fade, take the
+   one the target's own components already have.
 6. **Check it in a browser.**
 7. **Report.**
 

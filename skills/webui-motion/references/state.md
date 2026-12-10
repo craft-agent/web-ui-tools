@@ -30,7 +30,7 @@ What holds for all of them:
 
 - **fade slide**（フェードスライド）. A block that was not there appears with a
   fade and a short rise, and leaves by a fade.
-  - Trigger: change of state.
+  - Trigger: change of state, load.
   - Tell: it enters where it stands, and what follows it makes room at
     once. On entering the view it is a **scroll reveal**. With a growth of
     its size it is a **pop scale**.
@@ -41,7 +41,10 @@ What holds for all of them:
     and `display` with `allow-discrete` ends it. Hiding sets `hidden` again:
     the rule for `[hidden]` fades the block, and its `display` turns to
     `none` when the fade has ended. Without `@starting-style` the block
-    appears at once.
+    appears at once. As a page is first shown, the same rule written for the
+    block itself plays it with no script. A message only the script knows
+    of, such as the result of a request, is not in the markup: the script
+    writes it into a `role="status"` region that is there and empty.
   - Reduced: the fade with no rise.
 - **pop scale**（ポップ）. Something appears growing from a little smaller to
   its size, with a fade.

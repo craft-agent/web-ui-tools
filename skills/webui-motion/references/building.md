@@ -207,8 +207,10 @@ What the Web Content Accessibility Guidelines 2.2 ask of motion:
 
 ## Fallbacks by feel
 
-These are fallbacks: starting values in common use, for a target that has
-no motion tokens and a request that names none. They are no rule and no
+These are fallbacks: starting values in common use, for a value that neither
+the request nor the target gives. A target with no motion tokens lacks them
+all; one with tokens may still lack a gap between items, or a scale under a
+press. They are no rule and no
 taste of this skill. Name the ones you would use in the plan, write them as
 custom properties in one place, so that the target has tokens from then on,
 and report them as proposed.
