@@ -78,7 +78,7 @@ The entries are in six references, by trigger or by what moves:
 | A change of state, or time: something enters, leaves, loads or reports | [references/state.md](references/state.md)   |
 | The pointer or the keyboard on one control: hover, focus, press, drag  | [references/input.md](references/input.md)   |
 | Arriving somewhere: load, a change of route, what opens over the page  | `references/navigation.md`                   |
-| Text is what moves, whatever sets it off                               | `references/text.md`                         |
+| Text is what moves, whatever sets it off                               | [references/text.md](references/text.md)     |
 | A chart, a number or a drawn path is what moves, whatever sets it off  | [references/data.md](references/data.md)     |
 
 An entry is filed once. A heading that plays as the page loads is an entry
