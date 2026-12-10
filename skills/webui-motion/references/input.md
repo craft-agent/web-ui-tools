@@ -167,7 +167,8 @@ What holds for all of them:
   - Tell: the line is drawn along its length. A mark that fades in whole is
     a change of state with no drawing.
   - Build: an SVG `path` with a `pathLength`, dashed with one dash as long as
-    the path, and a `stroke-dashoffset` that hides it. `:checked`, on a
+    the path and a gap longer than it, and a `stroke-dashoffset` that hides
+    it. `:checked`, on a
     checkbox that lies over the box, sets the offset to nothing, with a
     transition. No script.
   - Reduced: the mark appears at once.

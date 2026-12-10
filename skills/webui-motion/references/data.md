@@ -16,7 +16,9 @@ What holds for all of them:
   state is there at once.
 - **A line is drawn by its dash.** A `pathLength` gives a path a length to
   count in, one dash covers it, and a `stroke-dashoffset` of that length
-  hides it. Dashes begin again at every start within a path, so a path with
+  hides it. The gap after the dash is longer than the path: after a gap as
+  long as the path, a second dash begins at the path's end, and a round cap
+  shows it as a dot before the line is drawn, at some sizes. Dashes begin again at every start within a path, so a path with
   two starts draws both parts at once: a stroke that is drawn is a path with
   one start.
 
@@ -127,9 +129,7 @@ What holds for all of them:
   - Trigger: entering the view.
   - Tell: each stroke is drawn along its length, and they come in an order.
   - Build: as a **chart draw**, for several paths, each with a `pathLength`
-    and a delay by its place. With round caps, some strokes showed a dot at
-    their end before they were drawn, and a gap after the dash, longer than
-    the stroke, took it away. The drawing has a name and a caption.
+    and a delay by its place. The drawing has a name and a caption.
   - Reduced: the drawing is there.
 - **svg path morph**（パスモーフ）. One shape changes smoothly into another.
   - Trigger: press, change of state.
