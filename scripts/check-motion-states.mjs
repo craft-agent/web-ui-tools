@@ -28,6 +28,7 @@ export const PROPERTIES = [
   "d",
   "offset-distance",
   "font-variation-settings",
+  "font-weight",
   "letter-spacing",
 ]
 /** The field of a sample that holds the words of an element: what a counter, a typed line or a swapped word changes. */
