@@ -2,6 +2,10 @@ import { describe, expect, test } from "bun:test"
 import {
   PROPERTIES,
   TEXT,
+  VIEW,
+  VIEW_FADE,
+  VIEW_PLACE,
+  VIEW_PROPERTIES,
   clipHidesAll,
   distinctGeometries,
   distinctStates,
@@ -11,13 +15,43 @@ import {
   parseMoves,
   readVerdict,
   reducedVerdict,
+  tidy,
+  withViewFields,
 } from "./check-motion-states.mjs"
 
 /** A sample of an element at rest, with the fields given in its place. */
 function sample(fields = {}) {
   const rest = { x: 48, y: 120, width: 200, height: 40 }
   for (const property of PROPERTIES) rest[property] = "none"
-  return { ...rest, [TEXT]: "", opacity: "1", visibility: "visible", ...fields }
+  return { ...rest, [TEXT]: "", opacity: "1", visibility: "visible", [VIEW_PLACE]: "", [VIEW_FADE]: "", ...fields }
+}
+
+/** What the page reads of one pseudo-element of a view transition, with the values given in place of those at rest. */
+function pseudo(name, values = {}) {
+  const rest = Object.fromEntries(VIEW_PROPERTIES.map((property) => [property, "none"]))
+  return [name, { ...rest, width: "1000px", height: "700px", opacity: "1", ...values }]
+}
+
+/** The root's group, which stays where it is while the two images of the view cross-fade. */
+const rootGroup = pseudo("::view-transition-group(root)", { transform: "matrix(1, 0, 0, 1, 0, 0)" })
+
+/** A sample as the page gives it at one moment of a cross-fade of the whole view, `shown` of the way through. */
+function crossFade(shown, fields = {}) {
+  const images = [
+    pseudo("::view-transition-old(root)", { opacity: String(1 - shown) }),
+    pseudo("::view-transition-new(root)", { opacity: String(shown) }),
+  ]
+  return { ...fields, [VIEW]: [rootGroup, ...images] }
+}
+
+/** A sample as the page gives it while a named element's group is `x` pixels along. */
+function travel(x, fields = {}) {
+  const group = pseudo("::view-transition-group(dot)", {
+    transform: `matrix(1, 0, 0, 1, ${x}, 40)`,
+    width: "48px",
+    height: "48px",
+  })
+  return { ...fields, [VIEW]: [rootGroup, group] }
 }
 
 /** The samples of an element that rises by `distance` in `steps` equal steps. */
@@ -55,8 +89,14 @@ describe("the states of a list of samples", () => {
   test("counts a fade or a change of color as no new geometry", () => {
     expect(distinctStates(fade)).toBe(4)
     expect(distinctGeometries(fade)).toBe(1)
-    const colors = ["color", "background-color", "filter", "stroke-dashoffset", "visibility", TEXT]
+    const colors = ["color", "background-color", "filter", "stroke-dashoffset", "visibility", TEXT, VIEW_FADE]
     expect(distinctGeometries(colors.map((property) => sample({ [property]: "changed" })))).toBe(1)
+  })
+
+  test("counts what a view transition fades as a state, and what it moves as a geometry too", () => {
+    expect(distinctStates([sample(), sample({ [VIEW_FADE]: "changed" })])).toBe(2)
+    expect(distinctStates([sample(), sample({ [VIEW_PLACE]: "changed" })])).toBe(2)
+    expect(distinctGeometries([sample(), sample({ [VIEW_PLACE]: "changed" })])).toBe(2)
   })
 
   test("counts the rectangle, the transforms and the clip path as geometry", () => {
@@ -130,6 +170,88 @@ describe("the verdict that nothing travels under reduced motion", () => {
   test("fails a transform that travels while the rectangle is rounded to one place", () => {
     const turn = ["rotate(0deg)", "rotate(0.1deg)", "rotate(0.2deg)"].map((transform) => sample({ transform }))
     expect(reducedVerdict([turn]).passed).toBe(false)
+  })
+})
+
+describe("a computed value with its numbers rounded", () => {
+  test("rounds a length in pixels to half a pixel, and the lengths of a matrix with it", () => {
+    expect(tidy("width", "102.547px")).toBe("102.5px")
+    expect(tidy("translate", "-0.2px 12.76px")).toBe("0px 13px")
+    expect(tidy("transform", "matrix(1, 0, 0, 1, 32.264, 27.154)")).toBe("matrix(1, 0, 0, 1, 32.5, 27)")
+    expect(tidy("transform", "matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 10.26, 20.74, 0.1, 1)")).toBe(
+      "matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 10.5, 20.5, 0, 1)",
+    )
+  })
+
+  test("rounds any other number to a hundredth, so that a scale or a fade still moves", () => {
+    expect(tidy("transform", "matrix(1.0449, 0, 0, 0.9951, 0, 0)")).toBe("matrix(1.04, 0, 0, 1, 0, 0)")
+    expect(tidy("opacity", "0.0255501")).toBe("0.03")
+    expect(tidy("opacity", "4.32025e-09")).toBe("0")
+    expect(tidy("clip-path", "circle(35.126% at 50% 50%)")).toBe("circle(35.13% at 50% 50%)")
+    expect(tidy("rotate", "12.3456deg")).toBe("12.35deg")
+  })
+
+  test("leaves a value with no number as it is", () => {
+    for (const value of ["none", "", "url(#clip1)"]) expect(tidy("clip-path", value)).toBe(value)
+  })
+})
+
+describe("the two fields of a view transition", () => {
+  test("are empty when no transition runs, and the page's own field is dropped", () => {
+    const [state] = withViewFields([{ x: 1, [VIEW]: [] }])
+    expect(state).toEqual({ x: 1, [VIEW_PLACE]: "", [VIEW_FADE]: "" })
+    expect(withViewFields([{ x: 1 }])[0][VIEW_FADE]).toBe("")
+  })
+
+  test("show a cross-fade in what fades, and never in what moves", () => {
+    const fading = withViewFields([{}, crossFade(0), crossFade(0.25), crossFade(0.5), crossFade(1), {}])
+    expect(fading.map((state) => state[VIEW_PLACE])).toEqual(["", "", "", "", "", ""])
+    expect(fading.map((state) => state[VIEW_FADE])).toEqual([
+      "",
+      "",
+      "::view-transition-new(root) opacity 0.25; ::view-transition-old(root) opacity 0.75",
+      "::view-transition-new(root) opacity 0.5; ::view-transition-old(root) opacity 0.5",
+      "::view-transition-new(root) opacity 1; ::view-transition-old(root) opacity 0",
+      "",
+    ])
+  })
+
+  test("tell of a group from the sample in which it leaves where it began, and not of one that stays", () => {
+    const places = withViewFields([{}, travel(20), travel(60.2), travel(100), {}]).map((state) => state[VIEW_PLACE])
+    expect(places).toEqual([
+      "",
+      "",
+      "::view-transition-group(dot) transform matrix(1, 0, 0, 1, 60, 40) width 48px height 48px",
+      "::view-transition-group(dot) transform matrix(1, 0, 0, 1, 100, 40) width 48px height 48px",
+      "",
+    ])
+  })
+
+  test("go on telling of a group that comes back to where it began, until the transition ends", () => {
+    const places = withViewFields([travel(20), travel(60), travel(20), {}, travel(20)])
+    expect(places.map((state) => state[VIEW_PLACE] !== "")).toEqual([false, true, true, false, false])
+  })
+
+  test("take noise under half a pixel for no move", () => {
+    const places = withViewFields([travel(20), travel(20.01), travel(20.2), travel(19.9)])
+    expect(new Set(places.map((state) => state[VIEW_PLACE]))).toEqual(new Set([""]))
+  })
+
+  test("keep a cross-fade with a change of place at once under three geometries, and fail a travel", () => {
+    const jump = [sample(), crossFade(0, sample({ x: 300 })), crossFade(0.5, sample({ x: 300 })), sample({ x: 300 })]
+    expect(reducedVerdict([withViewFields(jump)])).toEqual({ passed: true, detail: "" })
+    const travelled = withViewFields([sample(), travel(20, sample()), travel(60, sample()), travel(100, sample())])
+    const verdict = reducedVerdict([travelled])
+    expect(verdict.passed).toBe(false)
+    expect(verdict.detail).toBe(`watched element 1 took 3 geometries (${VIEW_PLACE})`)
+  })
+
+  test("are fields a demo may name, each moved by its own kind of transition", () => {
+    const fading = withViewFields([sample(), ...[0, 0.3, 0.6, 1].map((shown) => crossFade(shown, sample()))])
+    expect(movesVerdict([fading], [VIEW_FADE]).passed).toBe(true)
+    expect(movesVerdict([fading], [VIEW_PLACE]).detail).toContain(`${VIEW_PLACE} did not move`)
+    const travelled = withViewFields([20, 40, 60, 80].map((x) => travel(x, sample())))
+    expect(movesVerdict([travelled], [VIEW_PLACE]).passed).toBe(true)
   })
 })
 
@@ -207,6 +329,7 @@ describe("what a section breaks of the protocol", () => {
     expect(faultOf(section)).toBeUndefined()
     expect(faultOf({ ...section, frame: "viewport", reduced: "same", controls: 1 })).toBeUndefined()
     expect(faultOf({ ...section, trigger: "drag", drag: "0,-40" })).toBeUndefined()
+    expect(faultOf({ ...section, trigger: "route", controls: 1 })).toBeUndefined()
   })
 
   test("names a missing or unknown trigger, a missing watch and a drag with no distance", () => {
@@ -227,6 +350,8 @@ describe("what a section breaks of the protocol", () => {
   test("names a field of data-moves that no state has", () => {
     expect(faultOf({ ...section, moves: "opacity  translate" })).toBeUndefined()
     expect(faultOf({ ...section, moves: "opacity top" })).toContain("names top")
+    expect(faultOf({ ...section, moves: `${VIEW_PLACE} ${VIEW_FADE}` })).toBeUndefined()
+    expect(faultOf({ ...section, moves: VIEW })).toContain(`names ${VIEW}`)
   })
 })
 
