@@ -607,7 +607,9 @@ and every entry point checks them the same way.
   WebRTC packet arrived, and no browser process or scratch file is left.
   `pnpm run check:page` calls the page tools through the built command line
   on pages it serves itself, one with each fault a check reports and one with
-  none. A check's script runs only in a page, so this is where it is tested:
+  none, and compares the screenshots it took: of an unchanged page, and of
+  one that changed. A check's script runs only in a page, so this is where it
+  is tested:
   a script that is added or changed is shown there to report what the page
   holds. Without the engine each says it did not run, and exits 2. A workflow
   installs the engine and runs both on macOS and on Linux when what they
