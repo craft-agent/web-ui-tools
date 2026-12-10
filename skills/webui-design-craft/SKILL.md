@@ -30,6 +30,25 @@ Where none of them settles a choice, propose and ask. Never fill the gap with
 a default, and never take a habit of generated screens, or an example of this
 skill, for a rule.
 
+## The style profile
+
+The package ships one set of preferences, named `quiet`: grays with almost no
+color, one accent, a step of 4px, line icons, two weights of type, plain
+words and little motion. It is in
+[references/profile-quiet.md](references/profile-quiet.md), where each entry
+is marked as a preference, with what it buys.
+
+- **The request chooses it by name.** A person asks for `quiet`, or accepts
+  it where you offered it among the proposals of a direction. Nothing else
+  turns it on, and this skill states a preference nowhere else.
+- **It is never applied to a target that has a design system**, even where
+  the request names it. Keep the target's values, and say in the report that
+  the profile was not applied, and why.
+- **Where it applies**, it gives the values the target and the approved
+  direction leave open. The direction stands above it.
+- **Where it was not chosen**, on a target that settles nothing, each such
+  value is proposed with the direction and approved by the person.
+
 ## Two ways in
 
 - **A direction only.** The person asks for a look, a mood, a palette or a
@@ -155,7 +174,9 @@ on a target that settles nothing.
 - **Where the target settles the look**, the direction says what the target
   already is. It is no place to change it.
 - **Where the target settles nothing**, propose: the direction you would
-  take, and one or two alternatives, each shown as the lines that differ.
+  take, and one or two alternatives, each shown as the lines that differ. The
+  profile `quiet` may be offered among them, by its name and what it would
+  give.
 - **What you do not know is written as an assumption** and asked about: an
   audience, the period a figure covers, what a number is compared with, a
   page that says two things. Never show a guess as a fact.
@@ -183,9 +204,10 @@ Where almost every line will change, decide all nine first and then rewrite
 the screen once.
 
 In every pass the order of authority holds for each decision: a value comes
-from the target where the target has one, and from the approved direction
-where it has none. A pass below says what it decides and what to check under
-any brand. It gives no value.
+from the target where the target has one, from the approved direction where
+it has none, and from the profile where the request chose it and the two
+leave the value open. A pass below says what it decides and what to check
+under any brand. It gives no value.
 
 ### Spacing
 
@@ -374,6 +396,7 @@ Put first what the work came to, in a sentence. Then:
 
 - the direction as approved, and that the person approved it;
 - what the target settled, and the work kept;
+- whether the profile was applied, or was named and not applied, and why;
 - what changed, pass by pass;
 - the findings the direction kept, each with its element;
 - the claims shown to the person, and the placeholder content replaced;

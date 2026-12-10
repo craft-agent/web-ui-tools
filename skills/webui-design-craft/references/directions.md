@@ -58,6 +58,10 @@ the request named one or the person chose one.
   true, is asked beside the direction and never written into it as a fact.
 - **Say what each choice costs**: an alternative that changes the typeface
   or needs a picture is more work than one that does not.
+- **The profile `quiet` may be one of the alternatives**, where the target
+  has no design system: give its name, and say in a sentence what it would
+  give this screen. It is in [profile-quiet.md](profile-quiet.md), and it
+  applies only once the person picks it.
 
 ## The moods
 
@@ -236,6 +240,9 @@ each.
 > - B. World: a seed catalogue of a century ago, with engraved plates.
 >   Moments: one plate per season. Needs four pictures, which would be
 >   generated or drawn, and so a yes to that spend.
+> - C. The profile `quiet`, under the world above: warm grays, one accent of
+>   moss, line icons, and the packets as the one place with color. The least
+>   work of the three.
 
 **Asked beside it**: who reads the page, gardeners who know the library or
 neighbors who have never heard of it; and whether "over 300 varieties" is a
