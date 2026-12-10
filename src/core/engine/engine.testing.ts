@@ -58,7 +58,8 @@ export const TEST_PLATFORM: EnginePlatform = { os: "linux", arch: "x64" }
 /** The variables a shell adds to its own environment, which no caller passed. */
 const SHELL_ADDED = new Set(["PWD", "OLDPWD", "SHLVL", "_"])
 
-const recordCall = (log: string) => `{
+/** The shell commands that append one call of a fake program (its arguments, directory and environment) to the file `log` beside it. */
+export const recordCall = (log: string) => `{
   echo "@@call"
   echo "@@cwd=$(pwd)"
   for arg in "$@"; do printf '@@arg=%s\\n' "$arg"; done
@@ -138,7 +139,8 @@ export async function failure(promise: Promise<unknown>): Promise<unknown> {
   return undefined
 }
 
-async function writeExecutable(path: string, content: string): Promise<void> {
+/** Writes `content` to `path` as a file anyone may run. */
+export async function writeExecutable(path: string, content: string): Promise<void> {
   await writeFile(path, content)
   await chmod(path, 0o755)
 }
@@ -171,7 +173,8 @@ function parseCalls(text: string): FakeCall[] {
   return calls
 }
 
-async function readCalls(path: string): Promise<FakeCall[]> {
+/** The calls `recordCall` logged to the file at `path`; none when it does not exist. */
+export async function readCalls(path: string): Promise<FakeCall[]> {
   try {
     return parseCalls(await readFile(path, "utf8"))
   } catch {

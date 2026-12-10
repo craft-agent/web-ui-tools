@@ -1,11 +1,11 @@
 import { constants } from "node:fs"
-import { access, mkdtemp, realpath, rm, stat } from "node:fs/promises"
-import { tmpdir } from "node:os"
+import { access, stat } from "node:fs/promises"
 import { join } from "node:path"
 import { engineInstallCommand } from "../engine/command"
 import { enginePaths, readEngineState, type EngineState } from "../engine/state"
 import { ToolError } from "../errors"
 import { exitFailure, run } from "../runner"
+import { withScratch } from "../scratch"
 import type { ToolContext } from "../tool"
 import { hostRuleOf, type HostRule } from "./hosts"
 import {
@@ -35,9 +35,6 @@ const DRIVER_PATH = ["dist", "driver.js"] as const
 const SCRATCH_PREFIX = "pages-"
 /** How long past its deadline the driver may run: it ends by itself at the deadline, and the runner's limit stops one that does not. */
 const DRIVER_GRACE_MS = 15_000
-/** How often the removal of the scratch directory is tried again, and how long apart in milliseconds. */
-const SCRATCH_REMOVAL_RETRIES = 3
-const SCRATCH_REMOVAL_DELAY_MS = 200
 /** The directories the request check stands in for: the real ones exist only once the engine is known to be ready. */
 const PLACEHOLDER_DIRS: Directories = { engineDir: "/engine", scratchDir: "/scratch" }
 
@@ -239,9 +236,7 @@ export async function loadPages<T>(
   const paths = enginePaths(stateDir)
   const sources = await readSources(request.sources ?? [], paths, engineInstallCommand(runtime.cli, stateDir))
 
-  const made = await mkdtemp(join(tmpdir(), SCRATCH_PREFIX))
-  try {
-    const scratchDir = await realpath(made)
+  return withScratch(SCRATCH_PREFIX, async (scratchDir) => {
     const driverRequest = driverRequestOf(
       hostRuleOf(ctx.options),
       request,
@@ -261,13 +256,5 @@ export async function loadPages<T>(
     if (result.code !== 0) throw exitFailure(result, DRIVER)
     const reply = readReply(result.stdout, driverRequest)
     return await use({ available: true, browserVersion: reply.browser_version, scratchDir, loads: reply.loads })
-  } finally {
-    // A browser that is being stopped may still write into its profile for a moment, so the removal is tried again.
-    await rm(made, {
-      recursive: true,
-      force: true,
-      maxRetries: SCRATCH_REMOVAL_RETRIES,
-      retryDelay: SCRATCH_REMOVAL_DELAY_MS,
-    }).catch(() => {})
-  }
+  })
 }

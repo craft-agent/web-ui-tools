@@ -7,6 +7,7 @@ provides_tools:
   - webui_grant_create
   - webui_grant_read
   - webui_grant_revoke
+  - webui_image_read
   - webui_page_read
   - webui_screenshot_compare
   - webui_screenshot_create
@@ -52,6 +53,15 @@ config_schema:
   color_schemes:
     type: list
     description: "The color schemes a page is loaded in when a call names none: light, dark or both."
+  tesseract_path:
+    type: list
+    description: "The one absolute path of the Tesseract program, for a harness whose PATH lacks it; default the tesseract on PATH."
+  ocr_program:
+    type: list
+    description: "The one absolute path of an OCR program that follows the package's protocol, read beside Tesseract."
+  ocr_languages:
+    type: list
+    description: "The languages Tesseract reads when a call names none, at most 8 names such as eng or jpn; default eng."
   require_plugins:
     type: list
     description: The Hermes plugins that must be loaded; while one is not, every write is refused before it is approved.

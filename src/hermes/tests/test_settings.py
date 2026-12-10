@@ -66,6 +66,9 @@ class OptionFlagsTest(unittest.TestCase):
                 "page_hosts": {"type": "list", "max": 50},
                 "viewports": {"type": "list", "max": 4},
                 "color_schemes": {"type": "list", "max": 2},
+                "tesseract_path": {"type": "paths", "max": 1},
+                "ocr_program": {"type": "paths", "max": 1},
+                "ocr_languages": {"type": "list", "max": 8},
             },
         )
 

@@ -42,7 +42,40 @@ export {
   type EngineState,
 } from "./engine/state"
 export { isWithin, isWithinPlanned } from "./paths"
-export { IMAGE_DIRS_OPTION, MAX_IMAGE_DIRS, requireReadableDir } from "./readable"
+export { IMAGE_DIRS_OPTION, MAX_IMAGE_DIRS, requireReadableDir, type ReadableContext } from "./readable"
+export { MAX_IMAGE_BYTES, readImageFile, type FileFailure, type ImageFile } from "./image/file"
+export {
+  IMAGE_TYPES,
+  ImageKindError,
+  readImageKind,
+  type ImageFault,
+  type ImageKind,
+  type ImageType,
+} from "./image/kind"
+export {
+  DEFAULT_OCR_LANGUAGES,
+  MAX_OCR_LANGUAGES,
+  OCR_LANGUAGES_OPTION,
+  OCR_PROGRAM_OPTION,
+  TESSERACT_PATH_OPTION,
+} from "./image/ocr/settings"
+export { imageRead } from "./image/read"
+export {
+  IMAGE_METHODS,
+  IMAGE_NOTE,
+  IMAGE_NOT_RUN_MEASURES,
+  IMAGE_NOT_RUN_REASONS,
+  STORED_BIT_DEPTHS,
+  STORED_COLORS,
+  imageReadInput,
+  imageReadOutput,
+  type ImageMethod,
+  type ImageNotRun,
+  type ImageReadInput,
+  type ImageReadOutput,
+  type Stored,
+  type StoredColor,
+} from "./image/schemas"
 export {
   DEFAULT_PAGE_HOSTS,
   MAX_PAGE_HOSTS,

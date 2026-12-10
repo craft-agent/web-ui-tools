@@ -22,6 +22,12 @@ export const NETWORK_PASS = [
 const FIXED_ENV = { NO_COLOR: "1", TERM: "dumb" } as const
 /** The code point budget of the program's own words in a failure message, including an ellipsis when cut. */
 const MAX_FAILURE_TEXT = 300
+/** The most bytes of each of a program's two outputs the runner keeps unless a call asks for less: 8 MiB. */
+export const MAX_OUTPUT_BYTES = 8_388_608
+/** The bytes of a mebibyte, which a failure message counts the limit in. */
+const MEBIBYTE = 1_048_576
+/** The significant digits of the limit in a failure message. */
+const LIMIT_DIGITS = 3
 
 export type RunOptions = {
   /** The environment the passed-through variables are read from (never merged whole). */
@@ -38,6 +44,8 @@ export type RunOptions = {
   signal?: AbortSignal
   /** The program's name in messages; defaults to the basename of `argv[0]`. */
   name?: string
+  /** The most bytes of each of stdout and stderr the program may print; `MAX_OUTPUT_BYTES` when left out. */
+  maxOutputBytes?: number
 }
 
 function childEnv(options: RunOptions): Record<string, string> {
@@ -72,12 +80,14 @@ function spawnFailure(error: unknown, name: string): unknown {
  * variables and the `pass` names read from `options.env` when set, `NO_COLOR`
  * and `TERM` switched to a plain terminal, then `set` over all of it.
  *
- * A program that is not found, cannot be run, or outlives `timeoutMs` throws
- * a `ToolError`; an abort rethrows its `AbortError`. A non-zero exit is
- * returned, since what it means is the caller's to decide (see `exitFailure`).
+ * A program that is not found, cannot be run, outlives `timeoutMs` or prints
+ * more than `maxOutputBytes` on one output throws a `ToolError`; an abort
+ * rethrows its `AbortError`. A non-zero exit is returned, since what it means
+ * is the caller's to decide (see `exitFailure`).
  */
 export async function run(argv: readonly string[], options: RunOptions): Promise<ExecResult> {
   const name = options.name ?? basename(argv[0] ?? "")
+  const limit = options.maxOutputBytes ?? MAX_OUTPUT_BYTES
   let result: ExecResult
   try {
     result = await exec([...argv], {
@@ -86,6 +96,7 @@ export async function run(argv: readonly string[], options: RunOptions): Promise
       stdin: options.stdin,
       signal: options.signal,
       timeoutMs: options.timeoutMs,
+      maxOutputBytes: limit,
     })
   } catch (error) {
     throw spawnFailure(error, name)
@@ -96,10 +107,17 @@ export async function run(argv: readonly string[], options: RunOptions): Promise
       details: { program: name, timeout_seconds: seconds },
     })
   }
+  if (result.outputLimit) {
+    const mebibytes = Number((limit / MEBIBYTE).toPrecision(LIMIT_DIGITS))
+    throw new ToolError("upstream_error", `${name} printed more than ${mebibytes} MiB.`, {
+      details: { program: name, limit_bytes: limit },
+    })
+  }
   return result
 }
 
-function lastLine(text: string): string | undefined {
+/** The last line of `text` that is not blank, trimmed; undefined when every line is. */
+export function lastLine(text: string): string | undefined {
   const lines = text
     .split(/\r?\n/)
     .map((line) => line.trim())

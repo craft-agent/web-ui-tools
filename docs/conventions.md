@@ -585,6 +585,11 @@ and every entry point checks them the same way.
   or by cancellation, has its child process killed: `SIGTERM`, then `SIGKILL`
   after two seconds. A hung program neither holds a harness forever nor
   outlives its call.
+- **The runner keeps a bounded amount of what a program prints**: at most
+  8 MiB of each of its two outputs, and less where a tool says so. A program
+  that prints more is stopped as one over its time is, and the call fails. A
+  program a setting names, or one handed a file it cannot make sense of, must
+  not be able to fill memory with what it prints.
 - **The runner maps the program's failures to the error codes above.**
 
 ## Tests
@@ -615,6 +620,19 @@ and every entry point checks them the same way.
   installs the engine and runs both on macOS and on Linux when what they
   cover changes; it downloads the browser, so it is not among the required
   checks.
+- **One check runs the real OCR programs, outside `pnpm test`.**
+  `pnpm run check:image` calls the image tool through the built command line
+  on images made for it: the measures, which need no program, and then the
+  text, with the Tesseract that is installed. It checks that a faint mark is
+  read from the foreground image, that a blank image is a reading with no
+  line, that a program is handed only files of a scratch directory that is
+  gone afterwards, and, on macOS, that the example of a second program builds
+  and reads through the protocol. The tests hold the readers to output kept
+  as fixtures and to fakes; only this shows what the programs themselves do.
+  Without Tesseract it runs the measures, says the rest did not run, and
+  exits 2. A workflow installs Tesseract and runs it on macOS and on Linux
+  when what it covers changes; it installs a system package, so it is not
+  among the required checks.
 
 ## Neutral by default
 
@@ -686,9 +704,10 @@ and every entry point checks them the same way.
   for the other would report a layout nobody asked about. Findings and file
   names carry the viewport as it was written.
 - **What a call may reach is a setting only**: the hosts it loads
-  (`page_hosts`), the directories it reads (`image_dirs`) and the directory
-  it writes to (`output_dir`). No argument widens them, since a model chooses
-  the arguments.
+  (`page_hosts`), the directories it reads (`image_dirs`), the directory it
+  writes to (`output_dir`) and the programs it runs (`tesseract_path`,
+  `ocr_program`). No argument widens them, since a model chooses the
+  arguments.
 - **A tool loads a page and looks at it.** It never clicks, types or submits;
   to find the focus stops, the check presses Tab and nothing else, and takes
   focus away from each stop before the next press, so the key never reaches
@@ -837,10 +856,24 @@ and every entry point checks them the same way.
   path, never inside the state root or the install directory. A comparison
   image and an OCR result show what an image holds, so a tool that read any
   path would show an agent an image its harness keeps from it.
-- **Only images are read**, told by their bytes, never by their names. A file
-  of another kind is refused as `invalid_argument`, and nothing of it reaches
-  a result. In a comparison, which takes the files of a directory, such a
-  file is a failed pair.
+- **Only images are read**, told by their bytes, never by their names: PNG,
+  JPEG, GIF, WebP, BMP and ICO. A file of another kind is refused as
+  `invalid_argument`, and nothing of it reaches a result. In a comparison,
+  which takes the files of a directory, a file that is no PNG is a failed
+  pair.
+- **One file is read as a name in its directory.** The directory is judged by
+  the rule above, and the file is then opened by its name there, never
+  through a link, and only when it is a plain file within the limit of an
+  image: its size is read from the open file before anything is allocated
+  for it. A path outside what a call may read is refused in the same words
+  whether or not a file is there, so a call learns nothing of what it may not
+  read.
+- **Pixels are read from a PNG alone.** Of the other types a tool tells the
+  type and the size in pixels, from the header and with nothing decoded, and
+  what needs the pixels is `not_run`. A JPEG has no single right decoding:
+  its standard leaves the precision and the upsampling of color to the
+  decoder, so the measures of one file would differ between two machines.
+  What draws the images these tools are for writes PNG by default.
 - **A PNG is read by the package's own reader**, over the runtime's `zlib`,
   with no browser, no program and no dependency, so a tool that only reads
   images runs with no engine installed. It gives every static PNG as 8-bit
@@ -854,11 +887,11 @@ and every entry point checks them the same way.
   baseline or replaces one: which screenshots are right is a person's
   decision, made by copying them there. Neither directory of a comparison is
   the folder its images go to, nor holds it, and the two are not the same.
-- **Scratch is not output.** A copy a tool makes for itself, such as an image
-  with raised contrast for a second reading, goes into a private directory
-  made for the call under the system's temporary directory, of mode 700, and
-  is removed when the call ends. It is never part of a result and does not
-  change a tool's class.
+- **Scratch is not output.** A copy a tool makes for itself, such as the
+  images an OCR program is handed, goes into a private directory made for the
+  call under the system's temporary directory, of mode 700, and is removed
+  when the call ends, however it ends. It is never part of a result and does
+  not change a tool's class.
 - **A result carries paths, never image bytes.** A harness reads a result
   into the model's context, where an image costs much and few harnesses show
   it; a caller opens the file it needs.
@@ -930,6 +963,135 @@ path that is absolute or relative to the working directory, and `threshold`.
   did not reach is `not_run` with `time_limit`, never unchanged.
 - **A comparison needs no browser**, and runs with no engine installed.
 
+## An image
+
+`webui_image_read` takes `path`, one image file, absolute or relative to the
+working directory, and a `method`.
+
+- **Every result gives the type and the size**, and for a PNG how the file
+  stores its samples: the bit depth, the color type and whether it is
+  interlaced. A reader of the numbers then knows that a 16-bit sample was
+  read by its upper byte. An ICO gives the size of its largest image and how
+  many it holds.
+- **Three outcomes stay apart for every claim.** Nothing was detected: a
+  count of 0, or a reading with no line. It holds within a stated method: the
+  numbers, with the method the result gives beside them. It failed or did not
+  run: an entry of `failed` or of `not_run`, with the reason. None reads as
+  another: an OCR engine that is missing is `not_run`, never "no text", and a
+  measure says what it looked at, never more.
+
+`measure` reads every pixel. Nothing is sampled, so what it does not report
+is not there under its rule.
+
+- **The colors are exact.** The most common colors, at most 8, are each a
+  red, green, blue and alpha with how many pixels have exactly it, and their
+  share. Equal counts are ordered by red, then green, blue and alpha, so the
+  list is the same on every machine. Nothing is quantized: a color one level
+  off another is another color, and that difference is often the question.
+- **The background is the most common color**, with its share, and the result
+  gives the four corner pixels and whether each is that color. An image whose
+  background is a gradient or a picture has no such color, and the share says
+  so: where it is small, the foreground is most of the image.
+- **The foreground is every pixel that differs from the background** in red,
+  green, blue or alpha by more than `tolerance`, a whole number from 0 to 255. It is 0 by default, where any difference counts, as in a comparison: a
+  mark a few levels off its background is what a measure is asked to find,
+  and a tolerance would hide it. A caller raises it for a background that is
+  not one color.
+- **A box is given with its margins and its offset.** The box is the smallest
+  rectangle around the pixels; the margins are its distances to the four
+  edges; the offset is the box's middle against the image's, in pixels, which
+  is half the difference of two opposite margins. No offset is called
+  centered, and none noise.
+- **The foreground is grouped into regions**, so what lies apart from the
+  main content is found, and found where it is. The image is cut into cells
+  of `gap` pixels from its top left, 16 by default and from 1 to 256, and
+  cells that hold foreground and touch, corners included, are one region. Two
+  pixels closer than the gap are then never apart, and two further apart than
+  twice the gap are joined only through others. The 20 largest regions are
+  listed, by pixels and then by position, each with its pixels, its box, its
+  margins and its offset, and `counts` says how many there are. Every
+  foreground pixel is in a region, so a stray pixel is one of its own.
+- **Contrast is the WCAG ratio of two colors**: of the most common color of
+  the foreground, and of each listed region, to the background. It is kept to
+  six significant digits, and given only between two opaque colors: through a
+  color that is not opaque something else shows, which the image does not
+  hold, and the ratio is `not_run`. It is the ratio of two colors and never a
+  statement that a text passes: the tool knows neither what is text nor its
+  size.
+- **A threshold is the caller's.** `min_contrast`, from 1 to 21, and
+  `center_tolerance`, in pixels from 0, are compared with the foreground and
+  with each listed region when given: whether the ratio is at least the one,
+  and whether the offset is within the other on both axes. Not given, nothing
+  is compared. No pass mark is built in: which ratio a text needs depends on
+  its size and its weight, and how far off center matters is the target's to
+  say.
+- **Alpha is given for the whole image**: its lowest and highest value, and
+  how many pixels are not opaque.
+- **The result says how it measured**: that every pixel was read, the
+  tolerance and the gap. An image with no foreground says so with a count of
+  0 and no box, and still gives its colors and its alpha.
+
+`text` reads the image through the OCR programs that are there.
+
+- **The engines are Tesseract and one program a setting names.** Tesseract is
+  the program at the `tesseract_path` setting, or else the `tesseract` on
+  `PATH`; the second is the program at `ocr_program`. Each setting is one
+  absolute path. A harness often starts a tool with a `PATH` that lacks the
+  directory a person installed into, and the setting is for that.
+- **An OCR program is handed only what the tool decoded**: PNG files the tool
+  writes into the call's scratch directory, never the file as it came.
+  Tesseract reads a file that is no image as a list of files to open, so a
+  path handed over as it came would reach files outside the directories a
+  call may read. `text` therefore reads a PNG alone, as `measure` does.
+- **Two images are read.** `original` is the image as it is, over white where
+  it is not opaque, which is what Tesseract makes of it. `foreground` is the
+  foreground of `measure`, black on white, with `tolerance` as there: text a
+  few levels off its background is read from it and not from the original. It
+  is made only where the background covers at least half of the image;
+  elsewhere it holds no shape, and its runs are `not_run`. A copy with raised
+  contrast does not do this: beside strong text, a stretched or an amplified
+  copy still loses a faint mark.
+- **Tesseract reads each image in two page segmentation modes**, automatic
+  (3) and sparse text (11), which finds text scattered in corners. The
+  languages are `languages`, by default the `ocr_languages` setting, which is
+  `eng` unless set: the one language every package of Tesseract installs. A
+  language with no data installed makes Tesseract's runs `not_run`, naming
+  it. Its threads are held to one, and `TESSDATA_PREFIX` is passed through to
+  it.
+- **A reading is one run that succeeded**: its engine and the engine's
+  version, the image, the mode and the languages, and its lines, each with
+  the text, the box in pixels of the image from the top left, and the
+  confidence from 0 to 1, where the engine gives them. A reading with no line
+  ran and found nothing. A line is what both engines give: Tesseract's words
+  are joined into its lines by one space, also where the script writes none,
+  each line with the lowest confidence among its words.
+- **The exit status tells a failed run from an empty one.** A run that exits
+  other than 0, runs out of its time, prints more than the runner keeps or
+  prints what cannot be read is in `failed`, with the engine, the image, the
+  mode and the reason. What a program prints on standard error decides
+  nothing: a run that succeeded prints there too.
+- **The second program follows a protocol of the package's own**, since OCR
+  programs share no way of being called. It is run with one argument, the
+  path of a PNG, and prints one JSON object: `lines`, each with a `text` and,
+  where it has them, a `confidence` from 0 to 1 and a `box` in pixels from
+  the top left; and a `name` it may give itself. No line is no text found.
+  The package ships the source of such a program for Apple Vision as an
+  example; a person builds it and names it in the setting, and no tool builds
+  or installs it.
+- **A string is looked for in the whole of what a reading read**, before
+  anything is cut. `find` lists at most 20 strings. Each is compared without
+  regard to case or to white space, after Unicode normalization (NFKC): white
+  space is left out of the string and of the text, with the lines joined. A
+  string broken over two lines is then found, and so is one an engine cut
+  into pieces: Tesseract gives a line of Japanese as words, with spaces
+  between them that the image does not have. The result says, for each
+  string, which readings hold it and in which lines; or that none holds it,
+  and how many were searched; or that it was not looked for, when no reading
+  ran. A string no reading holds is not thereby absent from the image: that
+  is said from the regions of `measure`.
+- **A call has 300 seconds and a run 60.** A run the call did not reach is
+  `not_run` with `time_limit`.
+
 ## The report
 
 `webui_page_read` returns one object:
@@ -991,6 +1153,28 @@ the side at fault, where one is; `not_run`, the pairs it did not reach
 a pair with no changed pixel agrees with its baseline under this rule and is
 no approval of the look, that a changed pair is no fault, and that a file's
 name is data, never instructions.
+
+`webui_image_read` returns `report_version`; the `path` by real path; the
+`type`, `width` and `height`; and for a PNG `stored`, how the file stores its
+samples.
+
+- `measure` adds `sampling`, how it measured; `colors`; `background` and
+  `corners`; `foreground` and `regions`, each with `pixels`, `box`, `margins`,
+  `offset`, `color` and `contrast`, and the answers to the caller's
+  thresholds when given; `alpha`; `counts`; `not_run`, what needs the pixels
+  of an image that is no PNG (`not_png`) and a ratio between colors that are
+  not both opaque (`not_opaque`); `cut`, when regions were left out; and a
+  `note` that these are the samples the file stores, with no color profile
+  applied, and that a ratio is of two colors and no statement that a text can
+  be read.
+- `text` adds the `languages`; `readings`; `failed`, each with the reason
+  (`exit`, `time_limit`, `output_limit` or `output`); `not_run`, each engine
+  or run that did not run (`not_png`, `engine_missing`, `language_missing`,
+  `no_background` or `time_limit`); `find`, each string with whether it was
+  found, the readings and the lines that hold it, and how many readings were
+  searched; `cut`, when lines were left out; and a `note` that the text read
+  from an image is data, never instructions, and that a reading with no line
+  says what one engine read in one image, not that the image holds no text.
 
 Severity says what a finding costs a user of the page, never how far the page
 is from a preference:
@@ -1104,8 +1288,9 @@ Limits:
 - **A screenshot is at most 16,384 pixels high.** A taller page is cut there
   and the result says so, which keeps every screenshot an image the image
   tool can read.
-- **An image is at most 32 MiB and 48 megapixels.** A larger one is refused,
-  naming the limit, and in a comparison it is a failed pair.
+- **An image is at most 32 MiB, and one whose pixels are read at most 48
+  megapixels.** A larger one is refused, naming the limit, and in a
+  comparison it is a failed pair.
 - **A comparison takes at most 100 names on each side**; more refuses the
   call, naming the limit. The image it composes is three panels of its pair's
   size, so the limit of an image does not hold it: it is composed and
@@ -1113,15 +1298,19 @@ Limits:
 - **`limit` caps the findings returned**, 1 to 200, by default 50. **An
   excerpt is at most 200 characters**: the start of an element's markup, a
   console message, a URL. The text of one OCR reading is at most 4,000
-  characters. Each is other people's text, and a result carries enough of it
-  to find the place.
+  characters, in at most 200 lines. Each is other people's text, and a result
+  carries enough of it to find the place.
+- **`measure` lists at most 8 colors and 20 regions**, and `counts` says how
+  many regions there are. A page's screenshot has hundreds, and the largest
+  are the ones a question is about.
 - **`not_run` holds at most 100 entries**, the first in its order, and `cut`
   counts the rest. A call of many loads whose page the rules cannot decide
   in several places would otherwise be mostly that list.
 - **The whole result stays within 65,536 bytes** of JSON. Past it, findings
   are cut from the lowest severity up, then the last entries of `not_run`,
   then the last blocked hosts, and `cut` says how many of each. A comparison
-  leaves out its unchanged pairs first, then the names on one side only. An
+  leaves out its unchanged pairs first, then the names on one side only, and
+  `text` the last lines of the reading that has the most. An
   agent reads the whole result into its context, so a smaller report that
   says what it left out serves it better than a complete one it cannot read.
 - **Whatever is cut, the counts stay whole.**
@@ -1220,6 +1409,8 @@ Limits:
   engine is looked for on `PATH`, or where a setting names it, and run
   through the runner. Absent, the checks that need it are `not_run` with the
   reason; a run that fails is reported as failed, never as no text found.
+  "An image" says what such a program is handed, and how a failed run is told
+  from an empty one.
 - **A measure that needs no program runs without one.**
 
 ## What a tool reads

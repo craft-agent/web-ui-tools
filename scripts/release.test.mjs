@@ -173,6 +173,11 @@ describe("package files", () => {
     expect(isPacked(path, pkg.files)).toBe(true)
   })
 
+  // The documentation points at it: the source of a second OCR program a person builds.
+  test("the example of an OCR program is packed", () => {
+    expect(isPacked("examples/ocr-vision.swift", pkg.files)).toBe(true)
+  })
+
   test("the Hermes tests are not packed", () => {
     expect(isPacked("src/hermes/tests", pkg.files)).toBe(false)
   })

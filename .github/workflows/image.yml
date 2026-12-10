@@ -1,0 +1,90 @@
+name: Image
+
+# The check with a real OCR program: it installs Tesseract with the system's
+# package manager and reads images through it on macOS and on Linux. It is
+# not among the required checks and runs only when what it covers changes, or
+# by hand. The two lists of paths are the same.
+on:
+  push:
+    branches: [main]
+    paths:
+      - src/core/image/**
+      - src/core/png/**
+      - src/core/exec.ts
+      - src/core/runner.ts
+      - src/core/scratch.ts
+      - src/core/readable.ts
+      - src/core/paths.ts
+      - src/cli/**
+      - scripts/build.mjs
+      - scripts/check-image.mjs
+      - scripts/check-shared.mjs
+      - scripts/fixtures/image/**
+      - examples/**
+      - .github/workflows/image.yml
+  pull_request:
+    branches: [main]
+    paths:
+      - src/core/image/**
+      - src/core/png/**
+      - src/core/exec.ts
+      - src/core/runner.ts
+      - src/core/scratch.ts
+      - src/core/readable.ts
+      - src/core/paths.ts
+      - src/cli/**
+      - scripts/build.mjs
+      - scripts/check-image.mjs
+      - scripts/check-shared.mjs
+      - scripts/fixtures/image/**
+      - examples/**
+      - .github/workflows/image.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Let Corepack download the pinned pnpm without an interactive prompt.
+  COREPACK_ENABLE_DOWNLOAD_PROMPT: 0
+
+jobs:
+  image:
+    name: Image (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Use Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Enable pnpm
+        run: corepack enable
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build
+        run: pnpm run build
+      - name: Install Tesseract
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            sudo apt-get update
+            sudo apt-get install -y tesseract-ocr
+          else
+            brew install tesseract
+          fi
+      - name: Print Tesseract's version
+        run: tesseract --version
+      - name: Check images with the tools
+        run: pnpm run check:image

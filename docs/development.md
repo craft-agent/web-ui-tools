@@ -109,6 +109,28 @@ A change to the pin (`engine/package.json`, then `pnpm run engine:lock`, then
 the browser's revision and version in `src/core/engine/pin.ts`) is followed
 by that check, since the browser moves with it.
 
+## Reading an image
+
+A tool that needs an image's pixels calls `readImageFile` in
+`src/core/image/file.ts`, which judges the path, opens the file never through
+a link and tells its type by its bytes, and then `decodePng`. It reads no
+image another way, and pixels of a PNG alone.
+
+An OCR program is run through `src/core/image/ocr/`, on files the tool wrote
+into the call's scratch directory (`withScratch`), never on the file as it
+came. No test of `pnpm test` runs a real OCR program: the reader of
+Tesseract's output is tested against output kept as fixtures, and the runs
+against fakes of the programs. The check with the real programs is apart, and
+needs Tesseract and the built files:
+
+```sh
+pnpm run build
+pnpm run check:image   # the measures, then the text; exits 2 when Tesseract is not installed
+```
+
+A change to what an OCR program is handed, to how its output is read or to
+`examples/ocr-vision.swift` is followed by that check.
+
 ## Layout
 
 - `src/project.ts` — the package's name, tool ID prefix, setting prefix,

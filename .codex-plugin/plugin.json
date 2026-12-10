@@ -31,8 +31,12 @@
         "WEB_UI_TOOLS_PAGE_HOSTS",
         "WEB_UI_TOOLS_VIEWPORTS",
         "WEB_UI_TOOLS_COLOR_SCHEMES",
+        "WEB_UI_TOOLS_TESSERACT_PATH",
+        "WEB_UI_TOOLS_OCR_PROGRAM",
+        "WEB_UI_TOOLS_OCR_LANGUAGES",
         "WEB_UI_TOOLS_GRANT_KEY",
-        "XDG_STATE_HOME"
+        "XDG_STATE_HOME",
+        "TESSDATA_PREFIX"
       ]
     }
   }
