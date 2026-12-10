@@ -890,7 +890,9 @@ path that is absolute or relative to the working directory, and `threshold`.
   placed at its top left, and a pixel only one image has is changed. A page
   that grew is a change wherever only one screenshot has pixels, whatever
   their color: filling that area with a color would hide growth of that
-  color. Both sizes are in the result.
+  color. Where one image is wider and the other taller, a corner of the
+  rectangle belongs to neither: it is counted among the rectangle's pixels
+  and is not changed. Both sizes are in the result.
 - **The result gives counts, and a share beside them**: for each pair, how
   many pixels the rectangle holds and how many changed. The share is the two
   divided, kept to six significant digits, so one changed pixel in a tall
@@ -911,8 +913,9 @@ path that is absolute or relative to the working directory, and `threshold`.
   as large as the rectangle, with its name above it. The difference shows a
   changed pixel in one fixed color, and an unchanged one as the current
   screenshot in grey, faded toward white, so a reader finds the place. Where
-  an image has no pixel, its panel is hatched. A folder then holds what a
-  person has to look at, and nothing else.
+  an image has no pixel, its panel is hatched, and so is the difference where
+  neither has one. A folder then holds what a person has to look at, and
+  nothing else.
 - **`comparison.json` holds the whole comparison**: the time, both
   directories, the threshold, and every pair, name on one side only, failed
   pair and pair not reached, uncut. The result a caller gets keeps the limits
