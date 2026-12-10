@@ -96,8 +96,9 @@ is a claim about how browsers behave.
    `--only <reference>` for one folder. The check loads each demo afresh in
    the pinned browser, three ways, and prints a line for each: with motion
    allowed, its trigger moves every field it names through states between;
-   under reduced motion, no watched element passes through three places; with
-   scripts off, its content shows. It ends with status 2 where the engine is
+   under reduced motion, no watched element passes through three places,
+   which for a drag is counted once the pointer has let go; with scripts off,
+   its content shows. It ends with status 2 where the engine is
    missing. `scripts/fixtures/motion/_sample.html` holds a passing demo of
    every trigger, and `_broken.html` demos that fail, each for one reason:
    run either with `--only`.

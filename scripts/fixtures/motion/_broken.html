@@ -57,6 +57,17 @@
         translate: 0 -6px;
       }
 
+      /* Broken: the knob glides home when the pointer lets go, and under reduced motion too. */
+      .knob {
+        border: 1px solid #d0d7de;
+        border-radius: 8px;
+        padding: 16px 24px;
+        touch-action: none;
+      }
+      .knob.is-home {
+        transition: translate 300ms ease-out;
+      }
+
       /* Broken: the lift has no transition, so it is a change at once. */
       .jump:hover {
         translate: 0 -6px;
@@ -94,6 +105,11 @@
       <p class="card rise" data-watch>Its name is taken.</p>
     </section>
 
+    <section data-entry="glides-home-reduced" data-trigger="drag" data-drag="120,0">
+      <h2>glides-home-reduced: fails under reduced motion only, for what follows the release</h2>
+      <button type="button" class="knob" data-watch>Goes with the pointer, then glides home.</button>
+    </section>
+
     <div class="room"></div>
 
     <section data-entry="hidden-in-css" data-trigger="enter">
@@ -115,6 +131,22 @@
         { threshold: 0.25 },
       )
       for (const element of document.querySelectorAll(".veiled")) seen.observe(element)
+
+      const knob = document.querySelector(".knob")
+      let from = null
+      knob.addEventListener("pointerdown", (event) => {
+        from = event.clientX
+        knob.classList.remove("is-home")
+        knob.setPointerCapture(event.pointerId)
+      })
+      knob.addEventListener("pointermove", (event) => {
+        if (from !== null) knob.style.translate = `${event.clientX - from}px 0`
+      })
+      knob.addEventListener("pointerup", () => {
+        from = null
+        knob.classList.add("is-home")
+        knob.style.translate = "none"
+      })
     </script>
   </body>
 </html>

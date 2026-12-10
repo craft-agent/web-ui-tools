@@ -12,6 +12,8 @@ import { MODES, content, openMode, sample, sectionsOf } from "./check-motion-pag
 import { SAME_FORM, faultOf, movesVerdict, parseMoves, readVerdict, reducedVerdict } from "./check-motion-states.mjs"
 import { EXIT_FAILED, ROOT, check, failures, listen, notRun, stateDir } from "./check-shared.mjs"
 
+/** The trigger under which an element follows the pointer, so that only what follows the release is held to stillness. */
+const DRAG = "drag"
 /** The extension of a fixture. */
 const FIXTURE = ".html"
 /** What the name of a file or a folder starts with when the default run leaves it out. */
@@ -141,7 +143,7 @@ async function checkFile(browser, origin, directory, file, names) {
         check(`${label} keeps its form under reduced motion (not held to stillness)`, true)
       else
         await verdict(`${label} travels nowhere under reduced motion`, async () =>
-          reducedVerdict(await sample(sessions.reduced, url, section)),
+          reducedVerdict(await sample(sessions.reduced, url, section, section.trigger === DRAG)),
         )
       await verdict(`${label} shows its content with scripts off`, async () =>
         readVerdict(await content(sessions.plain, url, section)),

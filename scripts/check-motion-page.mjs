@@ -251,14 +251,19 @@ async function inPage({ context }, url, prepare, run) {
   }
 }
 
-/** Presses the button on the control, does `during` while it is held, releases it, and samples through all of it. */
-async function hold(page, during) {
+/**
+ * Presses the button on the control, does `during` while it is held, releases it, and samples through all of it.
+ * With `fromRelease`, what was sampled while the button was held is forgotten: the samples are of what the page does
+ * once the pointer has let go.
+ */
+async function hold(page, during, fromRelease = false) {
   const point = await call(page, "aim")
   await page.mouse.move(point.x, point.y)
   await call(page, "rest")
   await page.mouse.down()
   await during(point)
   await page.mouse.up()
+  if (fromRelease) await call(page, "reset")
   return call(page, "finish")
 }
 
@@ -286,14 +291,18 @@ const PERFORM = {
     throw new Error(`Tab did not reach its control in ${MOST_TABS} presses`)
   },
   press: (page) => hold(page, () => call(page, "frames", HOLD_FRAMES)),
-  drag: (page, demo) =>
-    hold(page, async (point) => {
-      const { dx, dy } = parseDrag(demo.drag)
-      for (let step = 1; step <= DRAG_STEPS; step += 1) {
-        await page.mouse.move(point.x + (dx * step) / DRAG_STEPS, point.y + (dy * step) / DRAG_STEPS)
-        await call(page, "frames", 1)
-      }
-    }),
+  drag: (page, demo, fromRelease) =>
+    hold(
+      page,
+      async (point) => {
+        const { dx, dy } = parseDrag(demo.drag)
+        for (let step = 1; step <= DRAG_STEPS; step += 1) {
+          await page.mouse.move(point.x + (dx * step) / DRAG_STEPS, point.y + (dy * step) / DRAG_STEPS)
+          await call(page, "frames", 1)
+        }
+      },
+      fromRelease,
+    ),
 }
 
 /** The sections of a file, read with scripts off: the marks are the file's own, not what a script adds. */
@@ -306,8 +315,12 @@ export function sectionsOf(session, url) {
   )
 }
 
-/** Loads a file afresh, performs the trigger of one demo and gives the samples of its watched elements. */
-export function sample(session, url, demo) {
+/**
+ * Loads a file afresh, performs the trigger of one demo and gives the samples of its watched elements. With
+ * `fromRelease`, a drag gives only what follows the release: while the pointer holds an element, the element goes
+ * where the reader takes it, which is no motion of the page.
+ */
+export function sample(session, url, demo, fromRelease = false) {
   const config = {
     handle: HANDLE,
     entry: demo.name,
@@ -322,7 +335,7 @@ export function sample(session, url, demo) {
     session,
     url,
     (page) => page.addInitScript(installSampler, config),
-    (page) => PERFORM[demo.trigger](page, demo),
+    (page) => PERFORM[demo.trigger](page, demo, fromRelease),
   )
 }
 
