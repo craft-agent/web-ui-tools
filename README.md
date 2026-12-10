@@ -52,17 +52,20 @@ installs the browser the page tools run.
 Each toolset comes with a skill that tells an agent how to use its tools.
 
 - **Page** (`page`, skill `webui-page`): checks what a running page renders,
-  and saves its screenshots.
+  saves its screenshots, and compares them with screenshots a person approved.
 
-  | Tool                      | What it does                                                                                                                                                                         | Writes                        |
-  | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------- |
-  | `webui_page_read`         | reports, for each page, viewport and color scheme: content wider than the viewport, accessibility findings, focus stops with no indicator, errors, failed requests and broken images | no                            |
-  | `webui_screenshot_create` | saves one full-page screenshot of each page at each viewport and color scheme                                                                                                        | new files under one directory |
+  | Tool                       | What it does                                                                                                                                                                           | Writes                        |
+  | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+  | `webui_page_read`          | reports, for each page, viewport and color scheme: content wider than the viewport, accessibility findings, focus stops with no indicator, errors, failed requests and broken images   | no                            |
+  | `webui_screenshot_create`  | saves one full-page screenshot of each page at each viewport and color scheme                                                                                                          | new files under one directory |
+  | `webui_screenshot_compare` | compares the screenshots of two directories by name: how many pixels of each pair changed, and an image of each pair that did, with the baseline, the current one and their difference | new files under one directory |
 
-  The skill says when to check a page, how to read the report and when a
-  screenshot helps. The tools run a browser a person installs once
+  The skill says when to check a page, how to read the report, when a
+  screenshot helps and how a comparison with a baseline is read. The first two
+  tools run a browser a person installs once
   ([`docs/engine.md`](docs/engine.md)); until then the check says which checks
-  did not run, and with which command.
+  did not run, and with which command. The comparison reads files and needs no
+  browser.
 
 - **Grants** (`grants`, off by default): delegates bounded writes for jobs
   where no person can answer.
@@ -74,7 +77,6 @@ tools that save.
 
 More is being built, and no release holds any of it yet:
 
-- in `page`, comparing a page's screenshots with a baseline;
 - the `image` toolset, which measures what an image holds (its colors, where
   its content sits, its contrast and the text on it) and writes no file;
 - three skills that need no tool: `webui-design-craft` (giving an interface a

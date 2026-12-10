@@ -11,6 +11,8 @@ type KeptDirs = Pick<ToolContext, "stateDir" | "ownDir">
 const DIRECTORY_MODE = 0o700
 /** The folder, inside the output directory, that holds the folders of the calls that save screenshots. */
 export const SCREENSHOTS_FOLDER = "screenshots"
+/** The folder, inside the output directory, that holds the folders of the calls that save comparisons. */
+export const COMPARISONS_FOLDER = "comparisons"
 /** The most folders one second may give: `<time>`, then `<time>-2` up to `<time>-99`. */
 const MAX_FOLDER_NUMBER = 99
 
@@ -25,7 +27,7 @@ function errorCode(error: unknown): unknown {
 export function requireOutputDir(ctx: Pick<ToolContext, "outputDir">): string {
   const { outputDir } = ctx
   if (outputDir === undefined || !isAbsolute(outputDir)) {
-    throw new ToolError("internal_error", "Saving screenshots requires an absolute output directory.")
+    throw new ToolError("internal_error", "Saving files requires an absolute output directory.")
   }
   return outputDir
 }
@@ -56,11 +58,11 @@ export async function checkOutputDir(outputDir: string, kept: KeptDirs): Promise
 }
 
 function folderError(cause: unknown): ToolError {
-  return new ToolError("internal_error", "The screenshot folder could not be created.", { cause })
+  return new ToolError("internal_error", "The folder for this call could not be created.", { cause })
 }
 
 /** Makes `path` when it is missing and refuses it unless it is a directory, not a link, whose real path lies directly in `realDir`. */
-async function requireScreenshotsFolder(path: string, realDir: string): Promise<void> {
+async function requireKindFolder(path: string, realDir: string): Promise<void> {
   try {
     await mkdir(path, { mode: DIRECTORY_MODE })
   } catch (cause) {
@@ -75,9 +77,14 @@ async function requireScreenshotsFolder(path: string, realDir: string): Promise<
   if (!plain) {
     throw new ToolError(
       "forbidden",
-      "The screenshots folder is not a plain directory directly inside the output_dir directory.",
+      "The folder for this kind of file is not a plain directory directly inside the output_dir directory.",
     )
   }
+}
+
+/** The time as an ISO 8601 text in UTC to the second, as a manifest gives it. */
+export function createdAt(time: Date): string {
+  return time.toISOString().replace(/\.\d{3}Z$/, "Z")
 }
 
 /** The time as `YYYYMMDD-HHMMSS`, in UTC. */
@@ -97,15 +104,16 @@ async function makeCallFolder(parent: string, time: Date): Promise<string> {
       if (errorCode(cause) !== "EEXIST") throw folderError(cause)
     }
   }
-  throw new ToolError("internal_error", "No name for this call's screenshot folder was free.")
+  throw new ToolError("internal_error", "No name for this call's folder was free.")
 }
 
 /**
  * Makes the output directory (and its parents) when it is missing, checks it
- * again now that it exists, makes the `screenshots` folder in it, and makes
- * the call's own folder there, named after `time`. Returns the folder's path.
+ * again now that it exists, makes the folder of the call's kind in it
+ * (`kind`, such as {@link SCREENSHOTS_FOLDER}), and makes the call's own
+ * folder there, named after `time`. Returns the folder's path.
  */
-export async function makeFolder(outputDir: string, kept: KeptDirs, time: Date): Promise<string> {
+export async function makeFolder(outputDir: string, kept: KeptDirs, time: Date, kind: string): Promise<string> {
   try {
     await mkdir(outputDir, { recursive: true, mode: DIRECTORY_MODE })
   } catch (cause) {
@@ -118,9 +126,9 @@ export async function makeFolder(outputDir: string, kept: KeptDirs, time: Date):
   } catch (cause) {
     throw folderError(cause)
   }
-  const screenshots = join(outputDir, SCREENSHOTS_FOLDER)
-  await requireScreenshotsFolder(screenshots, realDir)
-  return makeCallFolder(screenshots, time)
+  const kindFolder = join(outputDir, kind)
+  await requireKindFolder(kindFolder, realDir)
+  return makeCallFolder(kindFolder, time)
 }
 
 /** Removes the folder this call made when nothing was left in it; a folder that is not empty stays. */

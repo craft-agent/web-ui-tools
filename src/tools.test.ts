@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test"
-import { pageRead, screenshotCreate } from "./core"
+import { pageRead, screenshotCompare, screenshotCreate } from "./core"
 import { PROJECT } from "./project"
 import { ALL_TOOLS } from "./tools"
 
 describe("the registry", () => {
-  test("lists the page tools, the screenshot tool after the read tool", () => {
-    expect(ALL_TOOLS).toEqual([pageRead, screenshotCreate])
+  test("lists the page tools: the read tool, then the screenshot tools", () => {
+    expect(ALL_TOOLS).toEqual([pageRead, screenshotCreate, screenshotCompare])
   })
 
   test("every tool id is unique", () => {

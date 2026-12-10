@@ -4,13 +4,13 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs
 import { tmpdir } from "node:os"
 import { basename, dirname, join } from "node:path"
 import { TALL_HEIGHT } from "./check-page-fixtures.mjs"
-import { DESKTOP, TOUCH, only, runCli } from "./check-page-call.mjs"
+import { DESKTOP, TOUCH, callTool, only, runCli } from "./check-page-call.mjs"
 import { ROOT, check, notRun } from "./check-shared.mjs"
 
 /** The tool a call runs. */
 const TOOL = "webui_screenshot_create"
 /** The read tool a read-only command line still lists. */
-const READ_TOOL = "webui_page_read"
+export const READ_TOOL = "webui_page_read"
 /** How tall a screenshot is at most: a copy of `MAX_SCREENSHOT_HEIGHT` in `src/core/page/protocol.ts`, which a plain script cannot import. */
 const MAX_HEIGHT = 16_384
 /** Where a PNG's header gives its width and its height. */
@@ -19,10 +19,15 @@ const PNG_HEIGHT_OFFSET = 20
 /** The folder a call that is refused must not leave in the state directory. */
 const REFUSED_FOLDER = "screenshots-refused"
 
-const modeOf = (path) => statSync(path).mode & 0o777
-const digestOf = (path) => createHash("sha256").update(readFileSync(path)).digest("hex")
-const widthOf = (path) => readFileSync(path).readUInt32BE(PNG_WIDTH_OFFSET)
-const heightOf = (path) => readFileSync(path).readUInt32BE(PNG_HEIGHT_OFFSET)
+/** The permission bits of a file or folder. */
+export const modeOf = (path) => statSync(path).mode & 0o777
+/** The SHA-256 of a file's bytes, in hex. */
+export const digestOf = (path) => createHash("sha256").update(readFileSync(path)).digest("hex")
+/** The width in pixels that a PNG's header gives. */
+export const widthOf = (path) => readFileSync(path).readUInt32BE(PNG_WIDTH_OFFSET)
+/** The height in pixels that a PNG's header gives. */
+export const heightOf = (path) => readFileSync(path).readUInt32BE(PNG_HEIGHT_OFFSET)
+/** The manifest a result points to, read and parsed. */
 const manifestOf = (result) => JSON.parse(readFileSync(result.manifest, "utf8"))
 /** What a folder's files hold and when they were written, by path. */
 const snapshotOf = (result) =>
@@ -34,22 +39,13 @@ const snapshotOf = (result) =>
     ]),
   )
 
-/**
- * The call the Hermes plugin makes: `target` first, whose `pin` the `run` that follows is given, with the same
- * arguments on standard input and the same settings as flags. A call `target` refuses is never run.
- */
-async function callTool(flags, input) {
-  const args = [TOOL, "--cwd", ROOT, ...flags]
-  const { json: target } = await runCli(["target", ...args], JSON.stringify(input))
-  if (target.refused !== undefined) return { status: 0, refused: target.refused }
-  if (typeof target.pin !== "string") throw new Error(`target gave no pin: ${JSON.stringify(target)}`)
-  const { status, json } = await runCli(["run", ...args, `--pin=${target.pin}`], JSON.stringify(input))
-  return { status, resources: target.resources, ...json }
-}
-
 /** The result of a call that saved, or the end of the run when the engine is not there. */
-async function shoot(flags, pages, viewports, colorSchemes) {
-  const { status, result, error, refused } = await callTool(flags, { pages, viewports, color_schemes: colorSchemes })
+export async function shoot(flags, pages, viewports, colorSchemes) {
+  const { status, result, error, refused } = await callTool(TOOL, flags, {
+    pages,
+    viewports,
+    color_schemes: colorSchemes,
+  })
   const failure = refused ?? error
   if (failure?.details?.action === "engine_install") notRun(failure.message)
   if (status !== 0 || result === undefined) throw new Error(`The command failed: ${JSON.stringify(failure)}`)
@@ -134,7 +130,7 @@ export async function checkScreenshots(dir, origin) {
     )
 
     const refusedFlags = ["--state-dir", dir, "--output-dir", refusedDir]
-    const refused = await callTool(refusedFlags, { pages: [pageOf("clean")] })
+    const refused = await callTool(TOOL, refusedFlags, { pages: [pageOf("clean")] })
     const run = await runCli(
       ["run", TOOL, "--cwd", ROOT, ...refusedFlags],
       JSON.stringify({ pages: [pageOf("clean")] }),

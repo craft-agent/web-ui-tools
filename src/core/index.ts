@@ -42,6 +42,7 @@ export {
   type EngineState,
 } from "./engine/state"
 export { isWithin, isWithinPlanned } from "./paths"
+export { IMAGE_DIRS_OPTION, MAX_IMAGE_DIRS, requireReadableDir } from "./readable"
 export {
   DEFAULT_PAGE_HOSTS,
   MAX_PAGE_HOSTS,
@@ -112,6 +113,21 @@ export {
   type Severity,
 } from "./page/schemas"
 export { checkPageUrl } from "./page/url"
+export { screenshotCompare } from "./screenshot/compare"
+export {
+  COMPARE_NOT_RUN_REASONS,
+  COMPARE_NOTE,
+  FAILED_REASONS,
+  screenshotCompareInput,
+  screenshotCompareOutput,
+  type ComparedPair,
+  type CompareCounts,
+  type FailedPair,
+  type NotRunPair,
+  type ScreenshotCompareInput,
+  type ScreenshotCompareOutput,
+} from "./screenshot/compare/schemas"
+export { COMPARE_THRESHOLD_OPTION, MAX_THRESHOLD } from "./screenshot/compare/threshold"
 export { screenshotCreate } from "./screenshot/create"
 export {
   SCREENSHOT_NOTE,

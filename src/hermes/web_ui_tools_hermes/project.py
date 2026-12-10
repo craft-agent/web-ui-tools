@@ -17,7 +17,7 @@ TOOLSET_EMOJI: dict[str, str] = {}
 #: The settings the tools themselves read: each snake_case name and a type (``text``, ``boolean``, ``number``,
 #: ``list``, ``path`` or ``paths``) or a dict with ``type`` and optional bounds (``integer``, ``min``, ``max``),
 #: as in ``src/project.ts``. Write OPTIONS on one line with double quotes. A setting ``a_b`` becomes ``--a-b``.
-OPTIONS: dict[str, str | dict[str, object]] = {"state_dir": "path", "output_dir": "path", "page_hosts": {"type": "list", "max": 50}, "viewports": {"type": "list", "max": 4}, "color_schemes": {"type": "list", "max": 2}}
+OPTIONS: dict[str, str | dict[str, object]] = {"state_dir": "path", "output_dir": "path", "image_dirs": {"type": "paths", "max": 20}, "compare_threshold": {"type": "number", "integer": True, "min": 0, "max": 255}, "page_hosts": {"type": "list", "max": 50}, "viewports": {"type": "list", "max": 4}, "color_schemes": {"type": "list", "max": 2}}
 
 __all__ = [
     "CLI_NAME",

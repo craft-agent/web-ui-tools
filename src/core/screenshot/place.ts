@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto"
 import { constants } from "node:fs"
-import { chmod, copyFile, link, unlink, writeFile } from "node:fs/promises"
+import { chmod, copyFile, link, open, unlink, writeFile, type FileHandle } from "node:fs/promises"
 import { join } from "node:path"
 import { ToolError } from "../errors"
 
@@ -33,6 +33,21 @@ export function placeCopy(dir: string, name: string, source: string): Promise<vo
   return placeNew(dir, name, async (temporary) => {
     await copyFile(source, temporary, constants.COPYFILE_EXCL)
     await chmod(temporary, FILE_MODE)
+  })
+}
+
+/**
+ * Saves a file `fill` writes as `name` in `dir`, mode 600, overwriting nothing. `fill` gets the file's handle, open
+ * for writing, and the handle is closed however it ends.
+ */
+export function placeWritten(dir: string, name: string, fill: (file: FileHandle) => Promise<void>): Promise<void> {
+  return placeNew(dir, name, async (temporary) => {
+    const file = await open(temporary, "wx", FILE_MODE)
+    try {
+      await fill(file)
+    } finally {
+      await file.close()
+    }
   })
 }
 
