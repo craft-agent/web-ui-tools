@@ -1,4 +1,11 @@
-import { MAX_COLOR_SCHEMES, MAX_IMAGE_DIRS, MAX_PAGE_HOSTS, MAX_VIEWPORTS, type OptionSpec } from "./core"
+import {
+  MAX_COLOR_SCHEMES,
+  MAX_IMAGE_DIRS,
+  MAX_PAGE_HOSTS,
+  MAX_THRESHOLD,
+  MAX_VIEWPORTS,
+  type OptionSpec,
+} from "./core"
 
 /** What makes this package itself; a project made from the starter sets these once (the setup script does). */
 export const PROJECT = {
@@ -19,6 +26,7 @@ export const PROJECT = {
     state_dir: "path",
     output_dir: "path",
     image_dirs: { type: "paths", max: MAX_IMAGE_DIRS },
+    compare_threshold: { type: "number", integer: true, min: 0, max: MAX_THRESHOLD },
     page_hosts: { type: "list", max: MAX_PAGE_HOSTS },
     viewports: { type: "list", max: MAX_VIEWPORTS },
     color_schemes: { type: "list", max: MAX_COLOR_SCHEMES },

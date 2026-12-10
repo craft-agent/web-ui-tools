@@ -40,6 +40,8 @@ config_schema:
   image_dirs:
     type: list
     description: "The directories a call may read images from besides the working directory and the output directory, at most 20 absolute paths."
+  compare_threshold:
+    description: "The largest difference of a channel that still counts as the same pixel when screenshots are compared, a whole number from 0 to 255; default 0."
   page_hosts:
     type: list
     description: "The hosts a call may load, at most 50: host names, *. patterns, addresses and address ranges. Replaces the default, the local machine."

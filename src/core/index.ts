@@ -113,6 +113,7 @@ export {
   type Severity,
 } from "./page/schemas"
 export { checkPageUrl } from "./page/url"
+export { COMPARE_THRESHOLD_OPTION, MAX_THRESHOLD } from "./screenshot/compare/threshold"
 export { screenshotCreate } from "./screenshot/create"
 export {
   SCREENSHOT_NOTE,
