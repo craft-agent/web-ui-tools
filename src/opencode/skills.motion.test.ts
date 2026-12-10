@@ -43,6 +43,8 @@ const BETWEEN_TRIGGERS = ", "
 const CURVE_WITH_NUMBERS = /cubic-bezier\(\s*-?[\d.]/
 /** A duration or a distance in pixels, which is one too. */
 const TIME_OR_DISTANCE = /\b\d+(?:\.\d+)?\s?(?:ms|px)\b|\b\d+(?:\.\d+)?s\b/
+/** How the name of a page starts that the check does not take by itself: the page a demo's link leads to. */
+const ARRIVAL_MARK = "_"
 /** The attribute by which a demo names its entry; the name is captured. */
 const DEMO_ENTRY = /data-entry="([^"]+)"/g
 /** The attribute by which a demo says what moves; the fields are captured. */
@@ -73,10 +75,13 @@ const entries = groups.flatMap(({ entries }) =>
   }),
 )
 
-/** The pages of one group's demos, each with its text. */
+/**
+ * The pages of one group's demos, each with its text. A page whose name starts with the mark is none: it is where
+ * the link of a demo leads, and it repeats that demo's name.
+ */
 const pagesOf = (group: string) =>
   readdirSync(`${DEMOS}${group}`)
-    .filter((file) => file.endsWith(".html"))
+    .filter((file) => file.endsWith(".html") && !file.startsWith(ARRIVAL_MARK))
     .map((file) => ({ file, text: readFileSync(`${DEMOS}${group}/${file}`, "utf8") }))
 
 /** The names the demos of one group give, from every page of its folder. */
