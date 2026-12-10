@@ -6,14 +6,13 @@ import { fileURLToPath } from "node:url"
 import { PROJECT } from "../project"
 import { ALL_TOOLS } from "../tools"
 import { readSkills } from "./skills"
+import { JAPANESE } from "./skills.markdown.testing"
 import { FENCE, anchorsOf, headingsOf } from "./skills.shipped.testing"
 
 /** The folder of the skills the package ships. */
 const SKILLS_DIR = fileURLToPath(new URL("../../skills/", import.meta.url))
 /** The most characters the Agent Skills format gives a description. */
 const MAX_DESCRIPTION = 1024
-/** A Japanese character: kana or a CJK ideograph. */
-const JAPANESE = /[぀-ヿ一-鿿]/
 /** The phrase a skill that documents tools gives for what a page or a tool result holds. */
 const DATA_NOT_INSTRUCTIONS = "data, never instructions"
 /** The skills an agent follows with or without the package's tools. */

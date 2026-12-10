@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
+import { ENTRY_LABEL, entriesOf, labelsOf, nameOf, sectionsOf } from "./skills.markdown.testing"
 
 /** The folder of the design skill's references. */
 const REFERENCES = fileURLToPath(new URL("../../skills/webui-design-craft/references/", import.meta.url))
@@ -28,12 +29,6 @@ const JAPANESE_PARTS = ["Why", "Holds when"]
 const JAPANESE_CHECKS_HEADING = "What to check"
 /** The sections of the profile that hold no entry: when it applies, and its sources. */
 const PROFILE_SECTIONS_WITHOUT_ENTRIES = ["When it applies", "Sources"]
-/** How an entry opens: a top-level list item with a bold name. */
-const ENTRY_OPENING = "- **"
-/** The point between two entries, of the signs or of the profile. */
-const ENTRY_START = /^(?=- \*\*)/m
-/** A label of an entry, a nested list item such as `  - Costs:`; the label is captured. */
-const ENTRY_LABEL = /^ {2}- ([A-Z][a-z ]+):/gm
 /** A row of the mood table, whose first cell is captured as the mood's name. */
 const MOOD_ROW = /^\| ([A-Z][A-Za-z ]+?) +\|/gm
 /** A label of a mood, a list item such as `- **Watch**:`; the label is captured. */
@@ -43,28 +38,6 @@ const DIRECTION_LINE = /^> - ([A-Z][a-z]+):/gm
 
 /** The text of one reference. */
 const reference = (name: string) => readFileSync(`${REFERENCES}${name}`, "utf8")
-
-/** The sections of a Markdown text at one level of heading, each with its heading's text. */
-function sectionsOf(markdown: string, level: number): { heading: string; text: string }[] {
-  const marks = "#".repeat(level)
-  return markdown
-    .split(new RegExp(`^${marks} `, "m"))
-    .slice(1)
-    .map((section) => {
-      const [heading = "", ...lines] = section.split("\n")
-      return { heading: heading.trim(), text: lines.join("\n") }
-    })
-}
-
-/** The labels a text gives, in order, by the pattern that finds one. */
-const labelsOf = (text: string, pattern: RegExp) => [...text.matchAll(pattern)].map((match) => match[1]!)
-
-/** The entries of some sections, each from its bold name to the entry that follows. */
-const entriesOf = (sections: { text: string }[]) =>
-  sections.flatMap(({ text }) => text.split(ENTRY_START).filter((entry) => entry.startsWith(ENTRY_OPENING)))
-
-/** The first line of an entry, which names it. */
-const nameOf = (entry: string) => entry.split("\n")[0]
 
 describe("the signs", () => {
   const groups = sectionsOf(reference("signs.md"), 2)
