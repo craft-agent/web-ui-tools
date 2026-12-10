@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { basename, join } from "node:path"
 import { isToolError } from "./errors"
-import { run } from "./runner"
+import { MAX_OUTPUT_BYTES, run } from "./runner"
 
 const PATH = process.env.PATH ?? ""
 /** The running runtime itself, since a `node` found on PATH may be a shim that adds variables of its own. */
@@ -103,6 +103,55 @@ describe("run exits", () => {
       timeoutMs: 10_000,
     })
     expect(result).toEqual({ code: 3, stdout: "", stderr: "bad" })
+  })
+})
+
+describe("run output limit", () => {
+  const print = (stream: "stdout" | "stderr", bytes: number) =>
+    `process.${stream}.write("x".repeat(${bytes})); setTimeout(() => {}, 10000)`
+
+  test.each(["stdout", "stderr"] as const)(
+    "more than the limit on %s throws upstream_error and stops the child",
+    async (stream) => {
+      const error = await failure(
+        run([NODE, "-e", print(stream, 100)], { env: { PATH }, timeoutMs: 20_000, maxOutputBytes: 50 }),
+      )
+      expect(isToolError(error) && error.code).toBe("upstream_error")
+      expect(isToolError(error) && error.details).toEqual({ program: basename(NODE), limit_bytes: 50 })
+    },
+  )
+
+  test("exactly the limit is kept whole", async () => {
+    const result = await run([NODE, "-e", 'process.stdout.write("x".repeat(50))'], {
+      env: { PATH },
+      timeoutMs: 10_000,
+      maxOutputBytes: 50,
+    })
+    expect(result.stdout).toBe("x".repeat(50))
+  })
+
+  test("the default is 8 MiB, named in the message", async () => {
+    expect(MAX_OUTPUT_BYTES).toBe(8 * 1024 * 1024)
+    const script = `process.stdout.write("x".repeat(${MAX_OUTPUT_BYTES + 1})); setTimeout(() => {}, 10000)`
+    const error = await failure(run([NODE, "-e", script], { env: { PATH }, timeoutMs: 30_000, name: "printer" }))
+    expect(isToolError(error) && error.details).toEqual({ program: "printer", limit_bytes: MAX_OUTPUT_BYTES })
+    expect((error as Error).message).toBe("printer printed more than 8 MiB.")
+  })
+
+  test("a limit a caller gives replaces the default", async () => {
+    const script = `process.stdout.write("x".repeat(1000))`
+    const result = await run([NODE, "-e", script], { env: { PATH }, timeoutMs: 10_000 })
+    expect(result.stdout).toHaveLength(1000)
+    const error = await failure(run([NODE, "-e", script], { env: { PATH }, timeoutMs: 10_000, maxOutputBytes: 999 }))
+    expect(isToolError(error) && error.code).toBe("upstream_error")
+  })
+
+  test("a child that prints without end is stopped", async () => {
+    const script = 'setInterval(() => process.stdout.write("x".repeat(1000)), 1)'
+    const started = Date.now()
+    const error = await failure(run([NODE, "-e", script], { env: { PATH }, timeoutMs: 30_000, maxOutputBytes: 20_000 }))
+    expect(isToolError(error) && error.code).toBe("upstream_error")
+    expect(Date.now() - started).toBeLessThan(10_000)
   })
 })
 
