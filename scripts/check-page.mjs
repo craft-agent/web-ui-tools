@@ -3,6 +3,7 @@ import { existsSync } from "node:fs"
 import { checkAccessibility } from "./check-page-accessibility.mjs"
 import { checkPages } from "./check-page-basics.mjs"
 import { CLI } from "./check-page-call.mjs"
+import { checkCompare } from "./check-page-compare.mjs"
 import { serve } from "./check-page-fixtures.mjs"
 import { checkFocus } from "./check-page-focus.mjs"
 import { checkScreenshots } from "./check-page-screenshots.mjs"
@@ -20,6 +21,7 @@ try {
   await checkAccessibility(dir, origin)
   await checkFocus(dir, origin)
   await checkScreenshots(dir, origin)
+  await checkCompare(dir, origin)
 } catch (error) {
   check("the pages could be checked", false, error.message)
 } finally {

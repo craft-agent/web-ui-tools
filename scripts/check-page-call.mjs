@@ -32,6 +32,19 @@ export function runCli(args, stdin = "") {
   })
 }
 
+/**
+ * The call the Hermes plugin makes: `target` first, whose `pin` the `run` that follows is given, with the same
+ * arguments on standard input and the same settings as flags. A call `target` refuses is never run.
+ */
+export async function callTool(tool, flags, input) {
+  const args = [tool, "--cwd", ROOT, ...flags]
+  const { json: target } = await runCli(["target", ...args], JSON.stringify(input))
+  if (target.refused !== undefined) return { status: 0, refused: target.refused }
+  if (typeof target.pin !== "string") throw new Error(`target gave no pin: ${JSON.stringify(target)}`)
+  const { status, json } = await runCli(["run", ...args, `--pin=${target.pin}`], JSON.stringify(input))
+  return { status, resources: target.resources, ...json }
+}
+
 /** Calls the command line with one `check` call and the flags after its own; gives its exit status with the JSON it printed. */
 export async function call(dir, pages, viewports, flags = []) {
   const input = { method: "check", pages, viewports, color_schemes: ["light"], ignore_console: [IGNORED] }
