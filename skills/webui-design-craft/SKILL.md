@@ -145,6 +145,12 @@ A line with no source is a fashion speaking.
 
 A sixth line, **Mood**, names a look by its common name, where the request
 named one or the person chose one.
+[The moods](references/directions.md#the-moods) are a vocabulary for talking
+about looks with the person, and none is applied unasked.
+
+[Writing a direction](references/directions.md) says how each line is found,
+and works two directions through: one on a target that settles its look, one
+on a target that settles nothing.
 
 - **Where the target settles the look**, the direction says what the target
   already is. It is no place to change it.
