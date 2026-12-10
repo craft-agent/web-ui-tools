@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>hold to confirm</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .ways,
+      .sure form {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem;
+      }
+      .sure p {
+        margin-block: 0;
+        width: 100%;
+      }
+      .ways button,
+      .sure button {
+        border: 1px solid #17324d;
+        border-radius: 6px;
+        background: #fff;
+        padding: 0.75rem 1.5rem;
+        color: #17324d;
+        font: inherit;
+      }
+      /* A long press is the page's here: it neither scrolls the page nor selects the words. */
+      .hold {
+        position: relative;
+        overflow: hidden;
+        touch-action: none;
+        user-select: none;
+      }
+      /* Kept in the button from the start, with no width until the button is held. */
+      .fill {
+        --hold: 1200ms;
+        position: absolute;
+        inset: 0;
+        transform-origin: left;
+        scale: 0 1;
+        background: #b9d3e6;
+      }
+      .words {
+        position: relative;
+      }
+      /* Under reduced motion nothing fills, so the way that holds is not offered: the plain way is the only one. */
+      @media (prefers-reduced-motion: reduce) {
+        .hold {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="hold to confirm" data-trigger="press" data-moves="scale">
+        <p data-read>The Heron is made fast at berth twelve.</p>
+        <p class="ways">
+          <button type="button" class="hold" data-control hidden>
+            <span class="fill" data-watch></span><span class="words">Hold to cast off</span>
+          </button>
+          <button type="button" class="ask" hidden>Cast off…</button>
+        </p>
+        <p class="said" tabindex="-1"></p>
+        <dialog class="sure" aria-label="Cast off">
+          <form method="dialog">
+            <p>Cast off the Heron now?</p>
+            <button value="yes">Cast off</button>
+            <button value="no" autofocus>Stay moored</button>
+          </form>
+        </dialog>
+      </section>
+    </main>
+    <script>
+      const hold = document.querySelector(".hold")
+      const fill = hold.querySelector(".fill")
+      const ask = document.querySelector(".ask")
+      const sure = document.querySelector(".sure")
+      const said = document.querySelector(".said")
+      /* A token is text: a time in milliseconds or in seconds. */
+      const milliseconds = (time) => parseFloat(time) * (time.trim().endsWith("ms") ? 1 : 1000)
+
+      /* The buttons go once the boat has: the focus goes to the words that say so. */
+      const castOff = () => {
+        said.textContent = "The Heron has cast off."
+        hold.hidden = ask.hidden = true
+        said.focus()
+      }
+
+      /* The fill while it runs, forward or back; nothing while the button is at rest. */
+      let filling = null
+      const press = () => {
+        if (filling !== null) {
+          filling.playbackRate = 1
+          return
+        }
+        filling = fill.animate(
+          { scale: ["0 1", "1 1"] },
+          { duration: milliseconds(getComputedStyle(fill).getPropertyValue("--hold")) },
+        )
+        /* It ends whole, and the boat casts off, or it ends empty after an early release. */
+        filling.onfinish = () => {
+          /* A press that came just as the fill ran out has set it going again: that end is none. */
+          if (filling.playState !== "finished") return
+          const whole = filling.playbackRate > 0
+          filling.cancel()
+          filling = null
+          if (whole) castOff()
+        }
+      }
+      /* Letting go runs the fill back from where it is. */
+      const letGo = () => {
+        if (filling !== null) filling.playbackRate = -1
+      }
+
+      hold.addEventListener("pointerdown", (event) => {
+        if (event.button === 0) press()
+      })
+      hold.addEventListener("keydown", (event) => {
+        if ((event.key === " " || event.key === "Enter") && !event.repeat) press()
+      })
+      for (const end of ["pointerup", "pointerleave", "pointercancel", "keyup", "blur"])
+        hold.addEventListener(end, letGo)
+
+      /* The way without holding: a press, then a question. */
+      ask.addEventListener("click", () => sure.showModal())
+      sure.addEventListener("close", () => {
+        if (sure.returnValue === "yes") castOff()
+      })
+      hold.hidden = ask.hidden = false
+    </script>
+  </body>
+</html>

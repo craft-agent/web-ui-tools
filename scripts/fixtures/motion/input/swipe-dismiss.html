@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>swipe dismiss</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      h2 {
+        font-size: 1rem;
+      }
+      /* Up and down stays the page's scroll; a move sideways comes to the script. */
+      .notice {
+        --far: 0.3;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
+        touch-action: pan-y;
+        transition:
+          translate var(--duration) var(--curve),
+          opacity var(--duration) var(--curve);
+      }
+      .notice[hidden] {
+        display: none;
+      }
+      .notice p {
+        margin: 0;
+      }
+      /* While it is held the card is where the pointer is, with no transition between the two. */
+      .notice.held {
+        transition: none;
+        user-select: none;
+      }
+      /* It leaves by its own width, the way it was going. */
+      .notice.gone {
+        translate: calc(var(--way) * 100%);
+        opacity: 0;
+        transition-timing-function: var(--curve-leave);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .notice {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="swipe dismiss" data-trigger="drag" data-drag="260,0" data-moves="translate opacity">
+        <h2 tabindex="-1">Notices to mariners</h2>
+        <div class="card notice" data-watch>
+          <p data-read>The fuel berth is closed until noon.</p>
+          <button type="button" class="dismiss" hidden>Dismiss</button>
+        </div>
+        <p data-read>The south light is out until Friday.</p>
+      </section>
+    </main>
+    <script>
+      const notice = document.querySelector(".notice")
+      const dismiss = notice.querySelector(".dismiss")
+      const heading = document.querySelector("h2")
+      /* The share of its width past which a card that is let go leaves. */
+      const far = Number(getComputedStyle(notice).getPropertyValue("--far"))
+      /* Where the pointer went down, while it holds the card. */
+      let from = null
+
+      const leave = (way) => {
+        /* The card takes its button with it: a focus that was on it goes to the heading. */
+        if (notice.contains(document.activeElement)) heading.focus()
+        notice.inert = true
+        notice.style.setProperty("--way", way)
+        notice.classList.add("gone")
+        /* Whatever runs is waited for; where nothing runs, the card is taken out at once. */
+        Promise.all(notice.getAnimations().map((running) => running.finished)).then(() => (notice.hidden = true))
+      }
+      const letGo = (event) => {
+        if (from === null) return
+        const moved = event.clientX - from
+        from = null
+        notice.classList.remove("held")
+        notice.style.translate = ""
+        if (event.type === "pointerup" && Math.abs(moved) > notice.offsetWidth * far) leave(Math.sign(moved))
+      }
+
+      notice.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0 || event.target.closest("button")) return
+        from = event.clientX
+        notice.setPointerCapture(event.pointerId)
+        notice.classList.add("held")
+      })
+      notice.addEventListener("pointermove", (event) => {
+        if (from !== null) notice.style.translate = `${event.clientX - from}px`
+      })
+      notice.addEventListener("pointerup", letGo)
+      notice.addEventListener("pointercancel", letGo)
+
+      /* The way without a drag. */
+      dismiss.addEventListener("click", () => leave(1))
+      dismiss.hidden = false
+    </script>
+  </body>
+</html>

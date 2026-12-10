@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>card flip</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .stage {
+        --depth: 50rem;
+        margin-block: 1.5rem;
+        max-width: 20rem;
+      }
+      .face h2 {
+        margin-block: 0;
+        font-size: 1rem;
+      }
+      .face p {
+        margin-block: 0.5rem 0;
+      }
+      /* Where the script has not run, the two faces stand one after the other. */
+      .flip {
+        display: grid;
+        gap: 0.5rem;
+      }
+      .armed .stage {
+        perspective: var(--depth);
+      }
+      .armed .flip {
+        transform-style: preserve-3d;
+        transition: rotate var(--duration-long) var(--curve-move);
+      }
+      /* Both faces lie in one place, back to back: each is seen only from its own side. */
+      .armed .face {
+        grid-area: 1 / 1;
+        backface-visibility: hidden;
+      }
+      .armed .back,
+      .armed .flip.turned {
+        rotate: y 0.5turn;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .armed .flip {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="card flip" data-trigger="press" data-moves="rotate">
+        <div class="stage">
+          <div class="flip" data-watch>
+            <div class="card face" data-read>
+              <h2>The Heron</h2>
+              <p>Four berths. Moored at the east quay.</p>
+            </div>
+            <div class="card face back" data-read>
+              <h2>To hire her</h2>
+              <p>Ask at the harbor office before noon.</p>
+            </div>
+          </div>
+        </div>
+        <p><button type="button" class="turn" data-control hidden>Turn the card over</button></p>
+      </section>
+    </main>
+    <script>
+      const flip = document.querySelector(".flip")
+      const [front, back] = flip.children
+      const turn = document.querySelector(".turn")
+      /* The face that is turned away is out of reach of the keyboard, a press and a screen reader. */
+      back.inert = true
+      document.documentElement.classList.add("armed")
+      turn.hidden = false
+      turn.addEventListener("click", () => {
+        const turned = flip.classList.toggle("turned")
+        front.inert = turned
+        back.inert = !turned
+      })
+    </script>
+  </body>
+</html>
