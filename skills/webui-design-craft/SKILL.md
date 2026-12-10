@@ -103,7 +103,8 @@ eye from what the reader came for, makes unrelated things look related, or
 fills with words a place that needed a fact. Look for signs in nine places:
 surfaces, navigation and controls, text and numbers, words, icons, displays
 of data, the first screen of a marketing page, imagery, and motion and
-states.
+states. [The signs](references/signs.md) lists them place by place, each with
+what it costs, its correction and how to tell that it is fixed.
 
 - **Write one line per finding**: where it is, what it is, and what it costs
   the reader of this screen. A sign that costs this reader nothing is no
@@ -355,6 +356,8 @@ Decides what moves, when, for how long and along which curve.
   left, with the reason.
 - **Hold the screen against the direction**, line by line: whether the
   richness is where the moments are, and whether the signature is there.
+  [After the passes](references/signs.md#after-the-passes) lists what fills
+  the place of a decision nobody made.
 
 A check finds what breaks for any reader. Whether the screen looks right is
 the person's to say.
