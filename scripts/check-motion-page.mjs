@@ -1,6 +1,6 @@
 /** What `check-motion.mjs` does in the browser: how a file is loaded, how a trigger is performed and what is sampled. */
 import { setTimeout as delay } from "node:timers/promises"
-import { PROPERTIES, VIEWPORT_FRAME, parseDrag } from "./check-motion-states.mjs"
+import { PROPERTIES, TEXT, VIEWPORT_FRAME, parseDrag } from "./check-motion-states.mjs"
 
 /** The viewport every demo runs at. */
 const VIEWPORT = { width: 1000, height: 700 }
@@ -30,6 +30,8 @@ const HOLD_FRAMES = 10
 const DRAG_STEPS = 10
 /** How long one load of a demo may take before it is a failure. */
 const LOAD_LIMIT_MS = 30_000
+/** The most characters of an element's words a sample keeps. */
+const TEXT_LIMIT = 120
 /** The wait between two looks at a page with scripts off: it runs no frame callback to wait on. */
 const POLL_MS = 50
 /** How many looks in a row must agree, with no animation that ends still running. */
@@ -41,7 +43,18 @@ const MOST_POLLS = 100
  * Runs in the page before its scripts, so it closes over nothing of this module. It samples the watched elements of
  * one demo at every animation frame from the first, and holds the steps of a trigger that need no pointer or key.
  */
-export function installSampler({ handle, entry, viewportFrame, properties, stable, most, mostStill, settle }) {
+export function installSampler({
+  handle,
+  entry,
+  viewportFrame,
+  properties,
+  text,
+  textLimit,
+  stable,
+  most,
+  mostStill,
+  settle,
+}) {
   const section = () => [...document.querySelectorAll("[data-entry]")].find((found) => found.dataset.entry === entry)
   const watched = () => [...(section()?.querySelectorAll("[data-watch]") ?? [])]
   const control = () => section().querySelector("[data-control]") ?? watched()[0]
@@ -59,6 +72,7 @@ export function installSampler({ handle, entry, viewportFrame, properties, stabl
       height: half(rect.height),
     }
     for (const property of properties) state[property] = style.getPropertyValue(property)
+    state[text] = element.textContent.trim().slice(0, textLimit)
     return state
   }
 
@@ -326,6 +340,8 @@ export function sample(session, url, demo, fromRelease = false) {
     entry: demo.name,
     viewportFrame: demo.frame === VIEWPORT_FRAME,
     properties: PROPERTIES,
+    text: TEXT,
+    textLimit: TEXT_LIMIT,
     stable: STABLE_FRAMES,
     most: MOST_FRAMES,
     mostStill: MOST_STILL_FRAMES,

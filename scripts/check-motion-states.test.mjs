@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import {
   PROPERTIES,
+  TEXT,
   clipHidesAll,
   distinctGeometries,
   distinctStates,
@@ -16,7 +17,7 @@ import {
 function sample(fields = {}) {
   const rest = { x: 48, y: 120, width: 200, height: 40 }
   for (const property of PROPERTIES) rest[property] = "none"
-  return { ...rest, opacity: "1", visibility: "visible", ...fields }
+  return { ...rest, [TEXT]: "", opacity: "1", visibility: "visible", ...fields }
 }
 
 /** The samples of an element that rises by `distance` in `steps` equal steps. */
@@ -54,12 +55,24 @@ describe("the states of a list of samples", () => {
   test("counts a fade or a change of color as no new geometry", () => {
     expect(distinctStates(fade)).toBe(4)
     expect(distinctGeometries(fade)).toBe(1)
-    const colors = ["color", "background-color", "filter", "stroke-dashoffset", "visibility"]
+    const colors = ["color", "background-color", "filter", "stroke-dashoffset", "visibility", TEXT]
     expect(distinctGeometries(colors.map((property) => sample({ [property]: "changed" })))).toBe(1)
   })
 
   test("counts the rectangle, the transforms and the clip path as geometry", () => {
-    const geometry = ["x", "y", "width", "height", "transform", "translate", "scale", "rotate", "clip-path"]
+    const geometry = [
+      "x",
+      "y",
+      "width",
+      "height",
+      "transform",
+      "translate",
+      "scale",
+      "rotate",
+      "clip-path",
+      "d",
+      "offset-distance",
+    ]
     for (const field of geometry) expect(distinctGeometries([sample(), sample({ [field]: "changed" })])).toBe(2)
   })
 })

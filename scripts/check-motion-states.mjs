@@ -24,13 +24,20 @@ export const PROPERTIES = [
   "text-decoration-color",
   "fill",
   "stroke",
+  "stroke-dasharray",
+  "d",
+  "offset-distance",
+  "font-variation-settings",
+  "letter-spacing",
 ]
+/** The field of a sample that holds the words of an element: what a counter, a typed line or a swapped word changes. */
+export const TEXT = "text"
 /** The fields of a sample's rectangle. */
 const RECTANGLE = ["x", "y", "width", "height"]
 /** Every field of a sample: the state of an element. */
-const STATE = [...RECTANGLE, ...PROPERTIES]
-/** The fields that say where an element is and what shape it has: its geometry. */
-const GEOMETRY = [...RECTANGLE, "transform", "translate", "scale", "rotate", "clip-path"]
+const STATE = [...RECTANGLE, ...PROPERTIES, TEXT]
+/** The fields that say where an element is and what shape it has: its geometry. A path that morphs changes shape. */
+const GEOMETRY = [...RECTANGLE, "transform", "translate", "scale", "rotate", "clip-path", "d", "offset-distance"]
 /** How many distinct states make a motion; two are a change at once. */
 const MOTION_STATES = 3
 /** The frame of reference of what is fixed by nature: positions are taken in the viewport. */
