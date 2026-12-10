@@ -74,7 +74,9 @@ is a claim about how browsers behave.
    `SKILL.md` gives: its name with a Japanese alias, then `Trigger`, `Tell`,
    `Build` and `Reduced`. A build names no duration, curve or distance: those
    are the target's, and the fallbacks are in one table of `building.md`.
-   Credit a name taken from someone else's catalogue in the file's sources.
+   Credit a name taken from someone else's catalogue in the file's sources,
+   and add the name to the list of names in `SKILL.md`, under its file and
+   in the file's order.
 2. **Write its demo**, a page of its own in
    `scripts/fixtures/motion/<reference>/`, that builds the motion as the
    entry says, with the tokens of `scripts/fixtures/motion/demo.css` for its
@@ -113,8 +115,9 @@ is a claim about how browsers behave.
    page it leads to, and `_broken.html` demos that fail, each for one reason:
    run `_sample`, `_sample-route` or `_broken` with `--only`.
 4. **Run the tests**: `src/opencode/skills.motion.test.ts` holds every entry
-   to its parts, to triggers of the skill's ten, to no value of its own, and
-   to one demo that says what moves.
+   to its parts, to triggers of the skill's ten, to no value of its own, to
+   its place in the skill's list of names, and to one demo that says what
+   moves.
 
 The check holds a demo to what a script can tell. Whether the motion looks
 like its entry is seen by opening the page.

@@ -72,21 +72,21 @@ Every entry has one or more triggers, out of ten:
 
 The entries are in six references, by trigger or by what moves:
 
-| What sets it off, or what moves                                         | Reference                                            |
-| ----------------------------------------------------------------------- | ---------------------------------------------------- |
-| Scrolling: entering the view, scroll progress                           | [references/scroll.md](references/scroll.md)         |
-| A change of state, or time: something enters, leaves, loads or reports  | [references/state.md](references/state.md)           |
-| The pointer or the keyboard on one control: hover, focus, press, drag   | [references/input.md](references/input.md)           |
-| Going somewhere: a change of route or of view, what opens over the page | [references/navigation.md](references/navigation.md) |
-| Text is what moves, whatever sets it off                                | [references/text.md](references/text.md)             |
-| A chart, a number or a drawn path is what moves, whatever sets it off   | [references/data.md](references/data.md)             |
+| What sets it off, or what moves                                               | Reference                                            |
+| ----------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Scrolling: entering the view, scroll progress                                 | [references/scroll.md](references/scroll.md)         |
+| A change of state, or time: something enters, leaves, opens, loads or reports | [references/state.md](references/state.md)           |
+| The pointer or the keyboard on one control: hover, focus, press, drag         | [references/input.md](references/input.md)           |
+| Going somewhere: a change of route or of view, what opens over the page       | [references/navigation.md](references/navigation.md) |
+| Text is what moves, whatever sets it off                                      | [references/text.md](references/text.md)             |
+| A chart, a number or a drawn path is what moves, whatever sets it off         | [references/data.md](references/data.md)             |
 
 An entry is filed once. A heading that plays as the page loads is an entry
 of text; the same heading revealed as its section arrives is one of
 scrolling, applied to a heading. Load has no file of its own: what plays as
 a page is first shown is an entry of the file that holds its motion, such as
-a **fade slide**, a **stagger** or a **text reveal**. Read each file the request touches, and
-combine entries: "the cards bounce in one after another" is a stagger as the
+a **fade slide**, a **stagger** or a **text reveal**. Read each file the
+request touches, and combine entries: "the cards bounce in one after another" is a stagger as the
 list enters the view, with an overshoot on each card, which passes its place
 and settles back.
 
@@ -96,24 +96,58 @@ Each entry carries a Japanese alias after its name, in full-width
 parentheses. Either name finds the entry. Where two entries could answer one
 word, choose by what each looks like, and write the name you chose.
 
+The names, by the file that holds each. A name in bold inside an entry is
+another entry, and this list says where it is:
+
+- [scroll.md](references/scroll.md): scroll reveal, stagger, clip-path
+  reveal, blur-in reveal, background color transition, parallax, scale on
+  scroll, scroll progress bar, shrinking header, header shadow,
+  hide-on-scroll header, scrollspy, back-to-top button, sticky, stacking
+  cards, pin + scrub, horizontal scroll, scrollytelling, scroll snap, smooth
+  scroll, scroll hint.
+- [state.md](references/state.md): fade slide, pop scale, overshoot,
+  crossfade, image fade-in, accordion, chevron turn, list slide stack, list
+  trim collapse, FLIP reorder, highlight fade, badge pop, attention bounce,
+  copy feedback, error shake, inline validation, toast, skeleton shimmer,
+  spinner, progress bar, indeterminate progress bar, circular progress, step
+  progress, loading to success, typing indicator, pulse ring.
+- [input.md](references/input.md): hover lift, hover zoom, sliding
+  underline, nudge, focus ring, floating label, magnetic button, pointer
+  tilt, star rating, button press, click ripple, switch, check draw, tab
+  indicator, heart like, card flip, hold to confirm, swipe dismiss.
+- [navigation.md](references/navigation.md): view crossfade, shared element,
+  route slide, circular view transition, route progress bar, modal dialog,
+  modal morph, sidebar reveal, bottom sheet, popover, dropdown origin
+  reveal, tooltip, icon morph, sidebar collapse, carousel.
+- [text.md](references/text.md): text reveal, line rise, typewriter,
+  scramble, word swap slot, marquee, gradient sweep text, marker highlight,
+  text fill on scroll, variable font hover.
+- [data.md](references/data.md): count-up, number ticker, staggered bar
+  chart, chart draw, donut segment draw, chart update, gauge, series
+  highlight, svg stroke draw, svg path morph, motion path.
+
 ### By feel
 
 A word of feel in a request names no motion. It says which way the values
 of a motion lean:
 
-| The request asks for | In words such as                             | What it asks to change                                              |
-| -------------------- | -------------------------------------------- | ------------------------------------------------------------------- |
-| quicker              | snappy, crisp, きびきび, シュッと, サクサク  | less time, and a start at speed                                     |
-| calmer               | relaxed, unhurried, ゆったり, 落ち着いた     | more time, and nothing else                                         |
-| smoother             | fluid, seamless, なめらか, ぬるっと          | a long slowing into the end; no overshoot and no steps              |
-| softer               | gentle, subtle, やわらかい, ふわっと, そっと | less distance, and more of the change carried by a fade             |
-| heavier              | weighty, solid, 重い, どっしり, 重厚に       | more time, a slow start, no overshoot                               |
-| lighter              | light, airy, 軽く, 軽快に, 軽やかに          | less time and less distance                                         |
-| bouncier             | springy, playful, 弾む, ぽよんと, バウンド   | an overshoot that settles                                           |
-| sharper              | mechanical, digital, カチッと, パキッと      | a change at once or in steps, and one speed where something travels |
+| The request asks for | In words such as                             | What it asks to change                                                   |
+| -------------------- | -------------------------------------------- | ------------------------------------------------------------------------ |
+| quicker              | snappy, crisp, きびきび, シュッと, サクサク  | less time, and a start at speed                                          |
+| calmer               | relaxed, unhurried, ゆったり, 落ち着いた     | more time, and nothing else                                              |
+| smoother             | fluid, seamless, なめらか, ぬるっと          | a long slowing into the end, with time for it; no overshoot and no steps |
+| softer               | gentle, subtle, やわらかい, ふわっと, そっと | less distance, and more of the change carried by a fade                  |
+| heavier              | weighty, solid, 重い, どっしり, 重厚に       | more time, a slow start, no overshoot                                    |
+| lighter              | light, airy, 軽く, 軽快に, 軽やかに          | less time and less distance                                              |
+| bouncier             | springy, playful, 弾む, ぽよんと, バウンド   | an overshoot that settles                                                |
+| sharper              | mechanical, digital, カチッと, パキッと      | a change at once or in steps, and one speed where something travels      |
 
 A word that names neither a motion nor a lean, such as "alive", "modern" or
 いい感じに, leaves the request open: propose entries by name, and wait.
+
+Two words of feel in one request each lean what the other leaves alone: of
+"smooth but snappy", one leans the curve and the other the time. Where both
+lean one value opposite ways, the plan says which it took.
 
 A feel changes values and never the entry: a stagger is a stagger at any
 speed. On a target with motion tokens, a feel chooses among its tokens. On
@@ -150,10 +184,13 @@ entries: it says what holds for every build.
 
 1. **Read the target.** Find its motion tokens, the animation library among
    its dependencies, how its components already move, and the browsers it
-   supports. Where a project states none of this, ask, or report the gap.
+   supports. Where a project states none of this, ask where the answer
+   changes what is built, and otherwise report the gap.
 2. **Name what was asked.** Map the person's words to entries, and write the
    names into the plan, each with its trigger. A name is something a person
-   can say yes to, or correct, before anything is built.
+   can say yes to, or correct, before anything is built. A request that says
+   what should move is built once it is named, and one that leaves it open
+   waits for the yes.
 3. **Settle the values**, in the order above. Where the target has several
    tokens and the request has no word of feel, an entry takes the token the
    target already uses for a change of the same kind, and the plan says
@@ -180,8 +217,9 @@ entries: it says what holds for every build.
 - **The keyboard.** Whatever a pointer can set off, the keyboard can, and
   its focus stays visible while things move.
 - **Touch.** What a hover reveals, a finger can reach another way.
-- **A steady page.** Nothing moves the layout under the reader, and a
-  motion does not hold back the page's answer to an input.
+- **A steady page.** Nothing moves the layout under the reader unless their
+  own press asked for it, as a panel that opens does, and a motion does not
+  hold back the page's answer to an input.
 
 Each is said in full, with what the standards ask, in
 [references/building.md](references/building.md).
@@ -199,7 +237,9 @@ Each is said in full, with what the standards ask, in
   reveals and that is missing from it is a place to look at in a browser:
   the reduced form may leave it hidden. A long page is scrolled only so
   far, and a picture is cut at a height its result names.
-- **By looking, in a browser**, for what no tool here sees:
+- **By looking, in a browser**, for what no tool here sees. A script that
+  drives a browser and reads what the page computes at every frame is a way
+  of looking:
   - the motion matches its entry: its tell is there;
   - with reduced motion asked for, each trigger gives the reduced form;
   - with JavaScript off, the content is there;
@@ -221,5 +261,7 @@ person's to say.
 - Each value and where it came from: the request, the target's token, a
   profile the request chose, or a fallback this skill proposed.
 - The reduced form of each.
+- What changed beside the motion: the markup an entry needed, a role, what
+  now works without the script.
 - What was checked and how, and what was not: a browser that was not run, a
   device that was not tried.

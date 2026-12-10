@@ -120,7 +120,9 @@ as `prefers-reduced-motion: reduce`. The only other value is
 
 - **In CSS**, the reduced form is written under
   `@media (prefers-reduced-motion: reduce)`, or the motion itself under
-  `no-preference`. One of the two, the same way across a project.
+  `no-preference`. One of the two, the same way across a project: where an
+  entry's build names one and the target writes the other, the target's way
+  stands.
 - **In a script**, `matchMedia("(prefers-reduced-motion: reduce)")` gives an
   object whose `matches` answers, and whose `change` event tells of a
   change while the page is open.
@@ -215,20 +217,25 @@ taste of this skill. Name the ones you would use in the plan, write them as
 custom properties in one place, so that the target has tokens from then on,
 and report them as proposed.
 
-| The change                                                 | Fallback duration |
-| ---------------------------------------------------------- | ----------------- |
-| A control answers: a hover, a press, a toggle              | 100 to 200 ms     |
-| A part of the view opens, closes or moves: a menu, a panel | 200 to 350 ms     |
-| The view changes: a page, a sheet over the page            | 300 to 500 ms     |
-| One item after another in a group                          | 30 to 80 ms apart |
+| The change                                                               | Fallback duration |
+| ------------------------------------------------------------------------ | ----------------- |
+| A control answers: a hover, a press, a switch that flips                 | 100 to 200 ms     |
+| A part of the view opens, closes or moves: a menu, a panel, an accordion | 200 to 350 ms     |
+| The view changes: a page, a sheet over the page                          | 300 to 500 ms     |
+| One item after another in a group                                        | 30 to 80 ms apart |
 
-| What moves                               | Fallback curve                       | Fallback distance            |
-| ---------------------------------------- | ------------------------------------ | ---------------------------- |
-| Something arrives, or answers the reader | `ease-out`                           | 8 to 24 px while it fades in |
-| Something leaves                         | `ease-in`, in less time than it came | the same, or none            |
-| Something goes from one place to another | `ease-in-out`                        | the distance between the two |
-| Something travels at one speed, or loops | `linear`                             |                              |
-| A control under a press                  | `ease-out`                           | a scale of 0.96 to 0.98      |
+| What moves                                           | Fallback curve                       | Fallback distance            |
+| ---------------------------------------------------- | ------------------------------------ | ---------------------------- |
+| Something arrives, or answers the reader             | `ease-out`                           | 8 to 24 px while it fades in |
+| Something leaves                                     | `ease-in`, in less time than it came | the same, or none            |
+| Something goes from one place or one size to another | `ease-in-out`                        | the distance between the two |
+| Something travels at one speed, or loops             | `linear`                             |                              |
+| A control under a press                              | `ease-out`                           | a scale of 0.96 to 0.98      |
+
+With no word of feel, a value is the middle of its range. A value with no
+row here, such as the time of one turn of a loop, how long a message stays
+or how far into the view an element is before it plays, is proposed the
+same way: named in the plan with its reason, and reported as proposed.
 
 How a word of feel leans them. The rows are those of the skill's table of
 feel:

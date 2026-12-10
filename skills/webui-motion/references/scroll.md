@@ -47,7 +47,12 @@ What holds for all of them:
     enter the view are separate reveals, and no stagger.
   - Build: one observer on the group adds a class to the group. Each item
     carries its place in a custom property, and its `transition-delay` is
-    that place times the target's step. The start state is armed.
+    that place times the target's step. The start state is armed. What each
+    item does is another entry, most often the fade and rise of a
+    **scroll reveal**. The observer watches the box the items are in: a
+    group with room above its items is reported before any item shows.
+    Where the items stand one under another, the later ones play below the
+    view, and each is better a reveal of its own.
   - Reduced: the items appear together, by a fade or at once.
 - **clip-path reveal**（マスクリビール）. A picture or a block is uncovered from
   one edge, as if a cover slid off it. What is uncovered does not move.

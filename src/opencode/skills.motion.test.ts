@@ -39,6 +39,13 @@ const ENTRY_NAME = /^- \*\*([^*]+)\*\*（([^）]+)）\. /
 const TRIGGER_LINE = /^ {2}- Trigger: (.+)\.$/m
 /** What separates two triggers of one entry. */
 const BETWEEN_TRIGGERS = ", "
+/**
+ * An item of the skill's list of names: the reference it links, and the names it gives up to its full stop. Both
+ * are captured; the names may run over several lines.
+ */
+const NAMES_ITEM = /^- \[[^\]]+\]\(references\/([^)]+)\): ([\s\S]+?)\.$/gm
+/** What separates two names of that list. */
+const BETWEEN_NAMES = ", "
 /** A curve written with its numbers, which is a value of somebody's choosing. */
 const CURVE_WITH_NUMBERS = /cubic-bezier\(\s*-?[\d.]/
 /** A duration or a distance in pixels, which is one too. */
@@ -114,6 +121,16 @@ describe("the references of entries", () => {
   test("are each linked from the skill", () => {
     expect(groups.length).toBeGreaterThan(0)
     expect(groups.filter(({ file }) => !skill.includes(`(references/${file})`)).map(({ file }) => file)).toEqual([])
+  })
+
+  test("each have their entries listed by name in the skill, in their order", () => {
+    const listed = new Map(
+      [...skill.matchAll(NAMES_ITEM)].map(([, file, names]) => [file, names.replace(/\s+/g, " ").split(BETWEEN_NAMES)]),
+    )
+    for (const { file, entries } of groups) {
+      const named = entries.map((entry) => ENTRY_NAME.exec(entry)?.[1] ?? nameOf(entry))
+      expect({ file, names: listed.get(file) }).toEqual({ file, names: named })
+    }
   })
 
   test("each have a demo of every entry, and no demo of anything else", () => {
