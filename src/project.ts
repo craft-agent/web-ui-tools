@@ -1,6 +1,7 @@
 import {
   MAX_COLOR_SCHEMES,
   MAX_IMAGE_DIRS,
+  MAX_OCR_LANGUAGES,
   MAX_PAGE_HOSTS,
   MAX_THRESHOLD,
   MAX_VIEWPORTS,
@@ -30,7 +31,10 @@ export const PROJECT = {
     page_hosts: { type: "list", max: MAX_PAGE_HOSTS },
     viewports: { type: "list", max: MAX_VIEWPORTS },
     color_schemes: { type: "list", max: MAX_COLOR_SCHEMES },
+    tesseract_path: { type: "paths", max: 1 },
+    ocr_program: { type: "paths", max: 1 },
+    ocr_languages: { type: "list", max: MAX_OCR_LANGUAGES },
   } as Readonly<Record<string, OptionSpec>>,
   /** The environment variables the tools read besides the settings, which Codex forwards to the server after them. */
-  toolVariables: ["XDG_STATE_HOME"] as readonly string[],
+  toolVariables: ["XDG_STATE_HOME", "TESSDATA_PREFIX"] as readonly string[],
 } as const

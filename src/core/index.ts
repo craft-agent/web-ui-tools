@@ -52,6 +52,13 @@ export {
   type ImageKind,
   type ImageType,
 } from "./image/kind"
+export {
+  DEFAULT_OCR_LANGUAGES,
+  MAX_OCR_LANGUAGES,
+  OCR_LANGUAGES_OPTION,
+  OCR_PROGRAM_OPTION,
+  TESSERACT_PATH_OPTION,
+} from "./image/ocr/settings"
 export { imageRead } from "./image/read"
 export {
   IMAGE_METHODS,
