@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>list insert</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .boats {
+        margin: 1rem 0 0;
+        padding: 0;
+        list-style: none;
+      }
+      .boats li {
+        display: grid;
+        grid-template-rows: 1fr;
+        transition:
+          grid-template-rows var(--duration) var(--curve),
+          opacity var(--duration) var(--curve);
+      }
+      .boats li > div {
+        min-height: 0;
+        overflow: hidden;
+      }
+      .boats .card {
+        margin: 0 0 0.5rem;
+      }
+      @starting-style {
+        .boats li.added {
+          grid-template-rows: 0fr;
+          opacity: 0;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .boats li {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="list insert" data-trigger="press" data-moves="height">
+        <h1 data-read>Boats in the harbor</h1>
+        <button type="button" data-control data-read>Let a boat in</button>
+        <ul class="boats" data-watch data-read>
+          <li>
+            <div><p class="card">Kestrel</p></div>
+          </li>
+          <li>
+            <div><p class="card">Marigold</p></div>
+          </li>
+          <li>
+            <div><p class="card">North Star</p></div>
+          </li>
+        </ul>
+        <p role="status"></p>
+        <template>
+          <li class="added">
+            <div><p class="card"></p></div>
+          </li>
+        </template>
+      </section>
+    </main>
+    <script>
+      const list = document.querySelector(".boats")
+      const said = document.querySelector("[role=status]")
+      const template = document.querySelector("template")
+      const waiting = ["Heron", "Tern", "Gannet", "Curlew"]
+      let arrivals = 0
+      document.querySelector("button").addEventListener("click", () => {
+        const name = waiting[arrivals % waiting.length]
+        arrivals += 1
+        const item = template.content.firstElementChild.cloneNode(true)
+        item.querySelector(".card").textContent = name
+        list.prepend(item)
+        said.textContent = `${name} has come in.`
+      })
+    </script>
+  </body>
+</html>

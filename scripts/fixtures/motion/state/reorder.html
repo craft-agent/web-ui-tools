@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>reorder</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .boats {
+        display: grid;
+        gap: 0.5rem;
+        margin: 1rem 0;
+        padding: 0;
+        list-style: none;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="reorder" data-trigger="press" data-moves="translate y">
+        <h1 data-read>Boats in the harbor</h1>
+        <button type="button" data-control data-read>Sort by name</button>
+        <ol class="boats" data-read>
+          <li class="card" data-watch>Tern</li>
+          <li class="card" data-watch>Marigold</li>
+          <li class="card" data-watch>Heron</li>
+          <li class="card" data-watch>Kestrel</li>
+        </ol>
+        <p role="status"></p>
+      </section>
+    </main>
+    <script>
+      const list = document.querySelector(".boats")
+      const said = document.querySelector("[role=status]")
+      const still = matchMedia("(prefers-reduced-motion: reduce)")
+      const token = (name) => getComputedStyle(list).getPropertyValue(name).trim()
+      const milliseconds = (time) => parseFloat(time) * (time.endsWith("ms") ? 1 : 1000)
+      let fromA = false
+      document.querySelector("button").addEventListener("click", () => {
+        const items = [...list.children]
+        const first = new Map(items.map((item) => [item, item.getBoundingClientRect()]))
+        for (const item of items) for (const animation of item.getAnimations()) animation.cancel()
+        fromA = !fromA
+        items.sort((one, other) => one.textContent.localeCompare(other.textContent) * (fromA ? 1 : -1))
+        list.append(...items)
+        said.textContent = fromA ? "Sorted from A to Z." : "Sorted from Z to A."
+        if (still.matches) return
+        for (const item of items) {
+          const last = item.getBoundingClientRect()
+          const dx = first.get(item).left - last.left
+          const dy = first.get(item).top - last.top
+          if (dx === 0 && dy === 0) continue
+          item.animate(
+            { translate: [`${dx}px ${dy}px`, "none"] },
+            { duration: milliseconds(token("--duration")), easing: token("--curve-move") },
+          )
+        }
+      })
+    </script>
+  </body>
+</html>

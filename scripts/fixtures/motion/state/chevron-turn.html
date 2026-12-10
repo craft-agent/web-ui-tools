@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>chevron turn</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      details {
+        border-bottom: 1px solid #c8c8c8;
+      }
+      summary {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        cursor: pointer;
+        padding-block: 0.75rem;
+        font-weight: 600;
+        list-style: none;
+      }
+      summary::-webkit-details-marker {
+        display: none;
+      }
+      .chevron {
+        --turn: 0.5turn;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        width: 1rem;
+        height: 1rem;
+        transition: rotate var(--duration) var(--curve-move);
+      }
+      details[open] .chevron {
+        rotate: var(--turn);
+      }
+      details p {
+        margin: 0;
+        padding-bottom: 1rem;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .chevron {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="chevron turn" data-trigger="press" data-moves="rotate">
+        <h1 data-read>Mooring</h1>
+        <details>
+          <summary data-control data-read>
+            Where to pay
+            <svg class="chevron" viewBox="0 0 16 16" aria-hidden="true" data-watch><path d="M3 6l5 5 5-5" /></svg>
+          </summary>
+          <p>Pay at the harbor office before noon, or leave the fee in the box by its door.</p>
+        </details>
+        <details>
+          <summary data-read>
+            Water and power
+            <svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5" /></svg>
+          </summary>
+          <p>There is a tap at every second berth, and a socket at each.</p>
+        </details>
+      </section>
+    </main>
+  </body>
+</html>

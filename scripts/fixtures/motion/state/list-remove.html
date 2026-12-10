@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>list remove</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .boats {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .boats li {
+        display: grid;
+        grid-template-rows: 1fr;
+        transition:
+          grid-template-rows var(--duration) var(--curve-move),
+          opacity var(--duration) var(--curve-leave);
+      }
+      .boats li.leaving {
+        grid-template-rows: 0fr;
+        opacity: 0;
+      }
+      .boats li > div {
+        min-height: 0;
+        overflow: hidden;
+      }
+      .boats .card {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin: 0 0 0.5rem;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .boats li {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="list remove" data-trigger="press" data-moves="height">
+        <h1 tabindex="-1" data-read>Boats in the harbor</h1>
+        <ul class="boats" data-watch data-read>
+          <li>
+            <div>
+              <p class="card">
+                <span>Kestrel</span>
+                <button type="button" aria-label="Kestrel has sailed" data-control>Sailed</button>
+              </p>
+            </div>
+          </li>
+          <li>
+            <div>
+              <p class="card">
+                <span>Marigold</span>
+                <button type="button" aria-label="Marigold has sailed">Sailed</button>
+              </p>
+            </div>
+          </li>
+          <li>
+            <div>
+              <p class="card">
+                <span>North Star</span>
+                <button type="button" aria-label="North Star has sailed">Sailed</button>
+              </p>
+            </div>
+          </li>
+          <li>
+            <div>
+              <p class="card">
+                <span>Heron</span>
+                <button type="button" aria-label="Heron has sailed">Sailed</button>
+              </p>
+            </div>
+          </li>
+        </ul>
+        <p role="status"></p>
+      </section>
+    </main>
+    <script>
+      const list = document.querySelector(".boats")
+      const heading = document.querySelector("h1")
+      const said = document.querySelector("[role=status]")
+      list.addEventListener("click", (event) => {
+        const button = event.target.closest("button")
+        if (!button) return
+        const item = button.closest("li")
+        const staying = [...list.querySelectorAll("li:not(.leaving)")]
+        const neighbor = staying[staying.indexOf(item) + 1] ?? staying[staying.indexOf(item) - 1]
+        ;(neighbor?.querySelector("button") ?? heading).focus()
+        said.textContent = `${item.querySelector("span").textContent} has left the list.`
+        item.inert = true
+        item.classList.add("leaving")
+        Promise.allSettled(item.getAnimations().map((animation) => animation.finished)).then(() => item.remove())
+      })
+    </script>
+  </body>
+</html>
