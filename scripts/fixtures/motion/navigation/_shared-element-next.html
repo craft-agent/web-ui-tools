@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>shared element: the page of the sloop</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      /* The one large picture of the page has the name the pressed picture of the list took. */
+      .large {
+        display: block;
+        width: 100%;
+        height: auto;
+        view-transition-name: picture;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        @view-transition {
+          navigation: auto;
+        }
+        ::view-transition-group(*),
+        ::view-transition-old(*),
+        ::view-transition-new(*) {
+          animation-duration: var(--duration-long);
+          animation-timing-function: var(--curve-move);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <!-- No demo of its own: the section has the name of the demo that leads here, and what is sampled on arrival. -->
+      <section data-entry="shared element">
+        <img
+          class="large"
+          src="sloop.svg"
+          alt="A sloop under two sails, off the end of the harbor wall"
+          width="640"
+          height="360"
+          data-watch
+        />
+        <h1>The sloop</h1>
+        <p>Seven metres, two sails and room for four. By the day or by the week.</p>
+        <p><a href="shared-element.html">All the boats</a></p>
+      </section>
+    </main>
+  </body>
+</html>

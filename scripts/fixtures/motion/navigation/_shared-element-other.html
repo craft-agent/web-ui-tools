@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>shared element: the page of the launch</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      /* The one large picture of the page has the name the pressed picture of the list took. */
+      .large {
+        display: block;
+        width: 100%;
+        height: auto;
+        view-transition-name: picture;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        @view-transition {
+          navigation: auto;
+        }
+        ::view-transition-group(*),
+        ::view-transition-old(*),
+        ::view-transition-new(*) {
+          animation-duration: var(--duration-long);
+          animation-timing-function: var(--curve-move);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <!-- No demo of its own: the page the second picture of the list leads to, built as the first. -->
+      <section data-entry="shared element">
+        <img
+          class="large"
+          src="launch.svg"
+          alt="A motor launch passing the lighthouse at dusk"
+          width="640"
+          height="360"
+          data-watch
+        />
+        <h1>The launch</h1>
+        <p>Six metres, a cabin and an engine. By the hour, with a skipper.</p>
+        <p><a href="shared-element.html">All the boats</a></p>
+      </section>
+    </main>
+  </body>
+</html>

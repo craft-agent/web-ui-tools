@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>view crossfade: the page that arrives</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      /* The same rules as the page that leads here: the transition is drawn in the page that arrives. */
+      @media (prefers-reduced-motion: no-preference) {
+        @view-transition {
+          navigation: auto;
+        }
+        ::view-transition-old(root),
+        ::view-transition-new(root) {
+          animation-duration: var(--duration);
+          animation-timing-function: var(--curve-move);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <!-- No demo of its own: the section has the name of the demo that leads here, and what is sampled on arrival. -->
+      <section data-entry="view crossfade">
+        <h1 data-watch>Today's catch</h1>
+        <p>Herring and mackerel from the night boats, and crab from the pots by the point.</p>
+        <p><a href="view-crossfade.html">Back to the market</a></p>
+      </section>
+    </main>
+  </body>
+</html>
