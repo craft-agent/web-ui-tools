@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>text reveal</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      /* The words exist only once the script has split the heading, so nothing here hides a heading it has not split. */
+      .word {
+        display: inline-block;
+        animation: rise-in var(--duration) var(--curve) both;
+        animation-delay: calc(var(--place) * var(--step));
+      }
+      @keyframes rise-in {
+        from {
+          opacity: 0;
+          translate: 0 var(--rise);
+        }
+      }
+      @keyframes fade-in {
+        from {
+          opacity: 0;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .word {
+          animation-name: fade-in;
+          animation-delay: 0s;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="text reveal" data-trigger="load" data-moves="opacity translate">
+        <h1 class="reveal" data-watch>The harbor wakes before the town does</h1>
+      </section>
+    </main>
+    <script>
+      for (const heading of document.querySelectorAll(".reveal")) {
+        const words = heading.textContent.trim().split(/\s+/)
+        /* The heading keeps its sentence as its name, and the pieces are hidden from assistive technology. */
+        heading.setAttribute("aria-label", words.join(" "))
+        heading.replaceChildren(
+          ...words.flatMap((word, place) => {
+            const piece = document.createElement("span")
+            piece.className = "word"
+            piece.style.setProperty("--place", place)
+            piece.setAttribute("aria-hidden", "true")
+            piece.dataset.watch = ""
+            piece.textContent = word
+            return place === 0 ? [piece] : [" ", piece]
+          }),
+        )
+      }
+    </script>
+  </body>
+</html>

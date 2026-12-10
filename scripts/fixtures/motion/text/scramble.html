@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>scramble</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      /* Letters of one width, so that the line keeps its length while they change. */
+      .scramble {
+        --settle: 0.9s;
+        font-family: ui-monospace, monospace;
+      }
+      /* A clock: it changes nothing, and the script reads how far it has run. */
+      @keyframes settle {
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .scramble.settling {
+          animation: settle var(--settle) linear;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="scramble" data-trigger="load" data-moves="text">
+        <h1 class="scramble" data-watch>Ferry to the island</h1>
+      </section>
+    </main>
+    <script>
+      const letters = "abcdefghijklmnopqrstuvwxyz"
+      for (const heading of document.querySelectorAll(".scramble")) {
+        const word = heading.textContent.trim().replace(/\s+/g, " ")
+        heading.classList.add("settling")
+        /* Under reduced motion no clock runs, and the heading is left as it is. */
+        const [clock] = heading.getAnimations()
+        if (clock === undefined) {
+          heading.classList.remove("settling")
+          continue
+        }
+        /* The heading keeps its words as its name, and what changes is hidden from assistive technology. */
+        const shown = document.createElement("span")
+        shown.setAttribute("aria-hidden", "true")
+        heading.setAttribute("aria-label", word)
+        heading.replaceChildren(shown)
+        const write = () => {
+          if (clock.playState !== "running") return
+          const settled = Math.floor((clock.effect.getComputedTiming().progress ?? 1) * word.length)
+          shown.textContent = [...word]
+            .map((letter, place) =>
+              place < settled || letter === " " ? letter : letters[Math.floor(Math.random() * letters.length)],
+            )
+            .join("")
+          requestAnimationFrame(write)
+        }
+        write()
+        const done = () => {
+          heading.removeAttribute("aria-label")
+          heading.textContent = word
+          heading.classList.remove("settling")
+        }
+        clock.finished.then(done, done)
+      }
+    </script>
+  </body>
+</html>

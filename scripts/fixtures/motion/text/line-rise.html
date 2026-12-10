@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>line rise</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      /* A line is a slot: what is below its own box cannot be seen. */
+      .line {
+        display: block;
+        overflow: clip;
+      }
+      .line > span {
+        display: block;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .armed .line > span {
+          translate: 0 100%;
+        }
+        .armed .shown .line > span {
+          translate: none;
+          transition: translate var(--duration-long) var(--curve);
+          transition-delay: calc(var(--place) * var(--step));
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .armed .line > span {
+          opacity: 0;
+        }
+        .armed .shown .line > span {
+          opacity: 1;
+          transition: opacity var(--duration) var(--curve);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="filler"><p>Scroll down.</p></div>
+      <section data-entry="line rise" data-trigger="enter" data-moves="translate">
+        <h2 class="lines">
+          <span class="line" style="--place: 0"><span data-watch>The fleet goes out</span></span>
+          <span class="line" style="--place: 1"><span data-watch>on the morning tide</span></span>
+          <span class="line" style="--place: 2"><span data-watch>and is back by noon.</span></span>
+        </h2>
+      </section>
+      <div class="filler"></div>
+    </main>
+    <script>
+      /* The heading is observed, and not a line's inner span: while that is below its slot, none of it is in the view. */
+      const seen = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue
+          entry.target.classList.add("shown")
+          seen.unobserve(entry.target)
+        }
+      })
+      for (const heading of document.querySelectorAll(".lines")) seen.observe(heading)
+      document.documentElement.classList.add("armed")
+    </script>
+  </body>
+</html>
