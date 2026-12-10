@@ -1,0 +1,43 @@
+/*
+ * Shared by the demos of the motion skill. The custom properties stand for a target's motion tokens: an entry's build
+ * names no number, and takes its duration, its curve and its distance from these.
+ */
+:root {
+  --duration-short: 150ms;
+  --duration: 300ms;
+  --duration-long: 450ms;
+  --curve: ease-out;
+  --curve-leave: ease-in;
+  --curve-move: ease-in-out;
+  --rise: 16px;
+  --blur: 8px;
+  --step: 60ms;
+  color-scheme: light;
+}
+
+body {
+  margin: 0;
+  background: #fff;
+  color: #1c1c1c;
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+}
+
+main {
+  margin: 0 auto;
+  max-width: 40rem;
+  padding: 0 1.5rem;
+}
+
+/* Room to scroll before and after a demo. */
+.filler {
+  min-height: 120vh;
+}
+
+.card {
+  border: 1px solid #c8c8c8;
+  border-radius: 8px;
+  background: #f4f4f4;
+  padding: 1rem;
+}
