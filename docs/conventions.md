@@ -898,9 +898,14 @@ path that is absolute or relative to the working directory, and `threshold`.
   change matters is the reader's to say.
 - **A pair that could not be compared is a failed pair, apart from every
   change**: an entry that is no plain file, such as a link or a directory; a
-  file or an image over the limits; bytes that are no PNG, or a damaged one.
-  It is counted neither as changed nor as unchanged, and one bad file does
-  not hide the other pairs. More than 100 names on a side refuses the call.
+  file that could not be read; a file or an image over the limits; bytes that
+  are no PNG, or a damaged one. It is counted neither as changed nor as
+  unchanged, and one bad file does not hide the other pairs. More than 100
+  names on a side refuses the call.
+- **A pair's rectangle is at most 48 megapixels, and 32,767 pixels on a
+  side.** A larger one is a failed pair with no side at fault: the image
+  composed for it is three such panels wide, and one row of it has to fit in
+  memory. A screenshot is far inside both.
 - **Only a pair that changed gets an image**, under the pair's own name: the
   baseline, the current screenshot and their difference side by side, each
   as large as the rectangle, with its name above it. The difference shows a
@@ -969,8 +974,9 @@ failed is no failed call: the files that could be saved are saved.
 its name, both sizes, `pixels`, `changed_pixels`, `changed_ratio` and the path
 of its image, null for a pair with no change; `only_baseline` and
 `only_current`, the names on one side only; `failed`, each with its name, the
-side that could not be read and the reason (`not_a_file`, `too_large`,
-`not_png` or `damaged`); `not_run`, the pairs it did not reach (`time_limit`);
+reason (`not_a_file`, `unreadable`, `too_large`, `not_png` or `damaged`) and
+the side at fault, where one is; `not_run`, the pairs it did not reach
+(`time_limit`);
 `counts` of each of these; `cut`, when something was left out; and a `note`
 that a pair with no changed pixel agrees with its baseline under this rule and
 is no approval of the look, that a changed pair is no fault, and that a file's
