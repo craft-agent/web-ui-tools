@@ -8,6 +8,7 @@ provides_tools:
   - webui_grant_read
   - webui_grant_revoke
   - webui_page_read
+  - webui_screenshot_compare
   - webui_screenshot_create
 provides_hooks:
   - pre_tool_call

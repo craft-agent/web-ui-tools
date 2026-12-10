@@ -1,4 +1,4 @@
-import { pageRead, screenshotCreate, type ToolSpec } from "./core"
+import { pageRead, screenshotCompare, screenshotCreate, type ToolSpec } from "./core"
 
 /** Every tool spec of the package; entry points register their tools from this list. */
-export const ALL_TOOLS: ToolSpec[] = [pageRead, screenshotCreate]
+export const ALL_TOOLS: ToolSpec[] = [pageRead, screenshotCreate, screenshotCompare]

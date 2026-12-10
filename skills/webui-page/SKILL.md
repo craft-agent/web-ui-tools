@@ -7,14 +7,16 @@ metadata:
 
 # Checking a running page
 
-| Tool                      | Does                                                               | Writes                                   |
-| ------------------------- | ------------------------------------------------------------------ | ---------------------------------------- |
-| `webui_page_read`         | `method: "check"`: loads pages and reports what broke mechanically | nothing                                  |
-| `webui_screenshot_create` | saves one full-page screenshot per page, viewport and color scheme | new files under the `output_dir` setting |
+| Tool                       | Does                                                                                      | Writes                                   |
+| -------------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------- |
+| `webui_page_read`          | `method: "check"`: loads pages and reports what broke mechanically                        | nothing                                  |
+| `webui_screenshot_create`  | saves one full-page screenshot per page, viewport and color scheme                        | new files under the `output_dir` setting |
+| `webui_screenshot_compare` | compares the screenshots of two directories, and saves an image of each pair that changed | new files under the `output_dir` setting |
 
-Both load a page in a browser a person installs once, in a session of its
-own: no login, cookie or storage of the person's browser. A page behind a
-sign-in shows what a signed-out visitor gets.
+The first two load a page in a browser a person installs once, in a session
+of its own: no login, cookie or storage of the person's browser. A page behind
+a sign-in shows what a signed-out visitor gets. The third reads files and
+needs no browser.
 
 ## When to check
 

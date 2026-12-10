@@ -113,6 +113,7 @@ export {
   type Severity,
 } from "./page/schemas"
 export { checkPageUrl } from "./page/url"
+export { screenshotCompare } from "./screenshot/compare"
 export {
   COMPARE_NOT_RUN_REASONS,
   COMPARE_NOTE,
