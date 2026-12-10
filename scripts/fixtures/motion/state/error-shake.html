@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>error shake</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .reserve label,
+      .reserve input {
+        display: block;
+      }
+      .reserve input {
+        --swing: 0.4rem;
+        outline-offset: 2px;
+        border: 2px solid #767676;
+        border-radius: 4px;
+        padding: 0.4rem 0.5rem;
+        width: 6rem;
+        font: inherit;
+      }
+      .reserve input[aria-invalid="true"] {
+        border-color: #b3261e;
+      }
+      .reserve .error {
+        margin-block: 0.25rem 1rem;
+        min-height: 1lh;
+        color: #b3261e;
+      }
+      @keyframes shake {
+        20%,
+        60% {
+          translate: calc(-1 * var(--swing)) 0;
+        }
+        40%,
+        80% {
+          translate: var(--swing) 0;
+        }
+      }
+      .reserve input.refused {
+        animation: shake var(--duration) linear;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .reserve input.refused {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="error shake" data-trigger="press" data-moves="translate">
+        <h1 data-read>Reserve a berth</h1>
+        <form class="reserve">
+          <label for="berth" data-read>Berth number, from 1 to 40</label>
+          <input
+            type="number"
+            id="berth"
+            name="berth"
+            min="1"
+            max="40"
+            required
+            aria-describedby="berth-error"
+            data-watch
+            data-read
+          />
+          <p class="error" id="berth-error"></p>
+          <button type="submit" data-control data-read>Reserve</button>
+          <p role="status"></p>
+        </form>
+      </section>
+    </main>
+    <script>
+      const form = document.querySelector(".reserve")
+      const field = document.getElementById("berth")
+      const error = document.getElementById("berth-error")
+      const said = form.querySelector("[role=status]")
+      form.noValidate = true
+      form.addEventListener("submit", (event) => {
+        event.preventDefault()
+        const refused = !field.checkValidity()
+        field.setAttribute("aria-invalid", String(refused))
+        error.textContent = refused ? "Enter a berth number from 1 to 40." : ""
+        said.textContent = refused ? "" : `Berth ${field.value} is reserved.`
+        if (!refused) return
+        field.classList.remove("refused")
+        void field.offsetWidth
+        field.classList.add("refused")
+        field.focus()
+      })
+    </script>
+  </body>
+</html>

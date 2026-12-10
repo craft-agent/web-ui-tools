@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>inline validation</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .register label,
+      .register input {
+        display: block;
+      }
+      .register input {
+        outline-offset: 2px;
+        border: 2px solid #767676;
+        border-radius: 4px;
+        padding: 0.4rem 0.5rem;
+        font: inherit;
+      }
+      .register .message {
+        margin-block: 0.25rem 1rem;
+        color: #b3261e;
+      }
+      @supports selector(:user-invalid) {
+        .register input:user-invalid {
+          border-color: #b3261e;
+        }
+        .register .message {
+          visibility: hidden;
+          opacity: 0;
+          transition:
+            opacity var(--duration-short) var(--curve),
+            visibility 0s var(--duration-short);
+        }
+        .register input:user-invalid ~ .message {
+          visibility: visible;
+          opacity: 1;
+          transition-delay: 0s;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .register .message,
+        .register input:user-invalid ~ .message {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="inline validation" data-trigger="press" data-moves="opacity">
+        <h1 data-read>Register a boat</h1>
+        <form class="register">
+          <label for="boat" data-read>Name of the boat</label>
+          <input id="boat" name="boat" required aria-describedby="boat-message" data-read />
+          <p class="message" id="boat-message" data-watch>Enter the name of the boat.</p>
+          <button type="submit" data-control data-read>Register</button>
+          <p role="status"></p>
+        </form>
+      </section>
+    </main>
+    <script>
+      const form = document.querySelector(".register")
+      const said = form.querySelector("[role=status]")
+      form.noValidate = true
+      form.addEventListener("submit", (event) => {
+        event.preventDefault()
+        const refused = form.querySelector(":invalid")
+        refused?.focus()
+        said.textContent = refused ? "" : `${form.elements.boat.value} is registered.`
+      })
+    </script>
+  </body>
+</html>
