@@ -42,6 +42,7 @@ export {
   type EngineState,
 } from "./engine/state"
 export { isWithin, isWithinPlanned } from "./paths"
+export { IMAGE_DIRS_OPTION, MAX_IMAGE_DIRS, requireReadableDir } from "./readable"
 export {
   DEFAULT_PAGE_HOSTS,
   MAX_PAGE_HOSTS,
