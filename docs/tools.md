@@ -51,6 +51,10 @@ A viewport with `-touch` is loaded as a touch device loads the page: touch
 input, a coarse pointer and no hover, and the width the page's viewport meta
 tag gives, as on a phone. Without it, it is a window of that size.
 
+Every load asks the page for reduced motion (`prefers-reduced-motion:
+reduce`). A check reads the page as a reader who asked for that sees it, and
+no finding is about a motion.
+
 The result is one report:
 
 | Field                        | Holds                                                                                                    |
