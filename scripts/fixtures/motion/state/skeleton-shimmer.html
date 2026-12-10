@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>skeleton shimmer</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .arrivals ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .arrivals li,
+      .bone {
+        margin-block: 0 0.75rem;
+        height: 1.5rem;
+      }
+      .bone {
+        --period: 1.5s;
+        display: block;
+        border-radius: 4px;
+        background: linear-gradient(to right, #e2e2e2 40%, #f6f6f6 50%, #e2e2e2 60%) 100% 0 / 300% 100% no-repeat;
+      }
+      .bone:nth-child(2) {
+        width: 80%;
+      }
+      .bone:nth-child(3) {
+        width: 60%;
+      }
+      @keyframes sweep {
+        to {
+          background-position: 0 0;
+        }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .bone {
+          animation: sweep var(--period) linear infinite;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="skeleton shimmer" data-trigger="time" data-moves="background-position">
+        <h1 data-read>Arrivals</h1>
+        <div class="arrivals">
+          <div class="bones" hidden aria-hidden="true">
+            <span class="bone" data-watch></span>
+            <span class="bone" data-watch></span>
+            <span class="bone" data-watch></span>
+          </div>
+          <ul data-read>
+            <li>Kestrel, from the mainland, at nine.</li>
+            <li>Marigold, from the island, at ten.</li>
+            <li>The mail boat, at noon.</li>
+          </ul>
+        </div>
+      </section>
+    </main>
+    <script>
+      const region = document.querySelector(".arrivals")
+      const bones = region.querySelector(".bones")
+      const content = region.querySelector("ul")
+      /* How long the content is made to take here, in milliseconds. */
+      const wait = 3000
+      const load = (loading) => {
+        region.setAttribute("aria-busy", String(loading))
+        bones.hidden = !loading
+        content.hidden = loading
+      }
+      load(true)
+      setTimeout(() => load(false), wait)
+    </script>
+  </body>
+</html>

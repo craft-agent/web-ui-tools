@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>progress bar</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .track {
+        margin-block: 1rem;
+        border-radius: 999px;
+        background: #dcdcdc;
+        height: 0.75rem;
+        overflow: hidden;
+      }
+      .bar {
+        transform-origin: left;
+        scale: var(--share) 1;
+        background: #2457c5;
+        height: 100%;
+        transition: scale var(--duration) var(--curve-move);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .bar {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="progress bar" data-trigger="press" data-moves="scale">
+        <h1 data-read>Loading the mail boat</h1>
+        <button type="button" data-control data-read>Load a crate</button>
+        <div
+          class="track"
+          role="progressbar"
+          aria-label="Crates loaded"
+          aria-valuemin="0"
+          aria-valuemax="5"
+          aria-valuenow="1"
+          aria-valuetext="1 of 5 crates"
+          data-read
+        >
+          <div class="bar" style="--share: 0.2" data-watch></div>
+        </div>
+      </section>
+    </main>
+    <script>
+      const track = document.querySelector(".track")
+      const bar = track.querySelector(".bar")
+      const most = Number(track.getAttribute("aria-valuemax"))
+      document.querySelector("button").addEventListener("click", () => {
+        const loaded = (Number(track.getAttribute("aria-valuenow")) % most) + 1
+        track.setAttribute("aria-valuenow", loaded)
+        track.setAttribute("aria-valuetext", `${loaded} of ${most} crates`)
+        bar.style.setProperty("--share", loaded / most)
+      })
+    </script>
+  </body>
+</html>
