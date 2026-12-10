@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>variable font hover</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .stalls {
+        display: flex;
+        gap: 1.5rem;
+        font-size: 1.5rem;
+      }
+      /* The weight passes through every value between only in a font that has a weight axis. */
+      .weigh {
+        --light: 400;
+        --heavy: 700;
+        display: inline-grid;
+        justify-items: center;
+        color: inherit;
+        font-weight: var(--light);
+        transition: font-weight var(--duration-short) var(--curve);
+      }
+      /* The word shares its one cell with a copy at the heavy weight, which is not seen or read: the cell is as wide as the word grows. */
+      .weigh > span,
+      .weigh::after {
+        grid-area: 1 / 1;
+      }
+      .weigh::after {
+        visibility: hidden;
+        content: attr(data-text);
+        font-weight: var(--heavy);
+      }
+      .weigh:hover,
+      .weigh:focus-visible {
+        font-weight: var(--heavy);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .weigh {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="variable font hover" data-trigger="hover" data-moves="width">
+        <h1 data-read>The market</h1>
+        <nav class="stalls" aria-label="Stalls">
+          <a class="weigh" href="#fish" data-text="Fish" data-read><span data-watch>Fish</span></a>
+          <a class="weigh" href="#bread" data-text="Bread" data-read><span>Bread</span></a>
+          <a class="weigh" href="#cheese" data-text="Cheese" data-read><span>Cheese</span></a>
+        </nav>
+      </section>
+    </main>
+  </body>
+</html>

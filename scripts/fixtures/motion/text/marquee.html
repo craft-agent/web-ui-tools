@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>marquee</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .ticker {
+        --gap: 2.5rem;
+        --period: 16s;
+      }
+      /* Without the travel: one plain line of notices, which wraps. */
+      .notices {
+        display: flex;
+        flex-wrap: wrap;
+        column-gap: var(--gap);
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .copy {
+        display: none;
+      }
+      .pause {
+        margin-top: 1rem;
+      }
+      @keyframes travel {
+        to {
+          translate: -100% 0;
+        }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .running .strip {
+          display: flex;
+          overflow: clip;
+        }
+        /* A copy is as wide as the strip at least, and ends with the gap that parts it from the next. */
+        .running .notices {
+          display: flex;
+          flex: none;
+          flex-wrap: nowrap;
+          justify-content: space-around;
+          padding-inline-end: var(--gap);
+          min-width: 100%;
+          white-space: nowrap;
+          animation: travel var(--period) linear infinite;
+        }
+        .running .strip:hover .notices,
+        .running .strip:focus-within .notices,
+        .running.paused .notices {
+          animation-play-state: paused;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .pause {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="marquee" data-trigger="time" data-moves="translate">
+        <h1 data-read>Harbor notices</h1>
+        <div class="ticker">
+          <div class="strip">
+            <ul class="notices" data-watch data-read>
+              <li>The fish market opens at six.</li>
+              <li>Berth four is closed for repairs.</li>
+              <li>The last ferry leaves at ten.</li>
+              <li>Ice is sold at the north quay.</li>
+            </ul>
+          </div>
+          <button type="button" class="pause" aria-pressed="false" hidden>Pause the notices</button>
+        </div>
+      </section>
+    </main>
+    <script>
+      const ticker = document.querySelector(".ticker")
+      const notices = ticker.querySelector(".notices")
+      const pause = ticker.querySelector(".pause")
+      /* The copy fills the strip behind the list as it leaves, and is nothing to read or to reach. */
+      const copy = notices.cloneNode(true)
+      copy.classList.add("copy")
+      copy.setAttribute("aria-hidden", "true")
+      copy.inert = true
+      notices.after(copy)
+      pause.addEventListener("click", () => {
+        const paused = pause.getAttribute("aria-pressed") !== "true"
+        pause.setAttribute("aria-pressed", String(paused))
+        ticker.classList.toggle("paused", paused)
+      })
+      pause.hidden = false
+      ticker.classList.add("running")
+    </script>
+  </body>
+</html>

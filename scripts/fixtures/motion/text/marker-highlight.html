@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>marker highlight</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .notice {
+        font-size: 1.5rem;
+      }
+      /* The stroke is a ground of one color. Its width is the phrase's whole length, through every line it takes. */
+      .stroke {
+        --marker: #ffe27a;
+        background: linear-gradient(var(--marker), var(--marker)) no-repeat 0 0 / 100% 100%;
+        color: inherit;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .armed .stroke {
+          background-size: 0% 100%;
+        }
+        .armed .stroke.drawn {
+          background-size: 100% 100%;
+          transition: background-size var(--duration-long) var(--curve-move);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="filler"><p>Scroll down.</p></div>
+      <section data-entry="marker highlight" data-trigger="enter" data-moves="background-size">
+        <p class="notice" data-read>
+          The crane is out of use this week, so
+          <mark class="stroke" data-watch>boats over ten tons are hauled out at the north slip</mark>
+          until further notice.
+        </p>
+      </section>
+      <div class="filler"></div>
+    </main>
+    <script>
+      const seen = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue
+          entry.target.classList.add("drawn")
+          seen.unobserve(entry.target)
+        }
+      })
+      for (const stroke of document.querySelectorAll(".stroke")) seen.observe(stroke)
+      document.documentElement.classList.add("armed")
+    </script>
+  </body>
+</html>
