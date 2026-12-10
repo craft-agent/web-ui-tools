@@ -620,6 +620,19 @@ and every entry point checks them the same way.
   installs the engine and runs both on macOS and on Linux when what they
   cover changes; it downloads the browser, so it is not among the required
   checks.
+- **One check runs the real OCR programs, outside `pnpm test`.**
+  `pnpm run check:image` calls the image tool through the built command line
+  on images made for it: the measures, which need no program, and then the
+  text, with the Tesseract that is installed. It checks that a faint mark is
+  read from the foreground image, that a blank image is a reading with no
+  line, that a program is handed only files of a scratch directory that is
+  gone afterwards, and, on macOS, that the example of a second program builds
+  and reads through the protocol. The tests hold the readers to output kept
+  as fixtures and to fakes; only this shows what the programs themselves do.
+  Without Tesseract it runs the measures, says the rest did not run, and
+  exits 2. A workflow installs Tesseract and runs it on macOS and on Linux
+  when what it covers changes; it installs a system package, so it is not
+  among the required checks.
 
 ## Neutral by default
 
