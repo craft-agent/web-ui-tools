@@ -666,6 +666,13 @@ and every entry point checks them the same way.
   It is never applied to a target that has a design system, even when the
   request names it: a profile fills an absence, and a target's own system is
   never one.
+- **A duration or a curve is a value like a color.** The target's motion
+  tokens settle it, and so does how its components already move. Where the
+  target has none, the motion skill proposes one from a single table of
+  fallbacks, each marked as a fallback. It names the value in its plan,
+  before it builds, and its report says which values were its own: a fallback
+  applied in silence would be the preference this section forbids. No entry
+  of the skill holds a duration, a curve or a distance of its own.
 - **Guidance for one language applies only when the interface is in that
   language.** It lives in a reference of its own, which a skill reads for
   such an interface, so a rule of Japanese typography never reaches an
@@ -1471,6 +1478,15 @@ Limits:
   it: what was taken, from where, with a link. The credit then travels with
   the skill's folder to a harness that installs the folder alone. Every
   description and example is the package's own, written for it.
+- **A build the motion skill gives was run in a browser before it shipped.**
+  A build is a claim about how browsers behave, and reading one does not
+  show that it holds. Each entry has a demo among the repository's fixtures,
+  and `pnpm run check:motion` loads the demos in the pinned browser and holds
+  each to what a script can tell: its trigger sets a motion off, nothing
+  travels under reduced motion, and its content is there with scripts off.
+  Whether a motion looks like its entry stays a person's to see. The check is
+  outside `pnpm test`, as the other checks in the real browser are, and the
+  demos are no part of what the package ships.
 - **Every link and anchor in a skill resolves**, and a test checks it: a
   reference an agent is sent to and cannot find costs it the step. A relative
   link stays inside the skill's own folder, since a harness may install that
