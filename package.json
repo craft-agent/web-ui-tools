@@ -25,6 +25,7 @@
     "dist",
     "engine",
     "skills",
+    "examples",
     ".mcp.json",
     ".claude-plugin",
     ".codex-plugin",
