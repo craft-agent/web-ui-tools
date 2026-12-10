@@ -667,8 +667,8 @@ and every entry point checks them the same way.
   A caller that wants findings and screenshots calls both, and the page is
   loaded twice.
 
-- **A page is named.** The page tools take `pages`, each a `name` and a
-  `url`. The name is the caller's: lowercase letters, digits, `-` and `_`, at
+- **A page is named.** The tools that load a page take `pages`, each a `name`
+  and a `url`. The name is the caller's: lowercase letters, digits, `-` and `_`, at
   most 40 characters, unique in the call. Findings and file names carry it,
   so a report reads the same whatever port the page was served on.
 - **Viewports and color schemes default to settings**: `viewports`

@@ -24,22 +24,23 @@ gh api repos/craft-agent/web-ui-tools/commits/v<version> --jq .sha
 
 ## After installing
 
-The page tools run a browser a person installs once, with one command
-([`engine.md`](engine.md) says what it downloads):
+The tools that load a page run a browser a person installs once, with one
+command ([`engine.md`](engine.md) says what it downloads):
 
 ```sh
 npx -y -p @craftsamo/web-ui-tools@<version> web-ui-tools-cli engine install
 ```
 
-Until then the page check still answers, and says which checks did not run.
+Until then the page check still answers, and says which checks did not run. A
+comparison of screenshots reads files and needs no browser.
 
 A call of a page tool takes seconds for a few pages, and may take up to 300
-seconds when it loads many or a page is slow to get ready. A harness that
-waits less for a tool ends such a call first. Of those below, two wait less by
-default, as their own documentation gives it: Codex, 60 seconds
-(`tool_timeout_sec`), and Antigravity, 180 seconds (`timeoutSeconds`). Check
-fewer pages in one call there. Claude Code, Grok Build and OpenCode wait far
-longer, and the Hermes plugin waits 345 seconds.
+seconds when it loads many, a page is slow to get ready, or it compares many
+tall screenshots. A harness that waits less for a tool ends such a call first.
+Of those below, two wait less by default, as their own documentation gives it:
+Codex, 60 seconds (`tool_timeout_sec`), and Antigravity, 180 seconds
+(`timeoutSeconds`). Check fewer pages in one call there. Claude Code, Grok
+Build and OpenCode wait far longer, and the Hermes plugin waits 345 seconds.
 
 ## OpenCode
 

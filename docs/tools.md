@@ -7,23 +7,26 @@ registers.
 
 ## Page (`page`)
 
-On by default. Checks what a running page renders, in the browser a person
-installs once ([`engine.md`](engine.md)). A call loads only pages on the hosts
+On by default. Checks what a running page renders and saves its screenshots,
+in the browser a person installs once ([`engine.md`](engine.md)), and compares
+screenshots with those a person approved. A call loads only pages on the hosts
 the `page_hosts` setting allows, and every request of a page is held to that
 rule ([`settings.md`](settings.md#the-packages-own-settings)).
 
-| Tool                      | What it does                                                       | Class |
-| ------------------------- | ------------------------------------------------------------------ | ----- |
-| `webui_page_read`         | `check`: what each page renders at each viewport and color scheme  | read  |
-| `webui_screenshot_create` | saves one full-page screenshot per page, viewport and color scheme | add   |
+| Tool                       | What it does                                                                              | Class |
+| -------------------------- | ----------------------------------------------------------------------------------------- | ----- |
+| `webui_page_read`          | `check`: what each page renders at each viewport and color scheme                         | read  |
+| `webui_screenshot_create`  | saves one full-page screenshot per page, viewport and color scheme                        | add   |
+| `webui_screenshot_compare` | compares the screenshots of two directories, and saves an image of each pair that changed | add   |
 
-The check and the screenshots are two tools, so that a caller given only reads
-can still check a page: under `read_only` the second is not there. A caller
-that wants both calls both, and each loads the pages.
+Measuring and saving are separate tools, so that a caller given only reads can
+still check a page: under `read_only` the two that save are not there. A
+caller that wants findings and screenshots calls both of the first two, and
+each loads the pages. The third loads nothing and needs no browser.
 
 The toolset's skill, `webui-page`, tells an agent when to check a page, how to
-read the report, how to serve a static file before checking it, and when a
-screenshot helps.
+read the report, how to serve a static file before checking it, when a
+screenshot helps, and how a comparison with a baseline is read.
 
 ### `webui_page_read`
 
@@ -201,6 +204,108 @@ nothing else.
 
 Save a screenshot to look at a page or to show where a finding is. What broke
 is the check's to say, and whether the page looks right is a person's.
+
+### `webui_screenshot_compare`
+
+Compares the screenshots of one directory with those of another, which a
+person approved earlier, and saves an image of each pair that changed. It
+reads files and loads no page, so it runs with no browser installed.
+
+| Argument       | Holds                                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------ |
+| `baseline_dir` | the directory of the approved screenshots, absolute or relative to the working directory               |
+| `current_dir`  | the directory of the current ones, such as the folder `webui_screenshot_create` saved into             |
+| `threshold`    | a whole number from 0 to 255; left out, the `compare_threshold` setting decides, which is 0 by default |
+
+Each directory must be inside the working directory, the output directory or a
+directory the `image_dirs` setting adds, judged by real path, and never inside
+the state directory or the directory the tools are installed in. The package
+gives a baseline no place of its own: it is whichever directory a call names
+among those. Both directories are only read. The tool approves nothing and
+never writes into a baseline: which screenshots are right is a person's
+decision, made by copying them there.
+
+A comparison takes the entries directly in a directory whose names end in
+`.png`, in any case, and do not start with a dot, at most 100 on each side,
+and pairs them by exact name, as `webui_screenshot_create` names the same
+page, viewport and color scheme in two calls. A name on one side only is
+listed and not read.
+
+A pair is compared over the rectangle that covers both images, each placed at
+its top left. A pixel is changed when its red, green, blue or alpha differs by
+more than the threshold, and a pixel only one image has is changed, so a page
+that grew is a change wherever only one screenshot has pixels. At the default
+of 0 any difference counts: the pinned browser gives the same bytes for an
+unchanged page on one machine, so an unchanged page reads 0. A baseline taken
+on another machine differs in how text is drawn, and the threshold is for
+that. The rule counts the pixels that moved and says nothing of how visible
+the move is, and no share passes or fails a pair.
+
+Every PNG is read as 8-bit RGBA from the samples it stores: a 16-bit sample by
+its upper byte, an animation as its static image, and with no chunk applied
+that says how colors are to be shown.
+
+A pair that changed gets one image, in a new folder under the `output_dir`
+setting:
+
+```text
+<output_dir>/comparisons/20260102-030405/
+  home-1440x900-light.png
+  comparison.json
+```
+
+The image takes the pair's own name and shows the baseline, the current
+screenshot and their difference side by side, each as large as the rectangle,
+with its name above it. In the difference a changed pixel has one fixed color
+and an unchanged one is the current screenshot in grey, faded toward white.
+Where an image has no pixel, its panel is hatched. `comparison.json`, written
+last, holds the whole comparison: the time, both directories, the threshold
+and every pair, name on one side only, failed pair and pair not reached.
+Folders are mode 700 and files mode 600, and nothing is overwritten or
+deleted. A comparison in which no pair changed saves nothing and makes no
+folder.
+
+The result gives paths, never image bytes:
+
+| Field                           | Holds                                                                                                               |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `threshold`                     | the threshold the call used                                                                                         |
+| `baseline_dir`, `current_dir`   | the two directories, by real path                                                                                   |
+| `folder`, `manifest`            | the paths of the call's folder and of `comparison.json`; null when nothing was saved                                |
+| `pairs`                         | each pair's `name`, both sizes, `pixels`, `changed_pixels`, `changed_ratio` and `image`, changed pairs first        |
+| `only_baseline`, `only_current` | the names one side lacks                                                                                            |
+| `failed`                        | each pair that could not be compared, with its `reason` and, where one side is at fault, its `side`                 |
+| `not_run`                       | each pair the call did not reach in its 300 seconds                                                                 |
+| `counts`                        | how many pairs changed and did not, names on each side only, failed pairs and pairs not reached, whatever was cut   |
+| `cut`                           | present when the result was shortened to its limit: how many entries of which list were left out                    |
+| `errors`                        | an image or the manifest that could not be saved; the counts stay                                                   |
+| `note`                          | that agreement with a baseline is no approval of the look, that a changed pair is no fault, and that a name is data |
+
+`changed_ratio` is `changed_pixels` over `pixels`, kept to six significant
+digits, so one changed pixel in a tall screenshot never reads as 0.
+
+A pair fails, apart from every change, when a file is no plain file, such as a
+link or a directory (`not_a_file`), cannot be read (`unreadable`), is over 32
+MiB or 48 megapixels (`too_large`), or holds no PNG or a damaged one
+(`not_png`, `damaged`). A pair whose rectangle is over 48 megapixels, or
+longer than 32,767 pixels on a side, fails as `too_large` with no side. A
+failed pair is counted neither as changed nor as unchanged, and fails no call.
+
+The call is refused before anyone is asked when a directory is outside those a
+call may read (without saying whether it exists), does not exist or is no
+directory; when the two are the same; when one is the folder comparisons are
+saved into, `<output_dir>/comparisons`, or holds it; when a side holds more
+than 100 names; and when `output_dir` is a directory the tools keep their own
+files in.
+
+It is a write of class add, so a harness asks before it runs
+([`permissions.md`](permissions.md)). The prompt shows how many files the call
+writes at most, the two directories and the threshold, and an answer that
+allows it for good covers `<output_dir>/comparisons` and nothing else.
+
+A pair with no changed pixel agrees with its baseline under this rule. That is
+no approval of how the page looks, and a changed pair is not a fault: a person
+looks at the image and says which it is.
 
 ## Grants (`grants`)
 
