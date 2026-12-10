@@ -32,7 +32,23 @@ npx -y -p @craftsamo/web-ui-tools@<version> web-ui-tools-cli engine install
 ```
 
 Until then the page check still answers, and says which checks did not run. A
-comparison of screenshots reads files and needs no browser.
+comparison of screenshots and a measure of an image read files and need no
+browser.
+
+The image tool reads the text of an image through Tesseract, which a person
+installs with the system's package manager:
+
+```sh
+brew install tesseract          # macOS, with Homebrew
+sudo apt install tesseract-ocr  # Debian and Ubuntu
+```
+
+Each comes with the data for English; the data of another language is a
+package of its own (`tesseract-lang`, `tesseract-ocr-jpn`). No tool installs
+either. Without Tesseract the measures of an image's pixels still run, and
+the result says that no text was read. A harness that starts the tools with a
+`PATH` that lacks the directory Tesseract was installed into is told where it
+is by the `tesseract_path` setting ([`settings.md`](settings.md)).
 
 A call of a page tool takes seconds for a few pages, and may take up to 300
 seconds when it loads many, a page is slow to get ready, or it compares many

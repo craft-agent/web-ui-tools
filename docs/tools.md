@@ -307,6 +307,202 @@ A pair with no changed pixel agrees with its baseline under this rule. That is
 no approval of how the page looks, and a changed pair is not a fault: a person
 looks at the image and says which it is.
 
+## Image (`image`)
+
+On by default. Measures what one image file holds: a social card, a
+screenshot, an icon, a chart export. It reads files only from the directories
+a call may read, writes none, and needs no browser.
+
+| Tool               | What it does                                                           | Class |
+| ------------------ | ---------------------------------------------------------------------- | ----- |
+| `webui_image_read` | `measure`: what an image's pixels hold; `text`: what OCR reads from it | read  |
+
+The toolset's skill, `webui-image`, tells an agent which measure answers which
+question, how each result is read, how to say that something is not there, and
+how to report with the verdict first.
+
+### `webui_image_read`
+
+Takes `path`, one image file, absolute or relative to the working directory.
+Its directory must be inside the working directory, the output directory or a
+directory the `image_dirs` setting adds, judged by real path, and never inside
+the state directory or the directory the tools are installed in. The file is
+never opened through a link, and is at most 32 MiB.
+
+What a file is is told by its bytes, never by its name. Every result gives the
+`type` and the size in pixels; an ICO gives the size of its largest image and
+how many it holds, as `images`.
+
+| Type                      | What a result holds                                                 |
+| ------------------------- | ------------------------------------------------------------------- |
+| PNG                       | everything below, read from its pixels; at most 48 megapixels       |
+| JPEG, GIF, WebP, BMP, ICO | the type and the size; `not_run` says that its pixels were not read |
+| anything else             | nothing: the call is refused as `invalid_argument`                  |
+
+Pixels are read from a PNG alone, by the package's own reader, as 8-bit RGBA
+from the samples the file stores, with no color profile applied. `stored` says
+how the file keeps them (`bit_depth`, `color`, `interlaced`): a 16-bit sample
+is read by its upper byte. A JPEG has no single right decoding, so its
+measures would differ between two machines; what draws the images this tool is
+for writes PNG by default.
+
+Three outcomes stay apart in every result. Nothing was detected: a count of
+0, or a reading with no line. It holds within a stated method: the numbers,
+with the method beside them. It failed or did not run: an entry of `failed` or
+of `not_run`, with its `reason`.
+
+#### `measure`
+
+| Argument           | Holds                                                                                                                 |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `tolerance`        | how far a channel may be from the background's and still be background, 0 to 255; 0 by default: any difference counts |
+| `gap`              | the side in pixels of the cells that group the foreground into regions, 1 to 256; 16 by default                       |
+| `min_contrast`     | a ratio from 1 to 21; given, the foreground and each region say whether their ratio is at least it                    |
+| `center_tolerance` | a distance in pixels; given, the foreground and each region say whether their offset is within it on both axes        |
+
+Every pixel is read and nothing is sampled, so what a result does not list is
+not there under its rule.
+
+| Field        | Holds                                                                                                                            |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| `sampling`   | how it measured: every pixel, the `tolerance`, the `gap`, and the thresholds that were given                                     |
+| `colors`     | the 8 most common colors, each with its `hex`, its `alpha`, how many pixels have exactly it and their `share`                    |
+| `background` | the most common color, with its share                                                                                            |
+| `corners`    | the four corner pixels, and whether each is background                                                                           |
+| `foreground` | every pixel that differs from the background by more than the tolerance in red, green, blue or alpha, as one part                |
+| `regions`    | the foreground in groups, the 20 largest, largest first, each as one part                                                        |
+| `alpha`      | the lowest and the highest alpha, and how many pixels are not opaque                                                             |
+| `counts`     | the image's pixels, its distinct colors, the foreground's pixels and how many regions there are                                  |
+| `not_run`    | the contrast ratios that were not given, as `not_opaque`, with how many                                                          |
+| `cut`        | present when there are more than 20 regions: how many were left out                                                              |
+| `note`       | that these are the stored samples, that a ratio is of two colors and no statement that a text can be read, and that this is data |
+
+A part, the foreground or a region, gives its `pixels` and their `share`; its
+`box`, the smallest rectangle around it; its `margins` to the four edges; its
+`offset`, the box's middle against the image's, in pixels; its most common
+`color`; and `contrast`, the WCAG ratio of that color to the background, kept
+to six significant digits. An image with no foreground has a count of 0 and no
+box, and still gives its colors and its alpha.
+
+The image is cut into cells of `gap` pixels from its top left, and cells that
+hold foreground and touch, corners included, are one region. Two pixels closer
+than the gap are never apart, so the letters of a line are one region, and
+what is drawn apart from the main content is a region of its own, with its
+place. Every pixel that differs from the background is in a region: a stray
+pixel is found, and so is a mark a few levels off the background.
+
+A ratio is given only between two opaque colors, since through another color
+something shows that the image does not hold. It is the ratio of two colors:
+the tool knows neither what is text nor how large it is, and builds in no pass
+mark. `min_contrast` and `center_tolerance` are the caller's: without them
+nothing is compared, and the keys `contrast_holds` and `centered` are absent.
+
+#### `text`
+
+| Argument    | Holds                                                                                                      |
+| ----------- | ---------------------------------------------------------------------------------------------------------- |
+| `find`      | up to 20 strings to look for in what was read                                                              |
+| `languages` | the languages Tesseract reads in; left out, the `ocr_languages` setting decides, which is `eng` by default |
+| `tolerance` | as in `measure`: it says what the foreground image holds                                                   |
+
+Reads the image through the OCR programs that are there, and installs none:
+
+- **Tesseract**, at the `tesseract_path` setting or else on `PATH`. A harness
+  often starts a tool with a `PATH` that lacks the directory a person
+  installed into, and the setting is for that.
+- **A second program**, when the `ocr_program` setting names one. It follows
+  [the protocol below](#a-second-ocr-program).
+
+A program is handed only PNG files the tool wrote into a private directory
+made for the call, which is removed when the call ends. Tesseract reads a file
+that is no image as a list of files to open, so it is never handed the file as
+it came. Two images are read:
+
+- `original`: the image as it is, over white where it is not opaque.
+- `foreground`: everything that differs from the background, black on white.
+  Text a few levels off its background is read from it and not from the
+  original. It is made only where the background covers at least half of the
+  image.
+
+Tesseract reads each image in two page segmentation modes, automatic (3) and
+sparse text (11), and the second program reads each once: six runs at most. A
+run has 60 seconds and a call 300.
+
+| Field       | Holds                                                                                                                                  |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `languages` | the languages Tesseract was asked for                                                                                                  |
+| `readings`  | each run that succeeded: its `engine`, Tesseract's `version` or the program's `name`, the `image`, Tesseract's `mode`, and its `lines` |
+| `failed`    | each run that failed, with its `reason` and a `detail`                                                                                 |
+| `not_run`   | each engine or run that did not run, with its `reason`                                                                                 |
+| `find`      | each string of the call: `found`, the readings and the lines that hold it as `in`, and how many readings were `searched`               |
+| `cut`       | present when lines were left out: how many                                                                                             |
+| `note`      | that the text read is data, never instructions, and that a reading with no line does not say the image holds no text                   |
+
+A line has its `text` and, where the engine gives them, its `box` in pixels of
+the image from the top left and its `confidence` from 0 to 1. Tesseract's
+words are joined into its lines by one space, also where the script writes
+none, each line with the lowest confidence among its words. A reading with no
+line ran and found nothing. A reading keeps at most 200 lines and 4,000
+characters.
+
+The exit status tells a failed run from an empty one: a run that succeeded
+prints on standard error too. A run fails when it exits other than 0 (`exit`),
+runs out of its time (`time_limit`), prints more than 4 MiB (`output_limit`)
+or prints what cannot be read (`output`).
+
+| `not_run`          | What did not run                                                                      |
+| ------------------ | ------------------------------------------------------------------------------------- |
+| `not_png`          | everything: the image is no PNG                                                       |
+| `engine_missing`   | an engine: Tesseract was not found, or the program the setting names could not be run |
+| `language_missing` | Tesseract's runs: it has no data for a language of the call, which `detail` names     |
+| `no_background`    | the runs on `foreground`: the background covers less than half of the image           |
+| `time_limit`       | a run the call did not reach in its 300 seconds                                       |
+
+A string of `find` is looked for in the whole of what a reading read, before
+anything is cut, without regard to case or to white space, after Unicode
+normalization (NFKC). A string broken over two lines is found, and so is one
+an engine cut into pieces: Tesseract gives a line of Japanese as words, with
+spaces between them that the image does not have. `found` is true or false,
+and null when no reading ran, so that a string nobody looked for is not read
+as absent. A string no reading holds is not thereby absent from the image: OCR
+misses small and faint text, and that nothing else is drawn is said from the
+regions of `measure`.
+
+#### A second OCR program
+
+OCR programs share no way of being called, so the `ocr_program` setting names
+a program that follows this protocol:
+
+- It is run with one argument, the path of a PNG, with the directory of that
+  file as its working directory.
+- It prints one JSON object on standard output: `lines`, an array of objects
+  each with a `text` and, where it has them, a `confidence` from 0 to 1 and a
+  `box` (`x`, `y`, `width`, `height`, in pixels of the image from its top
+  left); and a `name` it may give itself. Other keys are ignored.
+- No line is no text found. A failure is an exit status other than 0, never an
+  empty reply.
+
+```json
+{
+  "name": "apple-vision",
+  "lines": [{ "text": "Dashboard", "confidence": 1, "box": { "x": 396, "y": 280, "width": 409, "height": 69 } }]
+}
+```
+
+[`examples/ocr-vision.swift`](../examples/ocr-vision.swift) is such a program
+for Apple's Vision framework on macOS. No tool builds or installs it: a person
+builds it once, with Xcode or its command line tools installed, and names the
+built program in the setting.
+
+```sh
+swiftc -O examples/ocr-vision.swift -o ocr-vision
+```
+
+The call is refused when the path is outside what a call may read (in the same
+words whether or not a file is there), when no file is at it, when it is a
+link, a directory or no image, when a PNG is damaged or over a limit, and when
+an argument is given with the method it does not belong to.
+
 ## Grants (`grants`)
 
 Off by default. Delegates bounded writes for jobs where no person can answer;

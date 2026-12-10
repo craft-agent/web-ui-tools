@@ -67,6 +67,20 @@ Each toolset comes with a skill that tells an agent how to use its tools.
   did not run, and with which command. The comparison reads files and needs no
   browser.
 
+- **Image** (`image`, skill `webui-image`): measures what one image file
+  holds, such as a social card, a screenshot, an icon or a chart export.
+
+  | Tool               | What it does                                                                                                                                                                                                                                                  | Writes |
+  | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+  | `webui_image_read` | `measure`: the exact colors, the background, where the content sits and how far off center, contrast ratios, what is drawn apart from the main content, and the alpha; `text`: what OCR reads, line by line, and whether the strings a caller lists are there | no     |
+
+  The skill says which measure answers which question, how each result is
+  read and how to say that something is not there. Pixels are read from a
+  PNG, with no browser and no program; another image type gives its type and
+  size. `text` runs Tesseract where a person installed it, and a second OCR
+  program where a setting names one; without either the measures still run,
+  and the result says that no text was read.
+
 - **Grants** (`grants`, off by default): delegates bounded writes for jobs
   where no person can answer.
 
@@ -77,8 +91,6 @@ tools that save.
 
 More is being built, and no release holds any of it yet:
 
-- the `image` toolset, which measures what an image holds (its colors, where
-  its content sits, its contrast and the text on it) and writes no file;
 - three skills that need no tool: `webui-design-craft` (giving an interface a
   direction, or redesigning one, under the taste the request and the target
   give), `webui-motion` (the names of motion on a real page, and how each is
