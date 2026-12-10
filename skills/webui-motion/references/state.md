@@ -111,8 +111,8 @@ What holds for all of them:
     is hidden (`list-style: none`, and `::-webkit-details-marker`).
     `details[open]` gives it a `rotate`, with a transition. No script.
   - Reduced: it points the other way at once.
-- **list insert**（リスト項目の追加）. A new item enters a list by growing from
-  nothing and fading in, and the items below move down as it grows.
+- **list slide stack**（リスト項目の追加）. A new item enters a list by growing
+  from nothing and fading in, and the items below move down as it grows.
   - Trigger: change of state.
   - Tell: the others give way as it grows. An item that fades in over a gap
     already made is a **fade slide**.
@@ -121,16 +121,16 @@ What holds for all of them:
     to nothing. A new item carries a class that only the script gives, and
     `@starting-style` for that class has a row of `0fr` and no `opacity`.
   - Reduced: the item is there at once.
-- **list remove**（リスト項目の削除）. An item fades and closes up, the items
-  below move up, and then it is gone.
+- **list trim collapse**（リスト項目の削除）. An item fades and closes up, the
+  items below move up, and then it is gone.
   - Trigger: change of state.
   - Tell: the gap closes as the item goes, and not after it.
   - Build: the script first sends the focus to a neighbor and makes the item
     `inert`, then adds a class that takes its row to `0fr` and fades it. It
     removes the item when the animations the class started have finished.
   - Reduced: removed at once.
-- **reorder**（並べ替え）. The items of a list change their order, and each
-  travels to its new place.
+- **FLIP reorder**（並べ替え）. The items of a list change their order, and
+  each travels to its new place.
   - Trigger: change of state.
   - Tell: an item can be followed from where it was to where it is. Items
     that fade out and in at new places are a **crossfade**.
@@ -155,7 +155,7 @@ What holds for all of them:
   its number changes, and settles.
   - Trigger: change of state.
   - Tell: it marks the change of a number, once. A mark that goes on beating
-    is a **pulse**.
+    is a **pulse ring**.
   - Build: keyframes of `scale` that pass the badge's size midway, on a
     class that is put on again at each change. The count is in a
     `role="status"` text.
@@ -299,8 +299,8 @@ What holds for all of them:
   - Build: keyframes of `translate` on each dot, with an `animation-delay`
     of its place times a step. Words beside the dots say who is writing.
   - Reduced: three still dots, and the words.
-- **pulse**（パルス）. A dot that marks something live has a ring that grows
-  from it and fades, again and again.
+- **pulse ring**（パルス）. A dot that marks something live has a ring that
+  grows from it and fades, again and again.
   - Trigger: time.
   - Tell: the dot is still, and the ring leaves it. It marks what is live
     now, and stops when that ends.
@@ -310,12 +310,12 @@ What holds for all of them:
 
 ## Sources
 
-- **Twelve names** are also names of entries in
+- **Sixteen names** are also names of entries in
   [モーションリファレンス](https://motion-reference.takayustudio.jp/), a
   catalogue of motion by TakayuStudio: fade slide, pop scale, overshoot,
-  badge pop, attention bounce, error shake, inline validation, toast,
-  skeleton shimmer, circular progress, loading to success and typing
-  indicator. The names are taken, and nothing else: every description and
+  list slide stack, list trim collapse, FLIP reorder, badge pop, attention
+  bounce, error shake, inline validation, toast, skeleton shimmer, circular
+  progress, loading to success, typing indicator and pulse ring. The names are taken, and nothing else: every description and
   every build is this package's own.
 - **The panel that opens** is the platform's own `details` element, of
   [HTML](https://html.spec.whatwg.org/multipage/interactive-elements.html#the-details-element),
