@@ -80,17 +80,26 @@ is a claim about how browsers behave.
    entry says, with the tokens of `scripts/fixtures/motion/demo.css` for its
    values. The page marks what the check needs:
 
-   | Mark                    | Where              | Meaning                                                                                           |
-   | ----------------------- | ------------------ | ------------------------------------------------------------------------------------------------- |
-   | `data-entry`            | a `section`        | the entry's name                                                                                  |
-   | `data-trigger`          | the section        | how the check sets it off: `enter`, `progress`, `hover`, `focus`, `press`, `drag`, `load`, `time` |
-   | `data-moves`            | the section        | what moves, of a sample's fields: `opacity`, `translate`, `scale`, `clip-path`, `y` and the rest  |
-   | `data-watch`            | elements inside    | the elements that are sampled                                                                     |
-   | `data-control`          | one element inside | what the pointer or the keyboard acts on; the first watched element without it                    |
-   | `data-read`             | elements inside    | the content that must show with scripts off; the watched elements without it                      |
-   | `data-drag="dx,dy"`     | the section        | how far a `drag` moves the pointer                                                                |
-   | `data-frame="viewport"` | the section        | positions are taken in the viewport, for what is fixed by nature; in the document without it      |
-   | `data-reduced="same"`   | the section        | the reduced form keeps the motion's places, since nothing travels by itself                       |
+   | Mark                    | Where              | Meaning                                                                                                    |
+   | ----------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------- |
+   | `data-entry`            | a `section`        | the entry's name                                                                                           |
+   | `data-trigger`          | the section        | how the check sets it off: `enter`, `progress`, `hover`, `focus`, `press`, `drag`, `load`, `time`, `route` |
+   | `data-moves`            | the section        | what moves, of a sample's fields: `opacity`, `translate`, `scale`, `clip-path`, `y` and the rest           |
+   | `data-watch`            | elements inside    | the elements that are sampled                                                                              |
+   | `data-control`          | one element inside | what the pointer or the keyboard acts on; the first watched element without it                             |
+   | `data-read`             | elements inside    | the content that must show with scripts off; the watched elements without it                               |
+   | `data-drag="dx,dy"`     | the section        | how far a `drag` moves the pointer                                                                         |
+   | `data-frame="viewport"` | the section        | positions are taken in the viewport, for what is fixed by nature; in the document without it               |
+   | `data-reduced="same"`   | the section        | the reduced form keeps the motion's places, since nothing travels by itself                                |
+
+   A `route` presses its control, a link, and samples the page that arrives
+   from its first frame: a file of the same folder whose name starts with
+   `_`, so that it is no demo of its own, with a section of the same name
+   and its own `data-watch`. A view transition shows in no element, so two
+   fields of a sample are the document's: `view-transition-place` holds the
+   `transform`, size and `clip-path` of the transition's pseudo-elements that
+   have left where they began, and counts as a place under reduced motion;
+   `view-transition-fade` holds their `opacity`, and does not.
 
 3. **Run it**: `pnpm run check:motion` after `engine install`, or with
    `--only <reference>` for one folder. The check loads each demo afresh in
@@ -100,8 +109,9 @@ is a claim about how browsers behave.
    which for a drag is counted once the pointer has let go; with scripts off,
    its content shows. It ends with status 2 where the engine is
    missing. `scripts/fixtures/motion/_sample.html` holds a passing demo of
-   every trigger, and `_broken.html` demos that fail, each for one reason:
-   run either with `--only`.
+   every trigger but `route`, `_sample-route.html` one of `route` with the
+   page it leads to, and `_broken.html` demos that fail, each for one reason:
+   run `_sample`, `_sample-route` or `_broken` with `--only`.
 4. **Run the tests**: `src/opencode/skills.motion.test.ts` holds every entry
    to its parts, to triggers of the skill's ten, to no value of its own, and
    to one demo that says what moves.

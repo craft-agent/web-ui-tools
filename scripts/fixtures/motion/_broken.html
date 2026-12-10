@@ -68,6 +68,23 @@
         transition: translate 300ms ease-out;
       }
 
+      /* Broken: the dot travels in a view transition, and under reduced motion too. */
+      .lane {
+        display: flex;
+        width: 320px;
+        margin-top: 16px;
+      }
+      .lane.is-far {
+        justify-content: flex-end;
+      }
+      .dot {
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        background-color: #0969da;
+        view-transition-name: broken-dot;
+      }
+
       /* Broken: the lift has no transition, so it is a change at once. */
       .jump:hover {
         translate: 0 -6px;
@@ -110,6 +127,12 @@
       <button type="button" class="knob" data-watch>Goes with the pointer, then glides home.</button>
     </section>
 
+    <section data-entry="view-travels-reduced" data-trigger="press" data-moves="view-transition-place">
+      <h2>view-travels-reduced: fails under reduced motion only, for what a view transition moves</h2>
+      <button type="button" id="send" data-control>Move the dot</button>
+      <div class="lane" id="lane"><div class="dot" data-watch></div></div>
+    </section>
+
     <div class="room"></div>
 
     <section data-entry="hidden-in-css" data-trigger="enter">
@@ -146,6 +169,14 @@
         from = null
         knob.classList.add("is-home")
         knob.style.translate = "none"
+      })
+
+      // Broken: the view transition runs whatever the reader asked for.
+      const lane = document.getElementById("lane")
+      document.getElementById("send").addEventListener("click", () => {
+        const move = () => lane.classList.toggle("is-far")
+        if (document.startViewTransition) document.startViewTransition(move)
+        else move()
       })
     </script>
   </body>

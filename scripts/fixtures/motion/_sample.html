@@ -108,6 +108,23 @@
         touch-action: none;
       }
 
+      /* press with a view transition: a dot the two views share travels from one end of its lane to the other. */
+      .lane {
+        display: flex;
+        width: 320px;
+        margin-top: 16px;
+      }
+      .lane.is-far {
+        justify-content: flex-end;
+      }
+      .dot {
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        background-color: #0969da;
+        view-transition-name: sample-dot;
+      }
+
       /* enter: hidden only once the script watches for it, and shown with its transition. */
       .reveal-ready .reveal:not(.is-seen) {
         opacity: 0;
@@ -210,6 +227,18 @@
       <div class="track"><button type="button" class="thumb" id="thumb" data-watch aria-label="Position"></button></div>
     </section>
 
+    <section data-entry="view-crossfade" data-trigger="press" data-moves="view-transition-fade">
+      <h2>view-crossfade</h2>
+      <button type="button" id="swap" data-control>Change the view</button>
+      <p id="view" data-watch>The first view.</p>
+    </section>
+
+    <section data-entry="view-travel" data-trigger="press" data-moves="view-transition-place">
+      <h2>view-travel</h2>
+      <button type="button" id="send" data-control>Move the dot</button>
+      <div class="lane" id="lane"><div class="dot" data-watch></div></div>
+    </section>
+
     <div class="room"></div>
 
     <section data-entry="reveal" data-trigger="enter">
@@ -269,6 +298,23 @@
         thumb.style.translate = `${offset}px 0`
       })
       for (const end of ["pointerup", "pointercancel"]) thumb.addEventListener(end, () => (held = null))
+
+      // A view changes through a view transition where the browser has one and the reader has not asked for less
+      // motion, and at once everywhere else.
+      const lessMotion = matchMedia("(prefers-reduced-motion: reduce)")
+      const changeView = (update) => {
+        if (!document.startViewTransition || lessMotion.matches) update()
+        else document.startViewTransition(update)
+      }
+      const view = document.getElementById("view")
+      const views = ["The first view.", "The second view."]
+      document.getElementById("swap").addEventListener("click", () =>
+        changeView(() => {
+          view.textContent = views[(views.indexOf(view.textContent) + 1) % views.length]
+        }),
+      )
+      const lane = document.getElementById("lane")
+      document.getElementById("send").addEventListener("click", () => changeView(() => lane.classList.toggle("is-far")))
     </script>
   </body>
 </html>
