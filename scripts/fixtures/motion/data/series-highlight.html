@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>series highlight</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .chart {
+        --faded: 0.25;
+        margin: 1rem 0;
+      }
+      .chart svg {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      .chart .axis {
+        fill: none;
+        stroke: #767676;
+      }
+      .chart text {
+        fill: #555;
+        font-size: 10px;
+        text-anchor: middle;
+      }
+      /* A series has one color, for its line and for its name in the legend. */
+      [data-series="north"] {
+        --ink: #17324d;
+      }
+      [data-series="east"] {
+        --ink: #2457c5;
+      }
+      [data-series="fish"] {
+        --ink: #b45309;
+      }
+      .series {
+        fill: none;
+        stroke: var(--ink);
+        stroke-width: 3;
+        stroke-linejoin: round;
+        transition: opacity var(--duration-short) var(--curve);
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin: 0.5rem 0;
+        padding: 0;
+        list-style: none;
+      }
+      .legend button {
+        border: 1px solid #767676;
+        border-radius: 999px;
+        background: #fff;
+        padding: 0.25rem 0.75rem;
+        color: inherit;
+        font: inherit;
+      }
+      .legend button::before {
+        display: inline-block;
+        margin-inline-end: 0.5rem;
+        border-radius: 50%;
+        background: var(--ink);
+        width: 0.75rem;
+        height: 0.75rem;
+        content: "";
+      }
+      .legend button[aria-pressed="true"] {
+        border-color: var(--ink);
+        box-shadow: inset 0 0 0 1px var(--ink);
+      }
+
+      /*
+       * A line or its name under the pointer, a name in focus, or a name that was pressed: every line fades back,
+       * and the lines of those series stay full. A style sheet cannot say "the line of this name", so each series
+       * has its own selector.
+       */
+      @media (hover: hover) {
+        .chart:has([data-series]:hover) .series {
+          opacity: var(--faded);
+        }
+        .chart:has([data-series="north"]:hover) .series[data-series="north"],
+        .chart:has([data-series="east"]:hover) .series[data-series="east"],
+        .chart:has([data-series="fish"]:hover) .series[data-series="fish"] {
+          opacity: 1;
+        }
+      }
+      .chart:has([data-series]:is(:focus-visible, [aria-pressed="true"])) .series {
+        opacity: var(--faded);
+      }
+      .chart:has([data-series="north"]:is(:focus-visible, [aria-pressed="true"])) .series[data-series="north"],
+      .chart:has([data-series="east"]:is(:focus-visible, [aria-pressed="true"])) .series[data-series="east"],
+      .chart:has([data-series="fish"]:is(:focus-visible, [aria-pressed="true"])) .series[data-series="fish"] {
+        opacity: 1;
+      }
+
+      .chart table {
+        margin-block-start: 0.5rem;
+        border-collapse: collapse;
+      }
+      .chart :is(th, td) {
+        border-bottom: 1px solid #c8c8c8;
+        padding: 0.25rem 0.75rem;
+        text-align: start;
+      }
+      .chart td {
+        font-variant-numeric: tabular-nums;
+        text-align: end;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .series {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="series highlight" data-trigger="hover" data-moves="opacity">
+        <h1 data-read>Boats in port at noon</h1>
+        <div class="chart">
+          <svg
+            viewBox="0 0 320 170"
+            role="img"
+            aria-label="Line chart of the boats in port at noon, Monday to Friday, at the north quay, the east quay and the fish quay"
+            data-read
+          >
+            <path class="axis" d="M30 20 V140 H300" />
+            <text x="40" y="156">Mon</text>
+            <text x="102" y="156">Tue</text>
+            <text x="164" y="156">Wed</text>
+            <text x="226" y="156">Thu</text>
+            <text x="288" y="156">Fri</text>
+            <text x="16" y="143">0</text>
+            <text x="16" y="23">15</text>
+            <path class="series" data-series="north" d="M40 92 L102 76 L164 84 L226 60 L288 68" />
+            <path class="series" data-series="east" d="M40 116 L102 108 L164 92 L226 100 L288 76" data-watch />
+            <path class="series" data-series="fish" d="M40 52 L102 68 L164 44 L226 76 L288 60" data-watch />
+          </svg>
+          <ul class="legend" data-read>
+            <li><button type="button" data-series="north" aria-pressed="false" data-control>North quay</button></li>
+            <li><button type="button" data-series="east" aria-pressed="false">East quay</button></li>
+            <li><button type="button" data-series="fish" aria-pressed="false">Fish quay</button></li>
+          </ul>
+          <details>
+            <summary>The figures</summary>
+            <table>
+              <caption>
+                Boats in port at noon
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Day</th>
+                  <th scope="col">North quay</th>
+                  <th scope="col">East quay</th>
+                  <th scope="col">Fish quay</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">Monday</th>
+                  <td>6</td>
+                  <td>3</td>
+                  <td>11</td>
+                </tr>
+                <tr>
+                  <th scope="row">Tuesday</th>
+                  <td>8</td>
+                  <td>4</td>
+                  <td>9</td>
+                </tr>
+                <tr>
+                  <th scope="row">Wednesday</th>
+                  <td>7</td>
+                  <td>6</td>
+                  <td>12</td>
+                </tr>
+                <tr>
+                  <th scope="row">Thursday</th>
+                  <td>10</td>
+                  <td>5</td>
+                  <td>8</td>
+                </tr>
+                <tr>
+                  <th scope="row">Friday</th>
+                  <td>9</td>
+                  <td>8</td>
+                  <td>10</td>
+                </tr>
+              </tbody>
+            </table>
+          </details>
+        </div>
+      </section>
+    </main>
+    <script>
+      /* A press keeps a series full, and a second press lets it go: what a pointer shows, a finger and a key can hold. */
+      for (const name of document.querySelectorAll(".legend button"))
+        name.addEventListener("click", () => {
+          name.setAttribute("aria-pressed", String(name.getAttribute("aria-pressed") !== "true"))
+        })
+    </script>
+  </body>
+</html>

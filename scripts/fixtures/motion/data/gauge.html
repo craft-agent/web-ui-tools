@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>gauge</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .gauge {
+        margin: 1rem 0;
+        width: 14rem;
+        text-align: center;
+      }
+      .gauge svg {
+        display: block;
+      }
+      .gauge .scale {
+        fill: none;
+        stroke: #c8c8c8;
+        stroke-width: 6;
+      }
+      .gauge text {
+        fill: #555;
+        font-size: 8px;
+        text-anchor: middle;
+      }
+      /*
+       * The needle is drawn upright, at the middle of the scale, and turns about its foot: the middle of the lower
+       * edge of its own box. From the least value to the most is half a turn, a quarter to each side.
+       */
+      .gauge .needle {
+        transform-origin: 50% 100%;
+        transform-box: fill-box;
+        rotate: calc((var(--share) - 0.5) * 0.5turn);
+        fill: #17324d;
+        transition: rotate var(--duration-long) var(--curve-move);
+      }
+      .gauge .hub {
+        fill: #17324d;
+      }
+      .gauge p {
+        margin: 0;
+        font-variant-numeric: tabular-nums;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .gauge .needle {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="gauge" data-trigger="press" data-moves="rotate">
+        <h1 data-read>Wind at the harbor mouth</h1>
+        <button type="button" data-control data-read>Take a new reading</button>
+        <div
+          class="gauge"
+          role="meter"
+          aria-label="Wind speed"
+          aria-valuemin="0"
+          aria-valuemax="40"
+          aria-valuenow="12"
+          aria-valuetext="12 knots"
+          style="--share: 0.3"
+          data-read
+        >
+          <svg viewBox="0 0 120 76" aria-hidden="true">
+            <path class="scale" d="M10 60 A50 50 0 0 1 110 60" />
+            <text x="10" y="74">0</text>
+            <text x="60" y="6">20</text>
+            <text x="110" y="74">40</text>
+            <path class="needle" d="M57 60 L60 16 L63 60 Z" data-watch />
+            <circle class="hub" cx="60" cy="60" r="5" />
+          </svg>
+          <p>12 knots</p>
+        </div>
+      </section>
+    </main>
+    <script>
+      const gauge = document.querySelector(".gauge")
+      const reading = gauge.querySelector("p")
+      const least = Number(gauge.getAttribute("aria-valuemin"))
+      const most = Number(gauge.getAttribute("aria-valuemax"))
+      /* The readings a press takes in turn, in knots; the first is the one the page starts with. */
+      const readings = [12, 27, 8, 34]
+      let taken = 0
+      document.querySelector("button").addEventListener("click", () => {
+        taken = (taken + 1) % readings.length
+        const knots = readings[taken]
+        gauge.setAttribute("aria-valuenow", knots)
+        gauge.setAttribute("aria-valuetext", `${knots} knots`)
+        gauge.style.setProperty("--share", (knots - least) / (most - least))
+        reading.textContent = `${knots} knots`
+      })
+    </script>
+  </body>
+</html>
