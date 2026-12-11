@@ -117,8 +117,11 @@ jobs:
       - name: Install ffmpeg
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends ffmpeg
-      # The check starts the browser itself, in its sandbox, as the tools and
-      # the checks above start it.
+      # The check starts the browser itself, as a person's script would, and
+      # here without its sandbox: with it, every take lost frames in two runs
+      # of four on the hosted runner, where without it no take was set aside
+      # in six runs. The checks above start the browser as the tools do, in
+      # its sandbox.
       - name: Record a page with scroll snapping
         if: runner.os == 'Linux'
-        run: node scripts/check-capture.mjs --state-dir "$RUNNER_TEMP/state"
+        run: node scripts/check-capture.mjs --state-dir "$RUNNER_TEMP/state" --no-sandbox
