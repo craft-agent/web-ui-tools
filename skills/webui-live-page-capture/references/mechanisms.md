@@ -135,17 +135,18 @@ significant first. One frame of another size fails the take.
 
 ## The browser's own input
 
-- **A touch swipe** is a `touchStart`, about ten `touchMove` and a
-  `touchEnd`, each an `Input.dispatchTouchEvent` with its `type` and its
-  `touchPoints`: one point, `{ x, y, id }` in CSS pixels of the view, and
-  an empty list for the `touchEnd`. The events go out on a timer, and not
-  each after the answer to the one before, since waiting stretches the
-  swipe. The check sends a move every 16 ms for 160 ms and the end one step
-  after the last move, gives no `timestamp`, and gathers the answers
-  afterwards.
+- **A touch swipe** is a `touchStart`, ten `touchMove` and a `touchEnd`,
+  each an `Input.dispatchTouchEvent` with its `type` and its
+  `touchPoints`: one point, `{ x, y, id }` in CSS pixels of the view, with
+  `id` 1, and an empty list for the `touchEnd`. The point goes evenly
+  along a straight line: the `touchStart` at its start, the ten moves
+  16 ms apart, the tenth on its end, and the `touchEnd` 16 ms after it.
+  The events go out on a timer, and not each after the answer to the one
+  before, since waiting stretches the swipe. The check gives no
+  `timestamp`, and gathers the answers afterwards.
   - **Measured** (Chromium 159 headless shell, macOS): a swipe whose end
     went out with its last move coasted and settled the same.
-- **Its point** goes from 75% to 25% of the scroller's visible rectangle
+- **Its line** runs from 75 % to 25 % of the scroller's visible rectangle
   along its axis, at the middle across it, and the other way to go back.
   The visible rectangle is the scroller's box, cut to the view.
 - **A wheel event** is one `Input.dispatchMouseEvent` of the type
@@ -188,8 +189,9 @@ significant first. One frame of another size fails the take.
     the range, and the strip rests at 0 and at the end of its range.
 - **This is the check's arithmetic, for the check's page**: direct children
   aligned `start` or `center`, with no `scroll-padding` and no
-  `scroll-margin`. A page with either, or with `end`, needs its own, and
-  the landing table shows whether it is right.
+  `scroll-margin`. A computed `auto`, the initial value, counts as none:
+  only a length other than 0 is padding. A page with either, or with
+  `end`, needs its own, and the landing table shows whether it is right.
 
 ### What follows for a script
 
@@ -197,10 +199,12 @@ significant first. One frame of another size fails the take.
   that travels two sections. Swipe until the offset is on the position
   wanted, or until a swipe moves nothing, and choose each direction from
   where the scroller is.
-- **Read the offset until it stays the same**: every 30 ms in the check,
-  until it has not changed for 400 ms. Keep two moments: when the last
-  change was seen, and when the read before that one was asked. The page is
-  known to have still moved after that earlier read.
+- **Read the offset until it stays the same.** Read it at once after the
+  input's events are answered, and then every 30 ms. A change is seen when
+  the read that shows it is answered. The input has settled after 400 ms
+  with no change, and the reading gives up after 10 s. Keep two moments:
+  when the last change was seen, and when the read before that one was
+  asked. The page is known to have still moved after that earlier read.
 - **Compare a landing to half a device pixel.** Positions are measured from
   the rectangles as they are, and a page reports its offset rounded: a
   card's position of 515.977 is reported as 516. Half a device pixel is
@@ -230,7 +234,8 @@ shows that each input ended on a measured position, and no more.
   - **Measured** (Chrome 159 new headless, macOS): the same in three takes
     of four. One take missed two frames while the page moved.
 - **The rate asked for is a whole share of that interval.** At 16.67 ms, 30
-  frames a second is every second slot. A rate that is no whole share
+  frames a second is every second slot. The interval of the stride chosen
+  is within 2 % of the interval asked for. A rate that is no whole share
   cannot be taken from this grid, and is the person's to change.
 - **Keep every frame, and pick by slot.** `everyNthFrame` counts frames,
   and a still has none to count: after one, the count no longer says which
@@ -299,8 +304,9 @@ one:
 
 1. **The slots.** Every frame is on the grid, within a quarter of an
    interval of its slot in the check, and no slot holds two.
-2. **The windows.** For each input, from its first event to the last moment
-   the page is known to have moved, every slot the take shows has a frame
+2. **The windows.** An input's window holds the slots from the slot of its
+   first event to the slot of the last moment the page is known to have
+   moved, both included. Every slot the take shows in a window has a frame
    of its own. The window ends one read early, so the last slot or two of a
    movement are in no window: an empty slot there is not told from the
    start of a still.
@@ -308,9 +314,11 @@ one:
    the last change of the offset was seen, to the start of the next input,
    or to the moment the recording was asked to stop, no two frames in a row
    are further apart than a limit: 0.3 s in the check, above the 266.7 ms
-   of the pinned build. It is for a page that never rests. A page at rest
-   sends no frame and the wait is a still: the verdict is then reported as
-   not made.
+   of the pinned build. The wait runs to the next input's start: a gap that
+   begins before it and ends after it is not counted for the earlier
+   input, and the next input's own window covers what follows. It is for a
+   page that never rests. A page at rest sends no frame and the wait is a
+   still: the verdict is then reported as not made.
 
 ## Cadence under a clock the script holds
 

@@ -25,8 +25,10 @@ file shows.
   before it. In the capturer's wait the page had gone on. Whether a frame was owed in an empty slot is
   settled before the encode, where the cadence is held.
 - **The count goes into the report**: how many frames of the file have a
-  frame of their own, how many show an earlier one, and why. A still is one
-  reason. The capturer's wait, while something small went on, is another.
+  frame of their own, how many show an earlier one, and why. A run of
+  repeated frames is the capturer's wait when it begins within 0.1 s of an
+  input's last change seen, lasts 0.2 s or more, and something on the page
+  kept moving. Any other run is a still.
 - **A frame is written as it came.** Each frame of the timeline becomes a
   numbered file, `frames/00000.png` and on, with the bytes the browser
   sent. Nothing is decoded or drawn again on the way.
@@ -129,8 +131,9 @@ Whatever it then writes to standard error is an error.
 - **What ffprobe tells**:
   `ffprobe -v error -count_frames -show_streams -show_format -of json take.mp4`.
   The file has one video stream, of the `width` and the `height` asked for.
-  Its `r_frame_rate` is the rate. Its `nb_read_frames`, which
-  `-count_frames` counts by reading the file, is the number of frames of
+  Its `r_frame_rate` is the rate, within 0.1 % of the rate asked for. Its
+  `nb_read_frames`, which `-count_frames` counts by reading the file, is
+  the number of frames of
   all its parts. Its `color_range`, `color_space`, `color_primaries` and
   `color_transfer` are `tv`, `bt709`, `bt709` and `bt709` for the example
   above. It has no audio stream, or one where audio was asked for.
