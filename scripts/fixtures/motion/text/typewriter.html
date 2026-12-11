@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>typewriter</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      /* One letter is one `ch` wide only in a font whose letters share a width. */
+      .typed {
+        --caret: 0.1em;
+        --blink: 1s;
+        --blinks: 3;
+        font-family: ui-monospace, monospace;
+      }
+      @keyframes type {
+        from {
+          width: 0;
+        }
+      }
+      @keyframes blink {
+        50%,
+        to {
+          border-inline-end-color: transparent;
+        }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .typed.typing {
+          --typing: calc(var(--letters) * var(--step));
+          border-inline-end: var(--caret) solid;
+          width: calc(var(--letters) * 1ch);
+          max-width: 100%;
+          overflow: hidden;
+          white-space: nowrap;
+          animation:
+            type var(--typing) steps(var(--letters)) both,
+            blink var(--blink) step-end var(--typing) var(--blinks) forwards;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="typewriter" data-trigger="load" data-moves="width">
+        <p class="typed" data-watch>The ferry leaves at six.</p>
+      </section>
+    </main>
+    <script>
+      for (const line of document.querySelectorAll(".typed")) {
+        const letters = line.textContent.trim().replace(/\s+/g, " ").length
+        line.style.setProperty("--letters", letters)
+        line.classList.add("typing")
+        /* Once typed, the line is an ordinary one again, which may wrap. Under reduced motion nothing runs, and it is one at once. */
+        const done = () => line.classList.remove("typing")
+        Promise.all(line.getAnimations().map((animation) => animation.finished)).then(done, done)
+      }
+    </script>
+  </body>
+</html>

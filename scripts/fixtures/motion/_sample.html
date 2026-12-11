@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sample demos for check-motion</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: system-ui, sans-serif;
+        line-height: 1.5;
+      }
+      body {
+        margin: 0;
+      }
+      section {
+        padding: 48px;
+        border-bottom: 1px solid #d0d7de;
+      }
+      h2 {
+        margin: 0 0 16px;
+        font-size: 1rem;
+      }
+      /* Room to scroll a section from below the viewport to above it. */
+      .room {
+        height: 100vh;
+      }
+
+      /* load: the paragraph arrives by itself; under reduced motion it only fades. */
+      @keyframes arrive {
+        from {
+          opacity: 0;
+          translate: 0 16px;
+        }
+      }
+      @keyframes appear {
+        from {
+          opacity: 0;
+        }
+      }
+      .entrance {
+        animation: arrive 500ms ease-out both;
+      }
+
+      /* time: a dot that breathes for as long as the page is open. */
+      @keyframes pulse {
+        to {
+          scale: 1.25;
+        }
+      }
+      .pulse {
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        background-color: #0969da;
+        animation: pulse 900ms ease-in-out infinite alternate;
+      }
+
+      /* hover and focus: one lift for the pointer and for the keyboard. */
+      .card {
+        display: inline-block;
+        padding: 16px 24px;
+        border: 1px solid #d0d7de;
+        border-radius: 8px;
+        background-color: #ffffff;
+        color: inherit;
+        text-decoration: none;
+        transition:
+          translate 200ms ease-out,
+          box-shadow 200ms ease-out,
+          background-color 200ms ease-out;
+      }
+      .card:hover,
+      .card:focus-visible {
+        translate: 0 -4px;
+        box-shadow: 0 8px 16px rgb(0 0 0 / 0.15);
+      }
+
+      /* press: the panel is open in the markup; the script closes it and animates its height. */
+      .panel {
+        display: grid;
+        grid-template-rows: 1fr;
+        transition: grid-template-rows 300ms ease-out;
+      }
+      .panel > div {
+        min-height: 0;
+        overflow: hidden;
+      }
+      .panel.is-closed {
+        grid-template-rows: 0fr;
+      }
+
+      /* drag: the thumb goes where the pointer takes it and stays there; nothing travels by itself. */
+      .track {
+        width: 320px;
+        height: 32px;
+        border-radius: 16px;
+        background-color: #eaeef2;
+      }
+      .thumb {
+        display: block;
+        width: 32px;
+        height: 32px;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        background-color: #0969da;
+        touch-action: none;
+      }
+
+      /* press with a view transition: a dot the two views share travels from one end of its lane to the other. */
+      .lane {
+        display: flex;
+        width: 320px;
+        margin-top: 16px;
+      }
+      .lane.is-far {
+        justify-content: flex-end;
+      }
+      .dot {
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        background-color: #0969da;
+        view-transition-name: sample-dot;
+      }
+
+      /* enter: hidden only once the script watches for it, and shown with its transition. */
+      .reveal-ready .reveal:not(.is-seen) {
+        opacity: 0;
+        translate: 0 24px;
+      }
+      .reveal-ready .reveal.is-seen {
+        transition:
+          opacity 400ms ease-out,
+          translate 400ms ease-out;
+      }
+
+      /* progress: a layer tied to the scroll, where the browser can tie it and motion is allowed. */
+      .scene {
+        display: grid;
+        height: 320px;
+        place-items: center;
+        background-color: #f6f8fa;
+      }
+      @keyframes drift {
+        from {
+          translate: 0 60px;
+        }
+        to {
+          translate: 0 -60px;
+        }
+      }
+      @supports (animation-timeline: view()) {
+        @media (prefers-reduced-motion: no-preference) {
+          .layer {
+            animation: drift linear both;
+            animation-timeline: view();
+          }
+        }
+      }
+
+      /* progress in the viewport's frame: a heading that stays while its section passes. */
+      .long {
+        height: 900px;
+      }
+      .bar {
+        position: sticky;
+        top: 0;
+        margin: 0;
+        padding: 12px 0;
+        background-color: #ffffff;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .entrance {
+          animation-name: appear;
+        }
+        .pulse {
+          animation: none;
+        }
+        .card:hover,
+        .card:focus-visible {
+          translate: none;
+          background-color: #ddf4ff;
+        }
+        .panel {
+          transition: none;
+        }
+        .reveal-ready .reveal:not(.is-seen) {
+          translate: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <section data-entry="entrance" data-trigger="load">
+      <h2>entrance</h2>
+      <p class="entrance" data-watch>Arrives when the page loads.</p>
+    </section>
+
+    <section data-entry="pulse" data-trigger="time">
+      <h2>pulse</h2>
+      <div class="pulse" data-watch></div>
+    </section>
+
+    <section data-entry="hover-lift" data-trigger="hover">
+      <h2>hover-lift</h2>
+      <a class="card" href="#hover-lift" data-watch>A card that lifts under the pointer.</a>
+    </section>
+
+    <section data-entry="focus-lift" data-trigger="focus">
+      <h2>focus-lift</h2>
+      <a class="card" href="#focus-lift" data-watch>The same card, reached with the keyboard.</a>
+    </section>
+
+    <section data-entry="disclosure" data-trigger="press">
+      <h2>disclosure</h2>
+      <button type="button" id="toggle" data-control aria-expanded="true" aria-controls="panel">Details</button>
+      <div class="panel" id="panel" data-watch>
+        <div><p data-read>The panel opens with its height animated, and at once under reduced motion.</p></div>
+      </div>
+    </section>
+
+    <section data-entry="thumb" data-trigger="drag" data-drag="160,0">
+      <h2>thumb</h2>
+      <div class="track"><button type="button" class="thumb" id="thumb" data-watch aria-label="Position"></button></div>
+    </section>
+
+    <section data-entry="view-crossfade" data-trigger="press" data-moves="view-transition-fade">
+      <h2>view-crossfade</h2>
+      <button type="button" id="swap" data-control>Change the view</button>
+      <p id="view" data-watch>The first view.</p>
+    </section>
+
+    <section data-entry="view-travel" data-trigger="press" data-moves="view-transition-place">
+      <h2>view-travel</h2>
+      <button type="button" id="send" data-control>Move the dot</button>
+      <div class="lane" id="lane"><div class="dot" data-watch></div></div>
+    </section>
+
+    <div class="room"></div>
+
+    <section data-entry="reveal" data-trigger="enter">
+      <h2>reveal</h2>
+      <p class="reveal" data-watch>Fades and rises when it comes into view; under reduced motion it only fades.</p>
+    </section>
+
+    <section data-entry="parallax" data-trigger="progress">
+      <h2>parallax</h2>
+      <div class="scene"><p class="layer" data-watch>A layer that drifts against the scroll.</p></div>
+    </section>
+
+    <section data-entry="sticky" data-trigger="progress" data-frame="viewport" data-reduced="same">
+      <div class="long">
+        <h2 class="bar" data-watch>sticky: a heading that stays while its section passes.</h2>
+        <p>The section is long enough for the heading to stay at the top for a while.</p>
+      </div>
+    </section>
+
+    <div class="room"></div>
+
+    <script>
+      const seen = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue
+            entry.target.classList.add("is-seen")
+            seen.unobserve(entry.target)
+          }
+        },
+        { threshold: 0.25 },
+      )
+      for (const element of document.querySelectorAll(".reveal")) seen.observe(element)
+      // Only now may the style sheet hide what the observer will show.
+      document.documentElement.classList.add("reveal-ready")
+
+      const toggle = document.getElementById("toggle")
+      const panel = document.getElementById("panel")
+      const setOpen = (open) => {
+        panel.classList.toggle("is-closed", !open)
+        toggle.setAttribute("aria-expanded", String(open))
+      }
+      setOpen(false)
+      toggle.addEventListener("click", () => setOpen(panel.classList.contains("is-closed")))
+
+      const thumb = document.getElementById("thumb")
+      const most = thumb.parentElement.clientWidth - thumb.offsetWidth
+      let held = null
+      let offset = 0
+      thumb.addEventListener("pointerdown", (event) => {
+        held = { x: event.clientX, offset }
+        thumb.setPointerCapture(event.pointerId)
+      })
+      thumb.addEventListener("pointermove", (event) => {
+        if (held === null) return
+        offset = Math.min(most, Math.max(0, held.offset + event.clientX - held.x))
+        thumb.style.translate = `${offset}px 0`
+      })
+      for (const end of ["pointerup", "pointercancel"]) thumb.addEventListener(end, () => (held = null))
+
+      // A view changes through a view transition where the browser has one and the reader has not asked for less
+      // motion, and at once everywhere else.
+      const lessMotion = matchMedia("(prefers-reduced-motion: reduce)")
+      const changeView = (update) => {
+        if (!document.startViewTransition || lessMotion.matches) update()
+        else document.startViewTransition(update)
+      }
+      const view = document.getElementById("view")
+      const views = ["The first view.", "The second view."]
+      document.getElementById("swap").addEventListener("click", () =>
+        changeView(() => {
+          view.textContent = views[(views.indexOf(view.textContent) + 1) % views.length]
+        }),
+      )
+      const lane = document.getElementById("lane")
+      document.getElementById("send").addEventListener("click", () => changeView(() => lane.classList.toggle("is-far")))
+    </script>
+  </body>
+</html>

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>magnetic button</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      /*
+       * The room around the button in which it feels the pointer. Here the button stands to one side of it, so that
+       * a pointer at the room's center is beside the button.
+       */
+      .near {
+        display: inline-block;
+        position: relative;
+        padding: 2rem 10rem 2rem 2rem;
+      }
+      .magnet {
+        --pull: 0.3;
+        border: 0;
+        border-radius: 6px;
+        background: #17324d;
+        padding: 0.75rem 1.5rem;
+        color: #fff;
+        font: inherit;
+        transition: background-color var(--duration-short) var(--curve);
+      }
+      /* The script says how far the pointer is from the button, and this takes a share of it. */
+      @media (pointer: fine) {
+        .magnet {
+          translate: calc(var(--to-x, 0px) * var(--pull)) calc(var(--to-y, 0px) * var(--pull));
+          transition:
+            translate var(--duration-short) var(--curve),
+            background-color var(--duration-short) var(--curve);
+        }
+      }
+      @media (hover: hover) {
+        .magnet:hover {
+          background-color: #3d6a94;
+        }
+      }
+      .magnet:focus-visible {
+        background-color: #3d6a94;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .magnet {
+          translate: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="magnetic button" data-trigger="hover" data-moves="translate">
+        <p>The Heron is ready, and the tide is on the turn.</p>
+        <div class="near" data-control>
+          <button type="button" class="magnet" data-watch>Cast off</button>
+        </div>
+      </section>
+    </main>
+    <script>
+      const near = document.querySelector(".near")
+      const magnet = near.querySelector(".magnet")
+      near.addEventListener("pointermove", (event) => {
+        if (event.pointerType === "touch") return
+        /* From the center of the button's own place, which its lean does not change, to the pointer. */
+        const room = near.getBoundingClientRect()
+        const x = event.clientX - room.left - near.clientLeft - magnet.offsetLeft - magnet.offsetWidth / 2
+        const y = event.clientY - room.top - near.clientTop - magnet.offsetTop - magnet.offsetHeight / 2
+        magnet.style.setProperty("--to-x", `${x}px`)
+        magnet.style.setProperty("--to-y", `${y}px`)
+      })
+      near.addEventListener("pointerleave", () => {
+        magnet.style.removeProperty("--to-x")
+        magnet.style.removeProperty("--to-y")
+      })
+    </script>
+  </body>
+</html>

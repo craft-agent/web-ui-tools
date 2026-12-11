@@ -65,6 +65,63 @@ line, with double quotes and Python's `True` for `integer`:
 OPTIONS: dict[str, str | dict[str, object]] = {"notes_dir": "path", "note_limit": {"type": "number", "integer": True, "min": 1, "max": 50}}
 ```
 
+## Adding an entry to the motion skill
+
+An entry of `webui-motion` is added with a demo of its build, since a build
+is a claim about how browsers behave.
+
+1. **Write the entry** in the reference of its trigger, in the parts
+   `SKILL.md` gives: its name with a Japanese alias, then `Trigger`, `Tell`,
+   `Build` and `Reduced`. A build names no duration, curve or distance: those
+   are the target's, and the fallbacks are in one table of `building.md`.
+   Credit a name taken from someone else's catalogue in the file's sources,
+   and add the name to the list of names in `SKILL.md`, under its file and
+   in the file's order.
+2. **Write its demo**, a page of its own in
+   `scripts/fixtures/motion/<reference>/`, that builds the motion as the
+   entry says, with the tokens of `scripts/fixtures/motion/demo.css` for its
+   values. The page marks what the check needs:
+
+   | Mark                    | Where              | Meaning                                                                                                    |
+   | ----------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------- |
+   | `data-entry`            | a `section`        | the entry's name                                                                                           |
+   | `data-trigger`          | the section        | how the check sets it off: `enter`, `progress`, `hover`, `focus`, `press`, `drag`, `load`, `time`, `route` |
+   | `data-moves`            | the section        | what moves, of a sample's fields: `opacity`, `translate`, `scale`, `clip-path`, `y` and the rest           |
+   | `data-watch`            | elements inside    | the elements that are sampled                                                                              |
+   | `data-control`          | one element inside | what the pointer or the keyboard acts on; the first watched element without it                             |
+   | `data-read`             | elements inside    | the content that must show with scripts off; the watched elements without it                               |
+   | `data-drag="dx,dy"`     | the section        | how far a `drag` moves the pointer                                                                         |
+   | `data-frame="viewport"` | the section        | positions are taken in the viewport, for what is fixed by nature; in the document without it               |
+   | `data-reduced="same"`   | the section        | the reduced form keeps the motion's places, since nothing travels by itself                                |
+
+   A `route` presses its control, a link, and samples the page that arrives
+   from its first frame: a file of the same folder whose name starts with
+   `_`, so that it is no demo of its own, with a section of the same name
+   and its own `data-watch`. A view transition shows in no element, so two
+   fields of a sample are the document's: `view-transition-place` holds the
+   `transform`, size and `clip-path` of the transition's pseudo-elements that
+   have left where they began, and counts as a place under reduced motion;
+   `view-transition-fade` holds their `opacity`, and does not.
+
+3. **Run it**: `pnpm run check:motion` after `engine install`, or with
+   `--only <reference>` for one folder. The check loads each demo afresh in
+   the pinned browser, three ways, and prints a line for each: with motion
+   allowed, its trigger moves every field it names through states between;
+   under reduced motion, no watched element passes through three places,
+   which for a drag is counted once the pointer has let go; with scripts off,
+   its content shows. It ends with status 2 where the engine is
+   missing. `scripts/fixtures/motion/_sample.html` holds a passing demo of
+   every trigger but `route`, `_sample-route.html` one of `route` with the
+   page it leads to, and `_broken.html` demos that fail, each for one reason:
+   run `_sample`, `_sample-route` or `_broken` with `--only`.
+4. **Run the tests**: `src/opencode/skills.motion.test.ts` holds every entry
+   to its parts, to triggers of the skill's ten, to no value of its own, to
+   its place in the skill's list of names, and to one demo that says what
+   moves.
+
+The check holds a demo to what a script can tell. Whether the motion looks
+like its entry is seen by opening the page.
+
 ## What a grant can limit
 
 Every write tool can be granted for its targets, calls per hour and expiry.

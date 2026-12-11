@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>circular view transition</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .night {
+        color-scheme: dark;
+      }
+      .night body {
+        background: #10202e;
+        color: #eef3f7;
+      }
+      .night .card {
+        border-color: #3f5a73;
+        background: #17324d;
+      }
+      /*
+       * Neither image of the page fades: the new look lies whole over the old one, and the script cuts it to a
+       * circle that grows. This page has no other view transition.
+       */
+      ::view-transition-old(root),
+      ::view-transition-new(root) {
+        mix-blend-mode: normal;
+        animation: none;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="circular view transition" data-trigger="press" data-moves="view-transition-place">
+        <h1 data-read>Harbor lights</h1>
+        <p class="card" data-watch data-read>
+          The light at the end of the wall shows green, and the one on the point shows white, from dusk until dawn.
+        </p>
+        <p><button type="button" class="look" aria-pressed="false" data-control hidden>Night colors</button></p>
+      </section>
+    </main>
+    <script>
+      const root = document.documentElement
+      const look = document.querySelector(".look")
+      const lessMotion = matchMedia("(prefers-reduced-motion: reduce)")
+      /* A token is text: a time in milliseconds or in seconds. */
+      const milliseconds = (time) => parseFloat(time) * (time.trim().endsWith("ms") ? 1 : 1000)
+
+      look.addEventListener("click", (event) => {
+        const night = look.getAttribute("aria-pressed") !== "true"
+        const change = () => {
+          root.classList.toggle("night", night)
+          look.setAttribute("aria-pressed", String(night))
+        }
+        if (!document.startViewTransition || lessMotion.matches) {
+          change()
+          return
+        }
+        /* A press from the keyboard has no place of its own: the circle then starts at the button's center. */
+        const box = look.getBoundingClientRect()
+        const x = event.detail === 0 ? box.left + box.width / 2 : event.clientX
+        const y = event.detail === 0 ? box.top + box.height / 2 : event.clientY
+        /* The circle ends where it reaches the corner of the view that is farthest from its center. */
+        const far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))
+        const tokens = getComputedStyle(root)
+        document.startViewTransition(change).ready.then(
+          () =>
+            root.animate(
+              { clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${far}px at ${x}px ${y}px)`] },
+              {
+                duration: milliseconds(tokens.getPropertyValue("--duration-long")),
+                easing: tokens.getPropertyValue("--curve").trim(),
+                pseudoElement: "::view-transition-new(root)",
+              },
+            ),
+          /* A transition that was skipped has changed the look all the same. */
+          () => {},
+        )
+      })
+      look.hidden = false
+    </script>
+  </body>
+</html>

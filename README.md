@@ -89,8 +89,8 @@ setting allows: by default, those served on the local machine. A tool that
 measures writes no file, so `read_only` leaves every check and takes only the
 tools that save.
 
-One skill belongs to no toolset, and an agent follows it with or without the
-tools:
+Two skills belong to no toolset, and an agent follows them with or without
+the tools:
 
 - **`webui-design-craft`**: how to give a web interface a visual direction,
   or to redesign one that reads as generated. It reads what the target's
@@ -101,12 +101,18 @@ tools:
   asks. One optional style profile, `quiet`, holds a set of preferences, and
   is used only where the request names it and the target has no design
   system.
+- **`webui-motion`**: a dictionary of the motions of a real web page, about a
+  hundred of them, each with a Japanese alias. An entry says what sets the
+  motion off, what it looks like and what tells it from its neighbors, how
+  the platform builds it, and what is left of it for a reader who asked for
+  reduced motion. It is no rulebook: the request decides what moves, and a
+  duration or a curve is the target's own, or a fallback the skill proposes
+  and reports. Every build was run in a browser before it was written down.
 
 More is being built, and no release holds any of it yet:
 
-- two more skills that need no tool: `webui-motion` (the names of motion on a
-  real page, and how each is built) and `webui-live-page-capture` (recording
-  a live page's motion to video).
+- one more skill that needs no tool: `webui-live-page-capture` (recording a
+  live page's motion to video).
 
 [`docs/tools.md`](docs/tools.md) lists every tool with what it does and its
 write class.

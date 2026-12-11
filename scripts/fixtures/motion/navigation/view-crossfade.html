@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>view crossfade</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      /*
+       * Both pages of a navigation ask for the transition, and only where the reader has not asked for less motion.
+       * The browser then fades the picture it took of the old page into the new page, and the two take their time
+       * and their curve here.
+       */
+      @media (prefers-reduced-motion: no-preference) {
+        @view-transition {
+          navigation: auto;
+        }
+        ::view-transition-old(root),
+        ::view-transition-new(root) {
+          animation-duration: var(--duration);
+          animation-timing-function: var(--curve-move);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="view crossfade" data-trigger="route" data-moves="view-transition-fade">
+        <h1 data-watch data-read>Fish market</h1>
+        <p data-read>The market opens when the first boats are in, and closes when the catch is sold.</p>
+        <p><a href="_view-crossfade-next.html" data-control data-read>Today's catch</a></p>
+      </section>
+    </main>
+  </body>
+</html>

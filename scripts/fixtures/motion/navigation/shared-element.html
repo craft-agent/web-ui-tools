@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>shared element</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .boats {
+        display: grid;
+        gap: 1rem;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .boats a {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        color: inherit;
+      }
+      .boats img {
+        width: 8rem;
+        height: auto;
+      }
+      /*
+       * Both pages ask for the transition. Every part of it takes the same time and curve: the group that carries
+       * the picture from one place and size to the other, and the fade of each old picture into its new one.
+       */
+      @media (prefers-reduced-motion: no-preference) {
+        @view-transition {
+          navigation: auto;
+        }
+        ::view-transition-group(*),
+        ::view-transition-old(*),
+        ::view-transition-new(*) {
+          animation-duration: var(--duration-long);
+          animation-timing-function: var(--curve-move);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="shared element" data-trigger="route" data-moves="view-transition-place">
+        <h1 data-read>Boats for hire</h1>
+        <ul class="boats">
+          <li>
+            <a href="_shared-element-next.html" data-control data-read>
+              <img src="sloop.svg" alt="" width="640" height="360" data-watch />The sloop
+            </a>
+          </li>
+          <li>
+            <a href="_shared-element-other.html" data-read>
+              <img src="launch.svg" alt="" width="640" height="360" data-watch />The launch
+            </a>
+          </li>
+        </ul>
+      </section>
+    </main>
+    <script>
+      /* The name the large picture of a boat's page has in its style sheet. */
+      const name = "picture"
+      /* The small picture of the link that leads to an address, or nothing. */
+      const pictureFor = (url) =>
+        [...document.querySelectorAll(".boats a")].find((link) => link.href === url)?.querySelector("img")
+
+      /*
+       * Many pictures, one name: only the picture of the page the reader goes to takes it, as this page is left,
+       * and gives it back once the pictures of the transition are taken.
+       */
+      addEventListener("pageswap", async (event) => {
+        const picture = event.viewTransition && pictureFor(event.activation?.entry.url)
+        if (!picture) return
+        picture.style.viewTransitionName = name
+        await event.viewTransition.finished
+        picture.style.viewTransitionName = ""
+      })
+      /* On the way back, the picture of the page the reader comes from takes it, as this page is shown. */
+      addEventListener("pagereveal", async (event) => {
+        const picture = event.viewTransition && pictureFor(window.navigation?.activation?.from?.url)
+        if (!picture) return
+        picture.style.viewTransitionName = name
+        await event.viewTransition.ready
+        picture.style.viewTransitionName = ""
+      })
+    </script>
+  </body>
+</html>

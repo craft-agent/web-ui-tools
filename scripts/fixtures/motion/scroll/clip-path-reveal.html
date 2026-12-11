@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>clip-path reveal</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .cover {
+        background: #dbe8ff;
+        padding: 3rem 1rem;
+      }
+      .armed .cover {
+        clip-path: inset(0 100% 0 0);
+      }
+      .armed .cover.shown {
+        clip-path: inset(0);
+        transition: clip-path var(--duration-long) var(--curve-move);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .armed .cover {
+          opacity: 0;
+          clip-path: none;
+        }
+        .armed .cover.shown {
+          opacity: 1;
+          clip-path: none;
+          transition: opacity var(--duration) var(--curve);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="filler"><p>Scroll down.</p></div>
+      <section data-entry="clip-path reveal" data-trigger="enter" data-moves="clip-path">
+        <p class="cover" data-watch>A view of the harbor at low tide.</p>
+      </section>
+      <div class="filler"></div>
+    </main>
+    <script>
+      const seen = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue
+          entry.target.classList.add("shown")
+          seen.unobserve(entry.target)
+        }
+      })
+      for (const block of document.querySelectorAll(".cover")) seen.observe(block)
+      document.documentElement.classList.add("armed")
+    </script>
+  </body>
+</html>

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>click ripple</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .hail {
+        position: relative;
+        border: 0;
+        border-radius: 6px;
+        background: #17324d;
+        padding: 0.75rem 1.5rem;
+        overflow: hidden;
+        color: #fff;
+        font: inherit;
+      }
+      /* Kept in the button from the start: it shows nothing until a click places it and sets it off. */
+      .ripple {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        background: rgb(255 255 255 / 0.45);
+        pointer-events: none;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="click ripple" data-trigger="press" data-moves="scale opacity">
+        <p>The ferry waits on the far side until it is called.</p>
+        <p>
+          <button type="button" class="hail" data-control data-read>
+            <span class="ripple" data-watch></span>Hail the ferry
+          </button>
+        </p>
+      </section>
+    </main>
+    <script>
+      const hail = document.querySelector(".hail")
+      const ripple = hail.querySelector(".ripple")
+      const reduced = matchMedia("(prefers-reduced-motion: reduce)")
+      /* A token is text: a time in milliseconds or in seconds. */
+      const milliseconds = (time) => parseFloat(time) * (time.trim().endsWith("ms") ? 1 : 1000)
+
+      hail.addEventListener("click", (event) => {
+        const box = hail.getBoundingClientRect()
+        /* A click from the keyboard has no place, and says so with a detail of 0: the circle starts at the center. */
+        const fromKey = event.detail === 0
+        const x = fromKey ? hail.clientWidth / 2 : event.clientX - box.left - hail.clientLeft
+        const y = fromKey ? hail.clientHeight / 2 : event.clientY - box.top - hail.clientTop
+        /* The circle around that point that reaches the farthest corner, so that it ends over the whole button. */
+        const radius = Math.hypot(Math.max(x, hail.clientWidth - x), Math.max(y, hail.clientHeight - y))
+        ripple.style.inset = `${y - radius}px auto auto ${x - radius}px`
+        ripple.style.width = ripple.style.height = `${radius * 2}px`
+        ripple.style.borderRadius = "50%"
+
+        const tokens = getComputedStyle(ripple)
+        for (const running of ripple.getAnimations()) running.cancel()
+        /* Under reduced motion the circle stands whole over the button and only fades. */
+        ripple.animate(reduced.matches ? { opacity: [1, 0] } : { scale: [0, 1], opacity: [1, 0] }, {
+          duration: milliseconds(tokens.getPropertyValue("--duration-long")),
+          easing: tokens.getPropertyValue("--curve").trim(),
+        })
+      })
+    </script>
+  </body>
+</html>

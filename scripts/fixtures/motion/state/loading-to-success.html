@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>loading to success</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .save {
+        position: relative;
+        padding: 0.5rem 1rem;
+        font: inherit;
+      }
+      .save .label {
+        transition: opacity var(--duration-short) var(--curve);
+      }
+      .save:not([data-state="idle"]) .label {
+        opacity: 0;
+      }
+      .save .spinner,
+      .save .check {
+        position: absolute;
+        visibility: hidden;
+        inset: 0;
+        margin: auto;
+        width: 1.25rem;
+        height: 1.25rem;
+      }
+      .save .spinner {
+        --period: 0.8s;
+        box-sizing: border-box;
+        border: 3px solid #c8c8c8;
+        border-top-color: #17324d;
+        border-radius: 50%;
+      }
+      .save .check path {
+        fill: none;
+        stroke: #1b6e3c;
+        stroke-width: 3;
+        stroke-dasharray: 1 2;
+        stroke-dashoffset: 1;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .save[data-state="working"] .spinner,
+      .save[data-state="done"] .check {
+        visibility: visible;
+      }
+      .save[data-state="done"] .check path {
+        stroke-dashoffset: 0;
+        transition: stroke-dashoffset var(--duration) var(--curve);
+      }
+      @keyframes turn {
+        to {
+          rotate: 1turn;
+        }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .save[data-state="working"] .spinner {
+          animation: turn var(--period) linear infinite;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .save .label,
+        .save[data-state="done"] .check path {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="loading to success" data-trigger="press" data-moves="stroke-dashoffset">
+        <h1 data-read>Berth 12</h1>
+        <p data-read>Kestrel, nine metres, until Friday.</p>
+        <button type="button" class="save" data-state="idle" data-control data-read>
+          <span class="label">Save the berth</span>
+          <span class="spinner" data-watch aria-hidden="true"></span>
+          <svg class="check" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 12.5 10 17.5 19 7" pathLength="1" data-watch />
+          </svg>
+        </button>
+        <p role="status"></p>
+      </section>
+    </main>
+    <script>
+      const save = document.querySelector(".save")
+      const said = document.querySelector("[role=status]")
+      /* How long the work is made to take here, and how long the mark of its end stays, in milliseconds. */
+      const work = 800
+      const rest = 2000
+      const words = { idle: "", working: "Saving the berth.", done: "The berth is saved." }
+      const set = (state) => {
+        save.dataset.state = state
+        save.setAttribute("aria-busy", String(state === "working"))
+        save.setAttribute("aria-disabled", String(state !== "idle"))
+        said.textContent = words[state]
+      }
+      save.addEventListener("click", () => {
+        if (save.dataset.state !== "idle") return
+        set("working")
+        setTimeout(() => {
+          set("done")
+          setTimeout(() => set("idle"), rest)
+        }, work)
+      })
+    </script>
+  </body>
+</html>

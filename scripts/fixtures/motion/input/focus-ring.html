@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>focus ring</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .berths {
+        display: flex;
+        gap: 1rem;
+        padding-block: 1.5rem;
+      }
+      /*
+       * What the ring starts from: at the edge, and transparent. The outline has no style yet, so it shows nothing,
+       * in forced colors either.
+       */
+      .berth {
+        --ring: 2px;
+        --ring-gap: 3px;
+        outline: var(--ring) none transparent;
+        outline-offset: 0;
+        border: 1px solid #17324d;
+        border-radius: 6px;
+        background: #fff;
+        padding: 0.5rem 1rem;
+        color: #17324d;
+        font: inherit;
+        transition:
+          outline-offset var(--duration-short) var(--curve),
+          outline-color var(--duration-short) var(--curve);
+      }
+      .berth:focus-visible {
+        outline-style: solid;
+        outline-color: #17324d;
+        outline-offset: var(--ring-gap);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .berth {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="focus ring" data-trigger="focus" data-moves="outline-offset outline-color">
+        <p class="berths">
+          <button type="button" class="berth" data-watch>Berth one</button>
+          <button type="button" class="berth">Berth two</button>
+          <button type="button" class="berth">Berth three</button>
+        </p>
+      </section>
+    </main>
+  </body>
+</html>

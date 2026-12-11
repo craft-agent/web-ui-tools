@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>stagger</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .group {
+        display: grid;
+        gap: 0.5rem;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .armed .group li {
+        opacity: 0;
+        translate: 0 var(--rise);
+      }
+      .armed .group.shown li {
+        opacity: 1;
+        translate: none;
+        transition:
+          opacity var(--duration) var(--curve),
+          translate var(--duration) var(--curve);
+        transition-delay: calc(var(--place) * var(--step));
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .armed .group li {
+          translate: none;
+        }
+        .armed .group.shown li {
+          transition-delay: 0s;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="filler"><p>Scroll down.</p></div>
+      <section data-entry="stagger" data-trigger="enter" data-moves="opacity translate">
+        <ul class="group">
+          <li class="card" style="--place: 0" data-watch>Bread</li>
+          <li class="card" style="--place: 1" data-watch>Cheese</li>
+          <li class="card" style="--place: 2" data-watch>Apples</li>
+          <li class="card" style="--place: 3" data-watch>Honey</li>
+        </ul>
+      </section>
+      <div class="filler"></div>
+    </main>
+    <script>
+      const seen = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue
+          entry.target.classList.add("shown")
+          seen.unobserve(entry.target)
+        }
+      })
+      for (const group of document.querySelectorAll(".group")) seen.observe(group)
+      document.documentElement.classList.add("armed")
+    </script>
+  </body>
+</html>

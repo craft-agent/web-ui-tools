@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>scroll snap</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .strip {
+        display: flex;
+        gap: 1rem;
+        padding-block: 1rem;
+        overflow-x: auto;
+        scroll-snap-type: x mandatory;
+      }
+      .strip .card {
+        flex: 0 0 60%;
+        min-height: 10rem;
+        scroll-snap-align: start;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .strip {
+          scroll-behavior: smooth;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="scroll snap" data-trigger="press" data-moves="x">
+        <div class="strip" tabindex="0" aria-label="Boats for hire">
+          <p class="card" data-watch data-read>The Heron: four berths.</p>
+          <p class="card" data-read>The Tern: two berths.</p>
+          <p class="card" data-read>The Gannet: six berths.</p>
+          <p class="card" data-read>The Curlew: two berths.</p>
+        </div>
+        <button type="button" class="next" data-control hidden>Next</button>
+      </section>
+    </main>
+    <script>
+      const strip = document.querySelector(".strip")
+      const next = document.querySelector(".next")
+      /* A step is less than a card, and the snap finishes the move. */
+      next.addEventListener("click", () => strip.scrollBy({ left: strip.clientWidth / 2 }))
+      next.hidden = false
+    </script>
+  </body>
+</html>

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>typing indicator</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .writing {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        color: #555;
+      }
+      .dots {
+        display: inline-flex;
+        gap: 0.25rem;
+      }
+      .dots span {
+        --period: 1.2s;
+        --hop: -0.3rem;
+        border-radius: 50%;
+        background: currentColor;
+        width: 0.4rem;
+        height: 0.4rem;
+      }
+      @keyframes bob {
+        30% {
+          translate: 0 var(--hop);
+        }
+        60% {
+          translate: none;
+        }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .dots span {
+          animation: bob var(--period) var(--curve-move) infinite;
+          animation-delay: calc(var(--place) * var(--duration-short));
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="typing indicator" data-trigger="time" data-moves="translate">
+        <h1 data-read>Harbor office</h1>
+        <p class="card" data-read>Is berth 12 free on Friday?</p>
+        <p class="writing" role="status" data-read>
+          The harbor master is writing
+          <span class="dots" aria-hidden="true">
+            <span style="--place: 0" data-watch></span>
+            <span style="--place: 1" data-watch></span>
+            <span style="--place: 2" data-watch></span>
+          </span>
+        </p>
+      </section>
+    </main>
+  </body>
+</html>

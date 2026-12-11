@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>background color transition</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .chapter {
+        background: var(--ground);
+        color: var(--ink);
+        padding: 45vh 1.5rem;
+      }
+      .armed .grounds {
+        background: var(--ground);
+        color: var(--ink);
+        transition:
+          background-color var(--duration-long) var(--curve-move),
+          color var(--duration-long) var(--curve-move);
+      }
+      .armed .chapter {
+        background: none;
+        color: inherit;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .armed .grounds {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="filler"><p>Scroll down.</p></div>
+    <section data-entry="background color transition" data-trigger="progress" data-moves="background-color">
+      <div class="grounds" data-watch style="--ground: #ffffff; --ink: #1c1c1c">
+        <div class="chapter" data-read style="--ground: #ffffff; --ink: #1c1c1c"><p>Morning: the boats go out.</p></div>
+        <div class="chapter" data-read style="--ground: #17324d; --ink: #f2f6fa"><p>Night: the harbor lights.</p></div>
+        <div class="chapter" data-read style="--ground: #f6efe2; --ink: #2b2417"><p>Dawn: the catch comes in.</p></div>
+      </div>
+    </section>
+    <div class="filler"></div>
+    <script>
+      const grounds = document.querySelector(".grounds")
+      const onTheLine = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue
+            grounds.style.setProperty("--ground", entry.target.style.getPropertyValue("--ground"))
+            grounds.style.setProperty("--ink", entry.target.style.getPropertyValue("--ink"))
+          }
+        },
+        { rootMargin: "-50% 0px -50% 0px" },
+      )
+      for (const chapter of document.querySelectorAll(".chapter")) onTheLine.observe(chapter)
+      document.documentElement.classList.add("armed")
+    </script>
+  </body>
+</html>

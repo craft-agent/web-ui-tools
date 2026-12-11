@@ -22,6 +22,8 @@ on:
       - scripts/build.mjs
       - scripts/check-*.mjs
       - "!scripts/check-image.mjs"
+      - scripts/fixtures/motion/**
+      - skills/webui-motion/**
       - .github/workflows/engine.yml
   pull_request:
     branches: [main]
@@ -40,6 +42,8 @@ on:
       - scripts/build.mjs
       - scripts/check-*.mjs
       - "!scripts/check-image.mjs"
+      - scripts/fixtures/motion/**
+      - skills/webui-motion/**
       - .github/workflows/engine.yml
   workflow_dispatch:
 
@@ -88,3 +92,8 @@ jobs:
         run: node scripts/check-engine.mjs --state-dir "$RUNNER_TEMP/state"
       - name: Check pages with the tools
         run: node scripts/check-page.mjs --state-dir "$RUNNER_TEMP/state"
+      # Every build the motion skill gives has a demo, and each demo is held to
+      # what a script can tell of it: that it moves, that nothing travels under
+      # reduced motion, and that its content is there with scripts off.
+      - name: Run the demos of the motion skill
+        run: node scripts/check-motion.mjs --state-dir "$RUNNER_TEMP/state"

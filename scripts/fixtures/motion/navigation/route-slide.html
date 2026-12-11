@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>route slide</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .bar {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
+        border-bottom: 1px solid #c8c8c8;
+      }
+      @keyframes leave-to-left {
+        to {
+          translate: -100% 0;
+        }
+      }
+      @keyframes come-from-right {
+        from {
+          translate: 100% 0;
+        }
+      }
+      @keyframes leave-to-right {
+        to {
+          translate: 100% 0;
+        }
+      }
+      @keyframes come-from-left {
+        from {
+          translate: -100% 0;
+        }
+      }
+      /* Every part of a view transition takes its time and its curve here: the slide, and the cross-fade too. */
+      ::view-transition-group(*),
+      ::view-transition-old(*),
+      ::view-transition-new(*) {
+        animation-duration: var(--duration);
+        animation-timing-function: var(--curve-move);
+      }
+      /* Under reduced motion none of what follows holds, and the browser cross-fades the page as a whole. */
+      @media (prefers-reduced-motion: no-preference) {
+        /* The area the views change in has a name of its own: the bar above it is no part of what slides. */
+        .views {
+          view-transition-name: views;
+        }
+        /* What slides is cut off at the edges of the area. */
+        ::view-transition-group(views) {
+          overflow: clip;
+        }
+        /* The type of the transition says which way: these names take the place of the browser's cross-fade. */
+        html:active-view-transition-type(forward)::view-transition-old(views) {
+          animation-name: leave-to-left;
+        }
+        html:active-view-transition-type(forward)::view-transition-new(views) {
+          animation-name: come-from-right;
+        }
+        html:active-view-transition-type(back)::view-transition-old(views) {
+          animation-name: leave-to-right;
+        }
+        html:active-view-transition-type(back)::view-transition-new(views) {
+          animation-name: come-from-left;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="route slide" data-trigger="press" data-moves="view-transition-place">
+        <header class="bar">
+          <h1 data-read>Ferry times</h1>
+          <p class="steps" hidden>
+            <button type="button" class="back">Previous pier</button>
+            <button type="button" class="next" data-control>Next pier</button>
+          </p>
+        </header>
+        <div class="views" aria-live="polite">
+          <article class="view" data-watch data-read>
+            <h2>From pier one</h2>
+            <p>To the island at six, at nine and at noon. The crossing takes forty minutes.</p>
+          </article>
+          <article class="view" data-watch data-read>
+            <h2>From pier two</h2>
+            <p>Up the river every hour from seven until dusk. The boat calls at the mill.</p>
+          </article>
+          <article class="view" data-watch data-read>
+            <h2>From pier three</h2>
+            <p>Round the point at ten and at four, when the weather allows it. Ask at the office.</p>
+          </article>
+        </div>
+      </section>
+    </main>
+    <script>
+      const views = [...document.querySelectorAll(".view")]
+      const steps = document.querySelector(".steps")
+      let at = 0
+
+      /* Without this script the three views stand one after another. With it, one shows at a time. */
+      const show = (to) => {
+        at = (to + views.length) % views.length
+        views.forEach((view, index) => (view.hidden = index !== at))
+      }
+      /*
+       * The change runs in a view transition that is told its direction. Where the browser has no types for a
+       * transition the views cross-fade, and where it has no view transition they change at once.
+       */
+      const go = (to, direction) => {
+        const update = () => show(to)
+        if (!document.startViewTransition) update()
+        else if (!("types" in ViewTransition.prototype)) document.startViewTransition(update)
+        else document.startViewTransition({ update, types: [direction] })
+      }
+      steps.querySelector(".back").addEventListener("click", () => go(at - 1, "back"))
+      steps.querySelector(".next").addEventListener("click", () => go(at + 1, "forward"))
+      show(0)
+      steps.hidden = false
+    </script>
+  </body>
+</html>

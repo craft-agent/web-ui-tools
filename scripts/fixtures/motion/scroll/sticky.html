@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>sticky</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      /* An ancestor that clips makes no scroller, so the aside still sticks in the page. */
+      .columns {
+        overflow: clip;
+        display: grid;
+        grid-template-columns: 12rem 1fr;
+        align-items: start;
+        gap: 2rem;
+      }
+      .aside {
+        position: sticky;
+        top: 1rem;
+      }
+      .text p {
+        margin-block: 0 50vh;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="filler"><p>Scroll down.</p></div>
+      <section data-entry="sticky" data-trigger="progress" data-moves="y" data-reduced="same">
+        <div class="columns">
+          <p class="aside card" data-watch>Chapter 3: Knots</p>
+          <div class="text" data-read>
+            <p>A bowline does not slip.</p>
+            <p>A clove hitch holds a line to a post.</p>
+            <p>A sheet bend joins two ropes.</p>
+            <p>A figure of eight stops an end.</p>
+          </div>
+        </div>
+      </section>
+      <div class="filler"></div>
+    </main>
+  </body>
+</html>

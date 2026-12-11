@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>gradient sweep text</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      /* The word has its color wherever the band cannot be painted. */
+      .shine {
+        --ink: #17324d;
+        --light: #8fc1f0;
+        --period: 1.5s;
+        --passes: 3;
+        color: var(--ink);
+      }
+      @keyframes pass {
+        to {
+          background-position: 0% 0;
+        }
+      }
+      @supports (background-clip: text) {
+        @media (prefers-reduced-motion: no-preference) {
+          /* The ground is three times the word wide and has the band at its middle, so it rests on plain ink. */
+          .shine {
+            background: linear-gradient(100deg, var(--ink) 40%, var(--light) 50%, var(--ink) 60%) 100% 0 / 300% 100%;
+            background-clip: text;
+            color: transparent;
+            animation: pass var(--period) linear var(--passes);
+          }
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="gradient sweep text" data-trigger="time" data-moves="background-position">
+        <h1 data-read>Fresh today: <span class="shine" data-watch>smoked mackerel</span></h1>
+      </section>
+    </main>
+  </body>
+</html>

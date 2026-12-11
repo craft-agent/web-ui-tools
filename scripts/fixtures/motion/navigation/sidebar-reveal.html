@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>sidebar reveal</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      /*
+       * The panel stands at the left edge, as tall as the view. Closed, it is out by its own width: that is where
+       * it leaves to, and the transition of `display` and of `overlay` keeps it over the page until it is there.
+       * The `opacity` in the list is what the reduced form changes.
+       */
+      .drawer {
+        position: fixed;
+        inset: 0 auto 0 0;
+        translate: -100% 0;
+        box-sizing: border-box;
+        margin: 0;
+        border: 0;
+        padding: 1.5rem;
+        width: min(18rem, 80vw);
+        height: 100%;
+        max-height: none;
+        transition:
+          translate var(--duration-short) var(--curve-leave),
+          opacity var(--duration-short) var(--curve-leave),
+          display var(--duration-short) allow-discrete,
+          overlay var(--duration-short) allow-discrete;
+      }
+      .drawer[open] {
+        translate: none;
+        transition-duration: var(--duration);
+        transition-timing-function: var(--curve);
+      }
+      .drawer::backdrop {
+        background-color: rgb(0 0 0 / 0);
+        transition:
+          background-color var(--duration-short) var(--curve-leave),
+          display var(--duration-short) allow-discrete,
+          overlay var(--duration-short) allow-discrete;
+      }
+      .drawer[open]::backdrop {
+        background-color: rgb(0 0 0 / 0.4);
+        transition-duration: var(--duration);
+        transition-timing-function: var(--curve);
+      }
+      @starting-style {
+        .drawer[open] {
+          translate: -100% 0;
+        }
+        .drawer[open]::backdrop {
+          background-color: rgb(0 0 0 / 0);
+        }
+      }
+      .drawer form {
+        display: grid;
+        justify-items: start;
+        gap: 0.75rem;
+      }
+      .drawer h2 {
+        margin: 0;
+      }
+      /* It stays where it is and fades. */
+      @media (prefers-reduced-motion: reduce) {
+        .drawer {
+          translate: none;
+          opacity: 0;
+        }
+        .drawer[open] {
+          opacity: 1;
+        }
+        @starting-style {
+          .drawer[open] {
+            translate: none;
+            opacity: 0;
+          }
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="sidebar reveal" data-trigger="press" data-moves="translate" data-frame="viewport">
+        <h1 data-read>Ferry times</h1>
+        <p><button type="button" class="open" aria-haspopup="dialog" data-control hidden>Choose a day</button></p>
+        <div class="days" aria-live="polite">
+          <article id="today" data-read>
+            <h2>Today</h2>
+            <p>The ferry leaves at six, at nine and at noon.</p>
+          </article>
+          <article id="saturday" data-read>
+            <h2>Saturday</h2>
+            <p>It leaves every hour from seven until dusk.</p>
+          </article>
+          <article id="holidays" data-read>
+            <h2>Sundays and holidays</h2>
+            <p>There are four crossings, the first at eight.</p>
+          </article>
+        </div>
+        <!-- `closedby` lets a press on the dimmed page close it, where the browser knows the attribute. -->
+        <dialog class="drawer" aria-labelledby="drawer-title" closedby="any" data-watch>
+          <form method="dialog">
+            <h2 id="drawer-title">Choose a day</h2>
+            <button value="today">Today</button>
+            <button value="saturday">Saturday</button>
+            <button value="holidays">Sundays and holidays</button>
+            <button>Close</button>
+          </form>
+        </dialog>
+      </section>
+    </main>
+    <script>
+      const open = document.querySelector(".open")
+      const drawer = document.querySelector(".drawer")
+      const days = [...document.querySelectorAll(".days article")]
+      /* Without this script every day's times are in the page. With it, the drawer chooses the day that shows. */
+      const show = (id) => days.forEach((day) => (day.hidden = day.id !== id))
+      /* Shown as a modal, the dialog takes the focus, closes on Escape and gives the focus back to the button. */
+      open.addEventListener("click", () => {
+        drawer.returnValue = ""
+        drawer.showModal()
+      })
+      drawer.addEventListener("close", () => {
+        if (drawer.returnValue !== "") show(drawer.returnValue)
+      })
+      show("today")
+      open.hidden = false
+    </script>
+  </body>
+</html>

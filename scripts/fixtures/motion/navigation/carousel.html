@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>carousel</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      /* How long a slide stays. It is short here, so that the demo turns soon: a slide to be read stays longer. */
+      .notices {
+        --stay: 1.5s;
+      }
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+      .slide h2 {
+        margin-top: 0;
+      }
+      .slide p {
+        margin-bottom: 0;
+      }
+      .slide + .slide {
+        margin-top: 1rem;
+      }
+      /*
+       * Once the script has made a carousel of them, the slides share one cell of a grid, and the one that shows
+       * fades in as the one before it fades out. A slide that does not show is out of reach as well as out of
+       * sight, once it has faded.
+       */
+      .stacked .slides {
+        display: grid;
+      }
+      .stacked .slide {
+        grid-area: 1 / 1;
+        visibility: hidden;
+        opacity: 0;
+        margin: 0;
+        transition:
+          opacity var(--duration-long) var(--curve-move),
+          visibility 0s var(--duration-long);
+      }
+      .stacked .slide.current {
+        visibility: visible;
+        opacity: 1;
+        transition-delay: 0s;
+      }
+      /* Nothing turns by itself, so there is nothing to pause, and a button changes the slide at once. */
+      @media (prefers-reduced-motion: reduce) {
+        .stacked .slide {
+          transition: none;
+        }
+        .pause {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="carousel" data-trigger="time" data-moves="opacity">
+        <h1 id="notices-title" data-read>Harbor notices</h1>
+        <div class="notices">
+          <p class="controls" hidden>
+            <button type="button" class="pause">Pause the notices</button>
+            <button type="button" class="previous">Previous notice</button>
+            <button type="button" class="next">Next notice</button>
+          </p>
+          <div class="slides">
+            <div class="slide card" data-watch data-read>
+              <h2>Fuel</h2>
+              <p>The fuel berth is closed on Thursday morning.</p>
+            </div>
+            <div class="slide card" data-watch data-read>
+              <h2>Crane</h2>
+              <p>The crane is out of use until the new month.</p>
+            </div>
+            <div class="slide card" data-watch data-read>
+              <h2>Market</h2>
+              <p>The Saturday market moves to the north quay.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+    <script>
+      const carousel = document.querySelector(".notices")
+      const box = carousel.querySelector(".slides")
+      const slides = [...box.children]
+      const pause = carousel.querySelector(".pause")
+      const lessMotion = matchMedia("(prefers-reduced-motion: reduce)")
+      /* A token is text: a time in milliseconds or in seconds. */
+      const milliseconds = (time) => parseFloat(time) * (time.trim().endsWith("ms") ? 1 : 1000)
+      const stay = milliseconds(getComputedStyle(carousel).getPropertyValue("--stay"))
+      let at = 0
+      let timer = 0
+      /* What holds the turning: the reader's own pause, the pointer over the carousel, the focus in it. */
+      let paused = false
+      let over = false
+      let within = false
+
+      const show = (to) => {
+        at = (to + slides.length) % slides.length
+        slides.forEach((slide, index) => slide.classList.toggle("current", index === at))
+      }
+      /*
+       * Starts the wait for the next slide again, or ends it. While the slides turn by themselves a screen reader
+       * is told nothing of them; once they do not, it is told of each change the reader makes.
+       */
+      const turn = () => {
+        clearTimeout(timer)
+        const turning = !paused && !over && !within && !lessMotion.matches
+        box.setAttribute("aria-live", turning ? "off" : "polite")
+        if (!turning) return
+        timer = setTimeout(() => {
+          show(at + 1)
+          turn()
+        }, stay)
+      }
+      const hold = (set) => () => {
+        set()
+        turn()
+      }
+
+      /* Without this script the notices stand one after another. With it, they are the slides of a carousel. */
+      carousel.setAttribute("role", "region")
+      carousel.setAttribute("aria-roledescription", "carousel")
+      carousel.setAttribute("aria-labelledby", "notices-title")
+      slides.forEach((slide, index) => {
+        slide.setAttribute("role", "group")
+        slide.setAttribute("aria-roledescription", "slide")
+        slide.setAttribute("aria-label", `${index + 1} of ${slides.length}`)
+      })
+      carousel.addEventListener(
+        "pointerenter",
+        hold(() => (over = true)),
+      )
+      carousel.addEventListener(
+        "pointerleave",
+        hold(() => (over = false)),
+      )
+      carousel.addEventListener(
+        "focusin",
+        hold(() => (within = true)),
+      )
+      carousel.addEventListener("focusout", (event) => {
+        within = carousel.contains(event.relatedTarget)
+        turn()
+      })
+      pause.addEventListener("click", () => {
+        paused = !paused
+        pause.textContent = paused ? "Start the notices" : "Pause the notices"
+        turn()
+      })
+      carousel.querySelector(".previous").addEventListener("click", () => {
+        show(at - 1)
+        turn()
+      })
+      carousel.querySelector(".next").addEventListener("click", () => {
+        show(at + 1)
+        turn()
+      })
+      lessMotion.addEventListener("change", turn)
+
+      carousel.classList.add("stacked")
+      show(0)
+      carousel.querySelector(".controls").hidden = false
+      turn()
+    </script>
+  </body>
+</html>

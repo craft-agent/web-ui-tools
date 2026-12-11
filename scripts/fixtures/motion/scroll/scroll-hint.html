@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>scroll hint</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .first-screen {
+        display: grid;
+        position: relative;
+        place-items: center;
+        min-height: 100vh;
+      }
+      .hint {
+        position: absolute;
+        inset: auto auto 1.5rem 50%;
+        font-size: 1.5rem;
+      }
+      .hint.done {
+        visibility: hidden;
+      }
+      @keyframes nod {
+        to {
+          translate: 0 var(--rise);
+        }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .hint {
+          animation: nod var(--duration-long) var(--curve-move) 6 alternate;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <section data-entry="scroll hint" data-trigger="time" data-moves="translate" data-frame="viewport">
+      <div class="first-screen">
+        <h1 data-read>The harbor in winter</h1>
+        <span class="hint" data-watch aria-hidden="true">&darr;</span>
+      </div>
+      <main data-read>
+        <p>The boats are hauled out in November.</p>
+      </main>
+      <div class="filler"></div>
+    </section>
+    <script>
+      const hint = document.querySelector(".hint")
+      addEventListener("scroll", () => hint.classList.add("done"), { once: true, passive: true })
+    </script>
+  </body>
+</html>

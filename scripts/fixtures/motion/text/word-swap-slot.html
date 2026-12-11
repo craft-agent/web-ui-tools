@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>word swap slot</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .turn {
+        --hold: 1.5s;
+      }
+      /* A clock: it changes nothing, and each of its turns is one swap. */
+      @keyframes hold {
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .turning .turn {
+          display: inline-grid;
+          overflow: clip;
+          vertical-align: bottom;
+          animation: hold var(--hold) linear infinite;
+        }
+        .turning:hover .turn,
+        .turning.paused .turn {
+          animation-play-state: paused;
+        }
+        /* Every word waits below the line, in the one cell they share. */
+        .turning .word {
+          grid-area: 1 / 1;
+          opacity: 0;
+          translate: 0 100%;
+        }
+        .turning .word.now,
+        .turning .word.gone {
+          transition:
+            opacity var(--duration) var(--curve-move),
+            translate var(--duration) var(--curve-move);
+        }
+        .turning .word.now {
+          opacity: 1;
+          translate: none;
+        }
+        .turning .word.gone {
+          translate: 0 -100%;
+        }
+        /* What joins the words into a sentence is hidden from the eye alone. */
+        .turning .join {
+          position: absolute;
+          clip-path: inset(50%);
+          width: 1px;
+          height: 1px;
+          overflow: hidden;
+          white-space: nowrap;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .pause {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="word swap slot" data-trigger="time" data-moves="opacity translate">
+        <h1 class="offer" data-read>
+          The stall sells
+          <span class="turn"
+            ><span class="word" data-watch>bread</span><span class="join">, </span
+            ><span class="word" data-watch>cheese</span><span class="join"> and </span
+            ><span class="word" data-watch>honey</span></span
+          >
+        </h1>
+        <button type="button" class="pause" aria-pressed="false" hidden>Pause the words</button>
+      </section>
+    </main>
+    <script>
+      const offer = document.querySelector(".offer")
+      const turn = offer.querySelector(".turn")
+      const words = [...turn.querySelectorAll(".word")]
+      const pause = document.querySelector(".pause")
+      let now = 0
+      words[now].classList.add("now")
+      turn.addEventListener("animationiteration", () => {
+        /* The word that left goes back below at once, before the next one is asked to come. */
+        for (const word of words) word.classList.remove("gone")
+        void turn.offsetWidth
+        words[now].classList.replace("now", "gone")
+        now = (now + 1) % words.length
+        words[now].classList.add("now")
+      })
+      pause.addEventListener("click", () => {
+        const paused = pause.getAttribute("aria-pressed") !== "true"
+        pause.setAttribute("aria-pressed", String(paused))
+        offer.classList.toggle("paused", paused)
+      })
+      pause.hidden = false
+      offer.classList.add("turning")
+    </script>
+  </body>
+</html>

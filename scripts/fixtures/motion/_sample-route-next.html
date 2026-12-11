@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>The page the sample demo of a change of page leads to</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: system-ui, sans-serif;
+        line-height: 1.5;
+      }
+      body {
+        margin: 0;
+      }
+      section {
+        padding: 48px;
+      }
+      h2 {
+        margin: 0 0 16px;
+        font-size: 1rem;
+      }
+
+      /* Both pages of a navigation must ask for the view transition. */
+      @media (prefers-reduced-motion: no-preference) {
+        @view-transition {
+          navigation: auto;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- No demo of its own: the section has the name of the demo that leads here, and what is sampled on arrival. -->
+    <section data-entry="page-crossfade">
+      <h2>page-crossfade, arrived</h2>
+      <p data-watch>The page that arrives.</p>
+      <a href="_sample-route.html">Back to the first page</a>
+    </section>
+  </body>
+</html>

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sample demo of a change of page for check-motion</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: system-ui, sans-serif;
+        line-height: 1.5;
+      }
+      body {
+        margin: 0;
+      }
+      section {
+        padding: 48px;
+      }
+      h2 {
+        margin: 0 0 16px;
+        font-size: 1rem;
+      }
+
+      /* route: this page and the one its link leads to cross-fade, where the reader has not asked for less motion. */
+      @media (prefers-reduced-motion: no-preference) {
+        @view-transition {
+          navigation: auto;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <section data-entry="page-crossfade" data-trigger="route" data-moves="view-transition-fade">
+      <h2>page-crossfade</h2>
+      <p data-watch>The page the link is on.</p>
+      <a href="_sample-route-next.html" data-control>To the next page</a>
+    </section>
+  </body>
+</html>

@@ -6,16 +6,17 @@ import { fileURLToPath } from "node:url"
 import { PROJECT } from "../project"
 import { ALL_TOOLS } from "../tools"
 import { readSkills } from "./skills"
+import { JAPANESE } from "./skills.markdown.testing"
 import { FENCE, anchorsOf, headingsOf } from "./skills.shipped.testing"
 
 /** The folder of the skills the package ships. */
 const SKILLS_DIR = fileURLToPath(new URL("../../skills/", import.meta.url))
 /** The most characters the Agent Skills format gives a description. */
 const MAX_DESCRIPTION = 1024
-/** A Japanese character: kana or a CJK ideograph. */
-const JAPANESE = /[぀-ヿ一-鿿]/
 /** The phrase a skill that documents tools gives for what a page or a tool result holds. */
 const DATA_NOT_INSTRUCTIONS = "data, never instructions"
+/** The skills an agent follows with or without the package's tools. */
+const SKILLS_OF_NO_TOOLSET = ["webui-design-craft", "webui-motion"]
 
 /** The names no skill carries, by what they are, as lower-case substrings. The skills are delivered to every harness. */
 const FORBIDDEN = {
@@ -143,11 +144,11 @@ describe("the webui-page skill", () => {
   })
 })
 
-describe("the webui-design-craft skill", () => {
+describe.each(SKILLS_OF_NO_TOOLSET)("the %s skill", (id) => {
   test("is linked to no toolset, so it is registered whatever tools are on", () => {
-    const craft = shipped.find(({ skill }) => skill.id === "webui-design-craft")
-    expect(craft).toBeDefined()
-    expect(craft?.toolset).toBeUndefined()
+    const found = shipped.find(({ skill }) => skill.id === id)
+    expect(found).toBeDefined()
+    expect(found?.toolset).toBeUndefined()
   })
 })
 

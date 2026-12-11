@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>count-up</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      /* The figure has a line to itself, and every digit is as wide as the next: nothing beside it shifts as it counts. */
+      .count {
+        display: block;
+        font-variant-numeric: tabular-nums;
+        font-weight: 700;
+        font-size: 3rem;
+        line-height: 1.2;
+      }
+      /* Out of sight, and still read by assistive technology. */
+      .spoken {
+        position: absolute;
+        clip-path: inset(50%);
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        white-space: nowrap;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="filler"><p>Scroll down.</p></div>
+      <section data-entry="count-up" data-trigger="enter" data-moves="text">
+        <p class="card">
+          <data class="count" value="1284" data-watch>1,284</data>
+          tons landed at the fish quay this year
+        </p>
+      </section>
+      <div class="filler"></div>
+    </main>
+    <script>
+      const still = matchMedia("(prefers-reduced-motion: reduce)")
+      const token = (element, name) => getComputedStyle(element).getPropertyValue(name).trim()
+      /* A token is text: a time in milliseconds or in seconds. */
+      const milliseconds = (time) => parseFloat(time) * (time.endsWith("ms") ? 1 : 1000)
+      const written = new Intl.NumberFormat("en")
+
+      /*
+       * An animation with no keyframes moves nothing: it is the clock. Its progress has the curve in it already, and
+       * is none once the time is up.
+       */
+      const count = (figure) => {
+        const value = Number(figure.value)
+        const clock = figure.animate(null, {
+          duration: milliseconds(token(figure, "--duration-long")),
+          easing: token(figure, "--curve"),
+        })
+        const tick = () => {
+          const progress = clock.effect.getComputedTiming().progress
+          figure.textContent = written.format(Math.round(value * (progress ?? 1)))
+          if (progress !== null) requestAnimationFrame(tick)
+        }
+        tick()
+      }
+
+      const seen = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue
+          seen.unobserve(entry.target)
+          count(entry.target)
+        }
+      })
+      /* Under reduced motion nothing counts: the figure stays as it is written. */
+      if (!still.matches)
+        for (const figure of document.querySelectorAll(".count")) {
+          /* The value is said once, whole: the counting is for the eye alone. */
+          const spoken = document.createElement("span")
+          spoken.className = "spoken"
+          spoken.textContent = figure.textContent
+          figure.before(spoken)
+          figure.setAttribute("aria-hidden", "true")
+          figure.textContent = written.format(0)
+          seen.observe(figure)
+        }
+    </script>
+  </body>
+</html>

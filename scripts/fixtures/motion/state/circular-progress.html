@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>circular progress</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .ring {
+        margin-block: 1rem;
+        width: 6rem;
+        height: 6rem;
+      }
+      .ring svg {
+        display: block;
+        rotate: -0.25turn;
+      }
+      .ring circle {
+        fill: none;
+        stroke: #dcdcdc;
+        stroke-width: 4;
+      }
+      .ring .done {
+        stroke: #2457c5;
+        stroke-dasharray: 100;
+        stroke-dashoffset: calc(100 - var(--percent));
+        stroke-linecap: round;
+        transition: stroke-dashoffset var(--duration) var(--curve-move);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .ring .done {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="circular progress" data-trigger="press" data-moves="stroke-dashoffset">
+        <h1 data-read>Filling the water tank</h1>
+        <button type="button" data-control data-read>Pump some more</button>
+        <div
+          class="ring"
+          role="progressbar"
+          aria-label="Water in the tank"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="25"
+          data-read
+        >
+          <svg viewBox="0 0 36 36" aria-hidden="true">
+            <circle cx="18" cy="18" r="16" />
+            <circle class="done" cx="18" cy="18" r="16" pathLength="100" style="--percent: 25" data-watch />
+          </svg>
+        </div>
+      </section>
+    </main>
+    <script>
+      const ring = document.querySelector(".ring")
+      const done = ring.querySelector(".done")
+      /* The share one press adds, in percent. */
+      const more = 25
+      document.querySelector("button").addEventListener("click", () => {
+        const now = Number(ring.getAttribute("aria-valuenow"))
+        const percent = now >= 100 ? 0 : now + more
+        ring.setAttribute("aria-valuenow", percent)
+        done.style.setProperty("--percent", percent)
+      })
+    </script>
+  </body>
+</html>

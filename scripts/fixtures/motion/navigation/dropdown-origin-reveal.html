@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>dropdown origin reveal</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      /* The list enters and leaves as a popover does: clear and a little small while it is closed. */
+      .menu {
+        --small: 0.9;
+        opacity: 0;
+        scale: var(--small);
+        border: 1px solid #c8c8c8;
+        border-radius: 8px;
+        padding: 0.5rem;
+        list-style: none;
+        transition:
+          opacity var(--duration-short) var(--curve-leave),
+          scale var(--duration-short) var(--curve-leave),
+          display var(--duration-short) allow-discrete,
+          overlay var(--duration-short) allow-discrete;
+      }
+      .menu:popover-open {
+        opacity: 1;
+        scale: 1;
+        transition-timing-function: var(--curve);
+      }
+      /* Each item waits as many steps as its place in the list says, and then comes down into it. */
+      .menu li {
+        transition:
+          opacity var(--duration-short) var(--curve) calc(var(--place) * var(--step)),
+          translate var(--duration-short) var(--curve) calc(var(--place) * var(--step));
+      }
+      @starting-style {
+        .menu:popover-open {
+          opacity: 0;
+          scale: var(--small);
+        }
+        .menu:popover-open li {
+          opacity: 0;
+          translate: 0 calc(-1 * var(--rise));
+        }
+      }
+      .menu a {
+        display: block;
+        padding: 0.5rem 1rem;
+        color: inherit;
+      }
+      /* Where the browser can tie it to the button, it hangs under the button's left end, and grows from there. */
+      @supports (position-area: bottom) {
+        .opener {
+          anchor-name: --parts;
+        }
+        .menu {
+          position-anchor: --parts;
+          position-area: bottom span-right;
+          transform-origin: top left;
+          margin: 0.5rem 0 0;
+        }
+      }
+      /* The list is there at once, and gone at once. */
+      @media (prefers-reduced-motion: reduce) {
+        .menu,
+        .menu li {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="dropdown origin reveal" data-trigger="press" data-moves="opacity translate">
+        <h1 data-read>Harbor guide</h1>
+        <!-- No script: the button names the list it opens, and the browser tells the reader whether it is open. -->
+        <button type="button" class="opener" popovertarget="parts" data-control data-read>Go to</button>
+        <ul class="menu" id="parts" popover>
+          <li style="--place: 0" data-watch><a href="#quays">The quays</a></li>
+          <li style="--place: 1" data-watch><a href="#market">The market</a></li>
+          <li style="--place: 2" data-watch><a href="#ferry">The ferry</a></li>
+        </ul>
+        <h2 id="quays" data-read>The quays</h2>
+        <p data-read>Visiting boats lie along the north quay, and the fishing boats along the south.</p>
+        <h2 id="market" data-read>The market</h2>
+        <p data-read>Fish is sold from the boats in the morning, and bread and cheese under the arches.</p>
+        <h2 id="ferry" data-read>The ferry</h2>
+        <p data-read>The ferry to the island leaves pier two, and the river boat pier three.</p>
+      </section>
+    </main>
+    <script>
+      /* A link of the list leads to a part of this page, so the list closes as one is followed. */
+      const menu = document.querySelector(".menu")
+      menu.addEventListener("click", (event) => {
+        if (event.target.closest("a")) menu.hidePopover()
+      })
+    </script>
+  </body>
+</html>

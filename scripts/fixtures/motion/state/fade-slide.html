@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>fade slide</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .notice {
+        transition:
+          opacity var(--duration) var(--curve),
+          translate var(--duration) var(--curve),
+          display var(--duration) allow-discrete;
+      }
+      @starting-style {
+        .notice {
+          opacity: 0;
+          translate: 0 var(--rise);
+        }
+      }
+      .notice[hidden] {
+        opacity: 0;
+        transition-duration: var(--duration-short);
+        transition-timing-function: var(--curve-leave);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        @starting-style {
+          .notice {
+            translate: none;
+          }
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="fade slide" data-trigger="press" data-moves="opacity translate">
+        <h1 data-read>Harbor office</h1>
+        <button type="button" aria-expanded="true" aria-controls="hours" data-control data-read>Opening hours</button>
+        <p class="notice card" id="hours" data-watch data-read>
+          The office is open from eight to four, and closed on Sundays.
+        </p>
+      </section>
+    </main>
+    <script>
+      const button = document.querySelector("[aria-controls]")
+      const notice = document.getElementById("hours")
+      const show = (open) => {
+        notice.hidden = !open
+        button.setAttribute("aria-expanded", String(open))
+      }
+      show(false)
+      button.addEventListener("click", () => show(notice.hidden))
+    </script>
+  </body>
+</html>

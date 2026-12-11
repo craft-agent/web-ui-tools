@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>step progress</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .steps {
+        display: flex;
+        gap: 0.75rem;
+        margin: 1.5rem 0;
+        padding: 0;
+        list-style: none;
+      }
+      .steps li {
+        display: flex;
+        flex: 1;
+        align-items: center;
+        gap: 0.75rem;
+      }
+      .steps li:first-child {
+        flex: none;
+      }
+      .steps .line {
+        flex: 1;
+        background: #c8c8c8;
+        height: 2px;
+      }
+      .steps .fill {
+        display: block;
+        transform-origin: left;
+        scale: 0 1;
+        background: #17324d;
+        height: 100%;
+        transition: scale var(--duration) var(--curve-move);
+      }
+      .steps .mark {
+        display: grid;
+        place-items: center;
+        border: 2px solid #767676;
+        border-radius: 50%;
+        width: 1.75rem;
+        height: 1.75rem;
+        color: #555;
+        transition:
+          border-color var(--duration-short) var(--curve),
+          background-color var(--duration-short) var(--curve),
+          color var(--duration-short) var(--curve);
+      }
+      .steps .passed .fill,
+      .steps [aria-current] .fill {
+        scale: 1 1;
+      }
+      .steps .passed .mark,
+      .steps [aria-current] .mark {
+        border-color: #17324d;
+        background-color: #17324d;
+        color: #fff;
+        transition-delay: var(--duration);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .steps .fill,
+        .steps .mark,
+        .steps .passed .mark,
+        .steps [aria-current] .mark {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="step progress" data-trigger="press" data-moves="scale">
+        <h1 data-read>Reserve a berth</h1>
+        <ol class="steps" data-read>
+          <li aria-current="step"><span class="mark">1</span> Boat</li>
+          <li>
+            <span class="line" aria-hidden="true"><span class="fill" data-watch></span></span>
+            <span class="mark" data-watch>2</span> Berth
+          </li>
+          <li>
+            <span class="line" aria-hidden="true"><span class="fill"></span></span>
+            <span class="mark">3</span> Payment
+          </li>
+        </ol>
+        <button type="button" class="back" aria-disabled="true" data-read>Back</button>
+        <button type="button" class="next" data-control data-read>Next</button>
+        <p role="status"></p>
+      </section>
+    </main>
+    <script>
+      const steps = [...document.querySelectorAll(".steps li")]
+      const back = document.querySelector(".back")
+      const next = document.querySelector(".next")
+      const said = document.querySelector("[role=status]")
+      let current = 0
+      const go = (to) => {
+        if (to < 0 || to >= steps.length) return
+        current = to
+        steps.forEach((step, place) => {
+          step.classList.toggle("passed", place < current)
+          if (place === current) step.setAttribute("aria-current", "step")
+          else step.removeAttribute("aria-current")
+        })
+        back.setAttribute("aria-disabled", String(current === 0))
+        next.setAttribute("aria-disabled", String(current === steps.length - 1))
+        said.textContent = `Step ${current + 1} of ${steps.length}.`
+      }
+      back.addEventListener("click", () => go(current - 1))
+      next.addEventListener("click", () => go(current + 1))
+    </script>
+  </body>
+</html>

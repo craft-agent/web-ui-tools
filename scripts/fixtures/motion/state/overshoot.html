@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>overshoot</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .arrival {
+        --travel: 3rem;
+        --curve-past: cubic-bezier(0.34, 1.56, 0.64, 1);
+        max-width: 20rem;
+        transition:
+          opacity var(--duration-short) var(--curve),
+          translate var(--duration-long) var(--curve-past),
+          display var(--duration-short) allow-discrete;
+      }
+      @supports (transition-timing-function: linear(0, 1)) {
+        .arrival {
+          --curve-past: linear(
+            0,
+            0.083,
+            0.279,
+            0.517,
+            0.744,
+            0.93,
+            1.061,
+            1.135,
+            1.162,
+            1.154,
+            1.125,
+            1.087,
+            1.049,
+            1.017,
+            0.994,
+            0.98,
+            0.974,
+            0.974,
+            0.978,
+            0.984,
+            0.991,
+            0.996,
+            1,
+            1.003,
+            1
+          );
+        }
+      }
+      @starting-style {
+        .arrival {
+          opacity: 0;
+          translate: calc(-1 * var(--travel)) 0;
+        }
+      }
+      .arrival[hidden] {
+        opacity: 0;
+        transition-timing-function: var(--curve-leave);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        @starting-style {
+          .arrival {
+            translate: none;
+          }
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="overshoot" data-trigger="press" data-moves="opacity translate">
+        <h1 data-read>The quay</h1>
+        <button type="button" aria-expanded="true" aria-controls="ferry" data-control data-read>Call the ferry</button>
+        <p class="arrival card" id="ferry" data-watch data-read>
+          The ferry is alongside, and boarding at the east steps.
+        </p>
+      </section>
+    </main>
+    <script>
+      const button = document.querySelector("[aria-controls]")
+      const arrival = document.getElementById("ferry")
+      const show = (open) => {
+        arrival.hidden = !open
+        button.setAttribute("aria-expanded", String(open))
+      }
+      show(false)
+      button.addEventListener("click", () => show(arrival.hidden))
+    </script>
+  </body>
+</html>

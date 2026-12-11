@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>horizontal scroll</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      /* Without the feature, and under reduced motion: a strip the reader scrolls sideways. */
+      .row {
+        display: flex;
+        gap: 1rem;
+        padding: 1rem;
+        overflow-x: auto;
+        scroll-snap-type: x proximity;
+      }
+      .panel {
+        flex: 0 0 70vw;
+        min-height: 40vh;
+        scroll-snap-align: start;
+      }
+      @keyframes sideways {
+        to {
+          translate: calc(100vw - 100%) 0;
+        }
+      }
+      @supports (animation-timeline: view()) {
+        @media (prefers-reduced-motion: no-preference) {
+          .track {
+            height: 300vh;
+            view-timeline: --track block;
+          }
+          .stage {
+            display: flex;
+            position: sticky;
+            top: 0;
+            align-items: center;
+            height: 100vh;
+            overflow: clip;
+          }
+          .row {
+            box-sizing: border-box;
+            width: max-content;
+            overflow: visible;
+            animation: sideways linear both;
+            animation-timeline: --track;
+            animation-range: contain;
+          }
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="filler"><p>Scroll down.</p></div>
+    <section data-entry="horizontal scroll" data-trigger="progress" data-moves="translate">
+      <div class="track">
+        <div class="stage">
+          <div class="row" data-watch>
+            <p class="panel card" data-read>Monday: fog until noon.</p>
+            <p class="panel card" data-read>Tuesday: a light wind from the west.</p>
+            <p class="panel card" data-read>Wednesday: rain in the evening.</p>
+            <p class="panel card" data-read>Thursday: clear and cold.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+    <div class="filler"></div>
+  </body>
+</html>

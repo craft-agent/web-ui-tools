@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>toast</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .toasts {
+        position: fixed;
+        inset: auto 1rem 1rem auto;
+      }
+      .toast {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        border-radius: 8px;
+        background: #17324d;
+        padding: 0.75rem 1rem;
+        color: #fff;
+        transition:
+          opacity var(--duration) var(--curve),
+          translate var(--duration) var(--curve),
+          display var(--duration) allow-discrete;
+      }
+      @starting-style {
+        .toast {
+          opacity: 0;
+          translate: 0 var(--rise);
+        }
+      }
+      .toast[hidden] {
+        display: none;
+        opacity: 0;
+        transition-duration: var(--duration-short);
+        transition-timing-function: var(--curve-leave);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        @starting-style {
+          .toast {
+            translate: none;
+          }
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="toast" data-trigger="press" data-moves="opacity translate" data-frame="viewport">
+        <h1 data-read>Berth 12</h1>
+        <p data-read>Kestrel, nine metres, until Friday.</p>
+        <button type="button" class="save" data-control data-read>Save the berth</button>
+        <div class="toasts" role="status">
+          <div class="toast" hidden data-watch>
+            <span></span>
+            <button type="button">Dismiss</button>
+          </div>
+        </div>
+      </section>
+    </main>
+    <script>
+      const save = document.querySelector(".save")
+      const toast = document.querySelector(".toast")
+      /* How long a message stays when nothing holds it, in milliseconds. */
+      const stay = 5000
+      let timer = 0
+      let left = 0
+      let since = 0
+      const leave = () => {
+        clearTimeout(timer)
+        timer = 0
+        if (toast.contains(document.activeElement)) save.focus()
+        toast.hidden = true
+      }
+      const run = () => {
+        since = performance.now()
+        timer = setTimeout(leave, left)
+      }
+      const hold = () => {
+        if (timer === 0) return
+        clearTimeout(timer)
+        timer = 0
+        left -= performance.now() - since
+      }
+      const release = () => {
+        if (timer === 0 && !toast.hidden && !toast.matches(":hover, :focus-within")) run()
+      }
+      save.addEventListener("click", () => {
+        clearTimeout(timer)
+        toast.querySelector("span").textContent = "The berth is saved."
+        toast.hidden = false
+        left = stay
+        run()
+      })
+      toast.querySelector("button").addEventListener("click", leave)
+      toast.addEventListener("pointerenter", hold)
+      toast.addEventListener("focusin", hold)
+      toast.addEventListener("pointerleave", release)
+      toast.addEventListener("focusout", release)
+    </script>
+  </body>
+</html>

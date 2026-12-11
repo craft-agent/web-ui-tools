@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>tab indicator</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .days {
+        display: flex;
+        position: relative;
+        gap: 0.5rem;
+        margin-top: 1.5rem;
+        border-bottom: 1px solid #c8c8c8;
+      }
+      .days a {
+        padding: 0.5rem 0.75rem;
+        color: inherit;
+        text-decoration: none;
+      }
+      /*
+       * One line as wide as the row, moved to the current tab and scaled to its share of the row. Where no script
+       * has placed it, its share is none and it shows nothing.
+       */
+      .line {
+        position: absolute;
+        inset: auto 0 -1px;
+        transform-origin: left;
+        translate: var(--offset, 0);
+        scale: var(--share, 0) 1;
+        background: #17324d;
+        height: 2px;
+      }
+      .line.placed {
+        transition:
+          translate var(--duration) var(--curve-move),
+          scale var(--duration) var(--curve-move);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .line.placed {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="tab indicator" data-trigger="press" data-moves="translate scale">
+        <nav class="days" aria-label="Ferry times">
+          <a id="tab-today" href="#today" data-read>Today</a>
+          <a id="tab-saturday" href="#saturday" data-control data-read>Saturday</a>
+          <a id="tab-holidays" href="#holidays" data-read>Sundays and holidays</a>
+          <span class="line" data-watch></span>
+        </nav>
+        <div id="today" data-read><p>Today the ferry leaves at six, at nine and at noon.</p></div>
+        <div id="saturday" data-read><p>On Saturday it leaves every hour from seven until dusk.</p></div>
+        <div id="holidays" data-read><p>On Sundays and holidays there are four crossings.</p></div>
+      </section>
+    </main>
+    <script>
+      const row = document.querySelector(".days")
+      const tabs = [...row.querySelectorAll("a")]
+      const line = row.querySelector(".line")
+      const panelOf = (tab) => document.getElementById(tab.hash.slice(1))
+      let current = tabs[0]
+
+      const place = () => {
+        line.style.setProperty("--offset", `${current.offsetLeft}px`)
+        line.style.setProperty("--share", current.offsetWidth / row.clientWidth)
+      }
+      const select = (tab) => {
+        current = tab
+        for (const other of tabs) {
+          const selected = other === tab
+          other.setAttribute("aria-selected", selected)
+          other.tabIndex = selected ? 0 : -1
+          panelOf(other).hidden = !selected
+        }
+        place()
+      }
+
+      /* Without this script the row is a list of links to three parts of the page. With it, they are tabs. */
+      row.setAttribute("role", "tablist")
+      for (const tab of tabs) {
+        const panel = panelOf(tab)
+        tab.setAttribute("role", "tab")
+        tab.setAttribute("aria-controls", panel.id)
+        panel.setAttribute("role", "tabpanel")
+        panel.setAttribute("aria-labelledby", tab.id)
+        panel.tabIndex = 0
+        tab.addEventListener("click", (event) => {
+          event.preventDefault()
+          select(tab)
+        })
+      }
+      /* The arrow keys move the focus along the row, and the tab that has it is the current one. */
+      row.addEventListener("keydown", (event) => {
+        const at = tabs.indexOf(event.target)
+        const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tabs.length - 1, " ": at }[event.key]
+        if (at === -1 || to === undefined) return
+        event.preventDefault()
+        const tab = tabs[(to + tabs.length) % tabs.length]
+        tab.focus()
+        select(tab)
+      })
+
+      select(current)
+      /* The first placing is no move: the line takes its transition once it has a place. */
+      line.getBoundingClientRect()
+      line.classList.add("placed")
+      new ResizeObserver(place).observe(row)
+    </script>
+  </body>
+</html>

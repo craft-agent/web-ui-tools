@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>heart like</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .like {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        border: 1px solid #c8c8c8;
+        border-radius: 999px;
+        background: #fff;
+        padding: 0.5rem 1rem;
+        color: inherit;
+        font: inherit;
+      }
+      .heart {
+        --past: 1.3;
+        fill: transparent;
+        stroke: currentColor;
+        stroke-linejoin: round;
+        stroke-width: 2;
+        width: 1.25rem;
+        height: 1.25rem;
+        overflow: visible;
+        transition:
+          fill var(--duration-short) var(--curve),
+          stroke var(--duration-short) var(--curve);
+      }
+      .like[aria-pressed="true"] .heart {
+        fill: #c0264b;
+        stroke: #c0264b;
+      }
+      /* From its size, past it, and back to it. */
+      @keyframes swell {
+        50% {
+          scale: var(--past);
+        }
+      }
+      .like.now .heart {
+        animation: swell var(--duration) var(--curve);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .heart {
+          transition: none;
+        }
+        .like.now .heart {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="heart like" data-trigger="press" data-moves="scale fill">
+        <p data-read>The Heron: four berths, moored at the east quay.</p>
+        <p>
+          <button type="button" class="like" aria-pressed="false" data-control data-read>
+            <svg class="heart" viewBox="0 0 24 24" aria-hidden="true" data-watch>
+              <path d="M12 20.5 4.2 12.7a5 5 0 0 1 7.1-7.1l.7.7.7-.7a5 5 0 0 1 7.1 7.1z" />
+            </svg>
+            Like
+          </button>
+        </p>
+      </section>
+    </main>
+    <script>
+      const like = document.querySelector(".like")
+      like.addEventListener("click", () => {
+        const on = like.getAttribute("aria-pressed") !== "true"
+        like.setAttribute("aria-pressed", on)
+        /* The class carries the keyframes: taken off and given again, it starts them again. A heart that was liked
+           before the page came has no such class, and does not swell on load. */
+        like.classList.toggle("now", on)
+      })
+    </script>
+  </body>
+</html>

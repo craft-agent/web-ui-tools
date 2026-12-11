@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>text fill on scroll</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .fill {
+        --faint: 0.2;
+        --full-by: 40%;
+        font-size: 1.75rem;
+      }
+      @keyframes fill {
+        from {
+          opacity: var(--faint);
+        }
+      }
+      @supports (animation-timeline: view()) {
+        @media (prefers-reduced-motion: no-preference) {
+          /* The view is taken from the line the paragraph is full by, down to its lower edge. */
+          .fill {
+            view-timeline: --paragraph block;
+            view-timeline-inset: var(--full-by) 0%;
+          }
+          /* Each word has its share of the stretch over which the whole paragraph is in that view. */
+          .fill span {
+            animation: fill linear both;
+            animation-timeline: --paragraph;
+            animation-range: contain calc(100% * var(--place) / var(--count)) contain
+              calc(100% * (var(--place) + 1) / var(--count));
+          }
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="filler"><p>Scroll down.</p></div>
+      <section data-entry="text fill on scroll" data-trigger="progress" data-moves="opacity">
+        <p class="fill" data-watch>The nets are mended on the quay while the tide is out and the boats lie dry.</p>
+      </section>
+      <div class="filler"></div>
+    </main>
+    <script>
+      if (CSS.supports("animation-timeline: view()"))
+        for (const paragraph of document.querySelectorAll(".fill")) {
+          const words = paragraph.textContent.trim().split(/\s+/)
+          paragraph.style.setProperty("--count", words.length)
+          /* The words stay inline, with the spaces between them, so the paragraph wraps and reads as it did. */
+          paragraph.replaceChildren(
+            ...words.flatMap((word, place) => {
+              const piece = document.createElement("span")
+              piece.style.setProperty("--place", place)
+              piece.dataset.watch = ""
+              piece.textContent = word
+              return place === 0 ? [piece] : [" ", piece]
+            }),
+          )
+        }
+    </script>
+  </body>
+</html>

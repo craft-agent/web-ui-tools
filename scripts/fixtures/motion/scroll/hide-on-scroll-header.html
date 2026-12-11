@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>hide-on-scroll header</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .bar {
+        position: fixed;
+        inset: 0 0 auto;
+        border-bottom: 1px solid #c8c8c8;
+        background: #fff;
+        padding: 1rem 1.5rem;
+        transition: translate var(--duration) var(--curve-move);
+      }
+      .bar.away {
+        translate: 0 -100%;
+      }
+      .bar:focus-within {
+        translate: none;
+      }
+      .page {
+        padding-top: 5rem;
+      }
+      .page p {
+        margin-block: 0 60vh;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .bar.away {
+          translate: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <section data-entry="hide-on-scroll header" data-trigger="progress" data-moves="translate" data-frame="viewport">
+      <header class="bar" data-watch><a href="#timetable" data-read>Timetable</a></header>
+      <main class="page" data-read>
+        <p id="timetable">The first ferry leaves at six.</p>
+        <p>The last one returns at ten.</p>
+        <p>On Sundays there are four crossings.</p>
+        <p>Tickets are sold on board.</p>
+      </main>
+    </section>
+    <script>
+      const bar = document.querySelector(".bar")
+      /* The least change of position that counts as a scroll in one direction. */
+      const tolerance = 8
+      let last = scrollY
+      addEventListener(
+        "scroll",
+        () => {
+          const now = scrollY
+          if (Math.abs(now - last) < tolerance) return
+          bar.classList.toggle("away", now > last && now > bar.offsetHeight)
+          last = now
+        },
+        { passive: true },
+      )
+    </script>
+  </body>
+</html>

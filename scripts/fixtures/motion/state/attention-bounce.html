@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>attention bounce</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .inbox {
+        --hop: -0.5rem;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin-block: 1.5rem 1rem;
+        border: 1px solid #17324d;
+        border-radius: 8px;
+        padding: 0.5rem 1rem;
+        color: #17324d;
+        text-decoration: none;
+      }
+      .inbox.new {
+        background: #fff3c9;
+      }
+      .inbox .badge {
+        border-radius: 999px;
+        background: #b3261e;
+        padding-inline: 0.5rem;
+        color: #fff;
+      }
+      @keyframes hop {
+        50% {
+          translate: 0 var(--hop);
+        }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .inbox.new {
+          animation: hop var(--duration) var(--curve-move) 2;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="attention bounce" data-trigger="press" data-moves="translate">
+        <h1 data-read>Harbor office</h1>
+        <button type="button" data-control data-read>A message arrives</button>
+        <div>
+          <a class="inbox" href="#messages" data-watch data-read>Messages <span class="badge" hidden></span></a>
+        </div>
+        <p role="status"></p>
+        <p id="messages" data-read>The harbor master answers before noon.</p>
+      </section>
+    </main>
+    <script>
+      const inbox = document.querySelector(".inbox")
+      const badge = inbox.querySelector(".badge")
+      const said = document.querySelector("[role=status]")
+      let unread = 0
+      document.querySelector("button").addEventListener("click", () => {
+        unread += 1
+        badge.textContent = `${unread} new`
+        badge.hidden = false
+        said.textContent = unread === 1 ? "A new message has come." : `${unread} new messages have come.`
+        inbox.classList.remove("new")
+        void inbox.offsetWidth
+        inbox.classList.add("new")
+      })
+    </script>
+  </body>
+</html>

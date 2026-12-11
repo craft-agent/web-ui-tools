@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>tooltip</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .hint {
+        display: inline-block;
+        position: relative;
+      }
+      /* The label hangs under its control, out of sight and out of reach, a little nearer to it than it will be. */
+      .tip {
+        --wait: 500ms;
+        --near: 4px;
+        --gap: 0.5rem;
+        position: absolute;
+        inset-block-start: 100%;
+        inset-inline-start: 0;
+        visibility: hidden;
+        opacity: 0;
+        translate: 0 calc(-1 * var(--near));
+        margin-block-start: var(--gap);
+        border-radius: 6px;
+        background: #17324d;
+        padding: 0.25rem 0.5rem;
+        width: max-content;
+        max-width: 16rem;
+        color: #fff;
+        font-size: 0.875rem;
+      }
+      /* The gap between the two is the label's, so that the pointer crosses it without leaving. */
+      .tip::before {
+        position: absolute;
+        inset-inline: 0;
+        inset-block-end: 100%;
+        block-size: var(--gap);
+        content: "";
+      }
+      /*
+       * It shows a moment after the focus comes to the control, or the pointer rests on the control or on the
+       * label. The wait is on the way in alone: with neither, it is gone at once.
+       */
+      .hint:not(.dismissed) :focus-visible + .tip {
+        visibility: visible;
+        opacity: 1;
+        translate: none;
+        transition:
+          opacity var(--duration-short) var(--curve) var(--wait),
+          translate var(--duration-short) var(--curve) var(--wait),
+          visibility 0s var(--wait);
+      }
+      @media (hover: hover) {
+        .hint:not(.dismissed):hover .tip {
+          visibility: visible;
+          opacity: 1;
+          translate: none;
+          transition:
+            opacity var(--duration-short) var(--curve) var(--wait),
+            translate var(--duration-short) var(--curve) var(--wait),
+            visibility 0s var(--wait);
+        }
+      }
+      /* It comes from nowhere: the fade alone. */
+      @media (prefers-reduced-motion: reduce) {
+        .tip {
+          translate: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="tooltip" data-trigger="hover" data-moves="opacity translate">
+        <h1 data-read>Pier two</h1>
+        <p data-read>The ferry waits on the far side until it is called.</p>
+        <span class="hint">
+          <button type="button" aria-describedby="bell-tip" data-control data-read>Ring the bell</button>
+          <span class="tip" id="bell-tip" role="tooltip" data-watch>The ferry is here ten minutes after the bell.</span>
+        </span>
+      </section>
+    </main>
+    <script>
+      const hint = document.querySelector(".hint")
+      /* Escape sends the label away while the pointer and the focus stay where they are. */
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && hint.matches(":hover, :focus-within")) hint.classList.add("dismissed")
+      })
+      /* It may show again once both have left. */
+      hint.addEventListener("pointerleave", () => {
+        if (!hint.contains(document.activeElement)) hint.classList.remove("dismissed")
+      })
+      hint.addEventListener("focusout", () => {
+        if (!hint.matches(":hover")) hint.classList.remove("dismissed")
+      })
+    </script>
+  </body>
+</html>

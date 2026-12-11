@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>copy feedback</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .copy {
+        display: inline-grid;
+        padding: 0.5rem 1rem;
+        font: inherit;
+      }
+      .copy span {
+        grid-area: 1 / 1;
+        transition: opacity var(--duration-short) var(--curve-move);
+      }
+      .copy .after,
+      .copy.copied .before {
+        opacity: 0;
+      }
+      .copy.copied .after {
+        opacity: 1;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .copy span {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="copy feedback" data-trigger="press" data-moves="opacity">
+        <h1 data-read>Your berth</h1>
+        <p data-read>Booking reference <code id="reference">HB-2041</code></p>
+        <button type="button" class="copy" data-control data-read>
+          <span class="before" data-watch>Copy the reference</span>
+          <span class="after" data-watch aria-hidden="true">Copied</span>
+        </button>
+        <p role="status"></p>
+      </section>
+    </main>
+    <script>
+      const copy = document.querySelector(".copy")
+      const reference = document.getElementById("reference")
+      const said = document.querySelector("[role=status]")
+      /* How long the button says that it copied, in milliseconds. */
+      const stay = 2000
+      let timer = 0
+      /* Copies by the Clipboard API, and by the older command on a selection where that is refused or missing. */
+      const write = async (source) => {
+        try {
+          await navigator.clipboard.writeText(source.textContent)
+          return true
+        } catch {
+          const selection = getSelection()
+          selection.selectAllChildren(source)
+          const copied = document.execCommand("copy")
+          selection.removeAllRanges()
+          return copied
+        }
+      }
+      copy.addEventListener("click", async () => {
+        if (!(await write(reference))) {
+          said.textContent = "The reference could not be copied. Select it and copy it by hand."
+          return
+        }
+        said.textContent = "The reference is copied."
+        copy.classList.add("copied")
+        clearTimeout(timer)
+        timer = setTimeout(() => {
+          copy.classList.remove("copied")
+          said.textContent = ""
+        }, stay)
+      })
+    </script>
+  </body>
+</html>

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>shrinking header</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      .bar {
+        position: fixed;
+        inset: 0 0 auto;
+        border-bottom: 1px solid #c8c8c8;
+        background: #fff;
+        padding: var(--tall) 1.5rem;
+        transition: padding var(--duration) var(--curve-move);
+        --tall: 2rem;
+        --compact: 0.5rem;
+      }
+      .bar.compact {
+        padding-block: var(--compact);
+      }
+      /* The header's tall height, kept in the flow so that nothing below moves when the header changes. */
+      .spacer {
+        height: 6rem;
+      }
+      .page p {
+        margin-block: 0 60vh;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .bar {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <section data-entry="shrinking header" data-trigger="progress" data-moves="height" data-frame="viewport">
+      <header class="bar" data-watch><strong data-read>Harbor office</strong></header>
+      <div class="spacer"><span class="sentinel"></span></div>
+      <main class="page" data-read>
+        <p>Berths are assigned at the gate.</p>
+        <p>Fuel is sold until six.</p>
+        <p>The crane works on weekdays.</p>
+        <p>Ice is at the north quay.</p>
+      </main>
+    </section>
+    <script>
+      const bar = document.querySelector(".bar")
+      new IntersectionObserver(([entry]) => bar.classList.toggle("compact", !entry.isIntersecting)).observe(
+        document.querySelector(".sentinel"),
+      )
+    </script>
+  </body>
+</html>

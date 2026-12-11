@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>accordion</title>
+    <link rel="stylesheet" href="../demo.css" />
+    <style>
+      details {
+        border-bottom: 1px solid #c8c8c8;
+      }
+      summary {
+        cursor: pointer;
+        padding-block: 0.75rem;
+        font-weight: 600;
+      }
+      details p {
+        margin: 0;
+        padding-bottom: 1rem;
+      }
+      /* The panel clips what does not fit it yet, and stays to be seen until it has closed. */
+      details::details-content {
+        overflow: clip;
+      }
+      /* Where a height can go to auto, the panel's height does. */
+      @supports (interpolate-size: allow-keywords) {
+        :root {
+          interpolate-size: allow-keywords;
+        }
+        details::details-content {
+          height: 0;
+          transition:
+            height var(--duration) var(--curve-move),
+            content-visibility var(--duration) allow-discrete;
+        }
+        details[open]::details-content {
+          height: auto;
+        }
+      }
+      /*
+       * Where it cannot, the panel is a grid whose one row goes from nothing to the whole. The answer may shrink to
+       * nothing, and the panel clips it: between the two ends the row is shorter than the panel.
+       */
+      @supports not (interpolate-size: allow-keywords) {
+        details::details-content {
+          display: grid;
+          grid-template-rows: 0fr;
+          transition:
+            grid-template-rows var(--duration) var(--curve-move),
+            content-visibility var(--duration) allow-discrete;
+        }
+        details[open]::details-content {
+          grid-template-rows: 1fr;
+        }
+        details .answer {
+          min-height: 0;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        details::details-content {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section data-entry="accordion" data-trigger="press" data-moves="height">
+        <h1 data-read>Mooring</h1>
+        <details data-watch>
+          <summary data-control data-read>What a night costs</summary>
+          <div class="answer">
+            <p>A berth costs twelve crowns a night for a boat under nine metres, and eighteen for a longer one.</p>
+          </div>
+        </details>
+        <details>
+          <summary data-read>Where to pay</summary>
+          <div class="answer">
+            <p>Pay at the harbor office before noon, or leave the fee in the box by its door.</p>
+          </div>
+        </details>
+        <details>
+          <summary data-read>Water and power</summary>
+          <div class="answer"><p>There is a tap at every second berth, and a socket at each.</p></div>
+        </details>
+      </section>
+    </main>
+  </body>
+</html>
