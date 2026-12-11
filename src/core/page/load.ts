@@ -2,11 +2,12 @@ import { constants } from "node:fs"
 import { access, stat } from "node:fs/promises"
 import { join } from "node:path"
 import { engineInstallCommand } from "../engine/command"
+import { NO_BROWSER_SANDBOX_OPTION } from "../engine/sandbox"
 import { enginePaths, readEngineState, type EngineState } from "../engine/state"
 import { ToolError } from "../errors"
 import { exitFailure, run } from "../runner"
 import { withScratch } from "../scratch"
-import type { ToolContext } from "../tool"
+import type { ToolContext, ToolOptions } from "../tool"
 import { hostRuleOf, type HostRule } from "./hosts"
 import {
   DRIVER_PROTOCOL,
@@ -107,8 +108,14 @@ function driverLoadOf(load: PageLoad): DriverLoad {
   }
 }
 
+/** Whether the browser starts in its sandbox: it does unless the `no_browser_sandbox` option is true. */
+function sandboxOf(options: ToolOptions | undefined): boolean {
+  return options?.[NO_BROWSER_SANDBOX_OPTION] !== true
+}
+
 function driverRequestOf(
   rule: HostRule,
+  sandbox: boolean,
   request: PagesRequest,
   dirs: Directories,
   sources: Record<string, string>,
@@ -120,6 +127,7 @@ function driverRequestOf(
     hosts: [...rule.entries],
     page_timeout_ms: request.pageTimeoutMs ?? PAGE_READY_MS,
     deadline_ms: request.budgetMs ?? CALL_BUDGET_MS,
+    sandbox,
     ...(Object.keys(sources).length > 0 && { sources }),
     loads: request.loads.map(driverLoadOf),
   }
@@ -145,7 +153,7 @@ export function checkPagesRequest(ctx: ToolContext, request: PagesRequest): void
   const rule = hostRuleOf(ctx.options)
   for (const load of request.loads) checkPageUrl(load.url, rule)
   const parsed = driverRequestSchema.safeParse(
-    driverRequestOf(rule, request, PLACEHOLDER_DIRS, placeholderSources(request.sources)),
+    driverRequestOf(rule, sandboxOf(ctx.options), request, PLACEHOLDER_DIRS, placeholderSources(request.sources)),
   )
   if (!parsed.success) {
     const [issue] = parsed.error.issues
@@ -239,6 +247,7 @@ export async function loadPages<T>(
   return withScratch(SCRATCH_PREFIX, async (scratchDir) => {
     const driverRequest = driverRequestOf(
       hostRuleOf(ctx.options),
+      sandboxOf(ctx.options),
       request,
       { engineDir: paths.dir, scratchDir },
       sources,

@@ -64,6 +64,7 @@ class OptionFlagsTest(unittest.TestCase):
                 "image_dirs": {"type": "paths", "max": 20},
                 "compare_threshold": {"type": "number", "integer": True, "min": 0, "max": 255},
                 "page_hosts": {"type": "list", "max": 50},
+                "no_browser_sandbox": "boolean",
                 "viewports": {"type": "list", "max": 4},
                 "color_schemes": {"type": "list", "max": 2},
                 "tesseract_path": {"type": "paths", "max": 1},

@@ -29,6 +29,8 @@ export const PROJECT = {
     image_dirs: { type: "paths", max: MAX_IMAGE_DIRS },
     compare_threshold: { type: "number", integer: true, min: 0, max: MAX_THRESHOLD },
     page_hosts: { type: "list", max: MAX_PAGE_HOSTS },
+    /** Starts the browser without Chromium's sandbox, for a system that cannot give it one; unset, the sandbox is on. */
+    no_browser_sandbox: "boolean",
     viewports: { type: "list", max: MAX_VIEWPORTS },
     color_schemes: { type: "list", max: MAX_COLOR_SCHEMES },
     tesseract_path: { type: "paths", max: 1 },

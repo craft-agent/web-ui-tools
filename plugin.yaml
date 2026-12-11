@@ -47,6 +47,9 @@ config_schema:
   page_hosts:
     type: list
     description: "The hosts a call may load, at most 50: host names, *. patterns, addresses and address ranges. Replaces the default, the local machine."
+  no_browser_sandbox:
+    type: bool
+    description: "Starts the browser without Chromium's sandbox, only for a system that cannot give it one, such as root in a container; default off, so a start that cannot set up the sandbox fails and says why."
   viewports:
     type: list
     description: "The viewports a page is loaded at when a call names none, at most 4, each <width>x<height> with -touch after it for a touch device."

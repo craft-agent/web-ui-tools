@@ -27,6 +27,7 @@ export function driverRequest(overrides: Partial<DriverRequest> = {}): DriverReq
     hosts: ["localhost"],
     page_timeout_ms: 30_000,
     deadline_ms: 600_000,
+    sandbox: true,
     loads: [driverLoad()],
     ...overrides,
   }

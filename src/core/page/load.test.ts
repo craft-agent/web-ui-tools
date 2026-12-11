@@ -3,6 +3,7 @@ import { readdir, rm, stat, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { removeTempDirs } from "../engine/engine.testing"
 import { LIBRARY_NAME } from "../engine/pin"
+import { NO_BROWSER_SANDBOX_OPTION } from "../engine/sandbox"
 import { enginePaths } from "../engine/state"
 import { DEFAULT_PAGE_HOSTS, PAGE_HOSTS_OPTION } from "./hosts"
 import {
@@ -76,6 +77,7 @@ describe("loadPages with a ready engine", () => {
       hosts: [...DEFAULT_PAGE_HOSTS],
       page_timeout_ms: 12_000,
       deadline_ms: 90_000,
+      sandbox: true,
       loads: [
         {
           id: "phone",
@@ -121,6 +123,18 @@ describe("loadPages with a ready engine", () => {
     await host.reply(replyFor(request))
     await loadPages(ctx, request, () => undefined)
     expect((await host.request()).hosts).toEqual(hosts)
+  })
+
+  test.each([
+    [undefined, true],
+    [false, true],
+    [true, false],
+  ])("with the no_browser_sandbox option %p asks the driver for sandbox %p", async (option, sandbox) => {
+    const { ctx, host } = await loaderSetup(option === undefined ? {} : { [NO_BROWSER_SANDBOX_OPTION]: option })
+    const request = pagesRequest()
+    await host.reply(replyFor(request))
+    await loadPages(ctx, request, () => undefined)
+    expect((await host.request()).sandbox).toBe(sandbox)
   })
 
   test("runs the driver in the scratch directory with a small environment of its own", async () => {

@@ -100,6 +100,7 @@ export const driverRequestSchema = z
     hosts: z.array(z.string()).min(1).max(MAX_PAGE_HOSTS),
     page_timeout_ms: z.int().min(PAGE_TIMEOUT_MS.min).max(PAGE_TIMEOUT_MS.max),
     deadline_ms: z.int().min(DEADLINE_MS.min).max(DEADLINE_MS.max),
+    sandbox: z.boolean(),
     sources: z
       .record(sourceName, z.string().min(1).max(MAX_SOURCE_UNITS))
       .refine((sources) => Object.keys(sources).length <= MAX_SOURCES, { message: `At most ${MAX_SOURCES} sources.` })

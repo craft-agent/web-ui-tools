@@ -41,7 +41,7 @@ export async function runDriver(request: DriverRequest, deps: Partial<DriverDeps
   const proxy = await used.startProxy(rule)
   let started: Browser | undefined
   try {
-    const browser = await launchBrowser(used.loadLibrary(request.engine_dir), proxy.port)
+    const browser = await launchBrowser(used.loadLibrary(request.engine_dir), proxy.port, request.sandbox)
     started = browser
     const env: LoadEnv = {
       browser,
