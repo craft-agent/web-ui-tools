@@ -28,6 +28,22 @@ it found, and exits 0 only when the engine is ready. When an update of the
 package moves the pin, it says so, and `engine install` brings the engine up
 to it.
 
+For a ready engine it also prints where the engine is, where the browser's
+executable is, and the Node the driver runs under:
+
+```text
+engine: ready (playwright-core 1.65.2, Chromium headless shell 159.0.8154.6, axe-core 4.14.1)
+directory: <state root>/engine
+browser: <state root>/engine/browsers/chromium_headless_shell-1255/chrome-headless-shell-mac-arm64/chrome-headless-shell
+node: /path/to/node
+```
+
+The `browser:` line is the absolute path of the browser's executable, whose
+directory is named for the platform. A script of a person's own can read the
+path from this line and start that browser without knowing how the directory
+is laid out. When the build holds no executable, the line reads
+`browser: not found`.
+
 ## What `engine install` needs
 
 - [Node.js](https://nodejs.org/) 24 or later, with `npm` on `PATH`. The

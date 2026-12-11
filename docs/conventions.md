@@ -1399,11 +1399,11 @@ Limits:
   a Node of its own, so a `node` looked for on `PATH` at each call would be a
   different program by harness, or none.
 - **`engine status` reads files and runs nothing.** It says `ready` with the
-  versions, `missing`, or `mismatch` with what it found: another release's
-  engine, rules of another version or none, a browser or a Node that is gone,
-  an install made on another platform. An engine an earlier release installed
-  without the rules is a mismatch, and `engine install` brings it up to the
-  pin.
+  versions and where the browser's executable is, `missing`, or `mismatch`
+  with what it found: another release's engine, rules of another version or
+  none, a browser or a Node that is gone, an install made on another platform.
+  An engine an earlier release installed without the rules is a mismatch, and
+  `engine install` brings it up to the pin.
 - **No engine, no failed check.** Without the browser, or with one that does
   not match the pin, `webui_page_read` returns its report with every check
   `not_run`, the reason, and the command that installs the browser. A check
