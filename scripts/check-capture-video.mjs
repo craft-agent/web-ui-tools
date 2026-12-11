@@ -4,7 +4,8 @@
  * programs are found on PATH, never installed, and run without a shell.
  */
 import { execFile } from "node:child_process"
-import { mkdir, writeFile } from "node:fs/promises"
+import { createHash } from "node:crypto"
+import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { basename, delimiter, dirname, join, resolve } from "node:path"
 import { promisify } from "node:util"
 import { parseFramehash } from "./check-capture-ledger.mjs"
@@ -66,6 +67,11 @@ const TO_NOTHING = ["-f", "null", "-"]
 
 const execFileAsync = promisify(execFile)
 
+/** The name of the file of a part's frame, by its number from 0. */
+function frameFile(number) {
+  return `${String(number).padStart(FRAME_DIGITS, "0")}.png`
+}
+
 /** The first line of a text that is not empty, or nothing. */
 function firstLine(text) {
   return String(text ?? "")
@@ -107,21 +113,31 @@ export function findPrograms(env = process.env) {
  * Writes the two parts of a file under a directory, each as a directory of numbered PNG files: `still`, the first
  * frame of the take held for 15 frames, which is what a title or a hold is, and `body`, one file for each frame of
  * the take, `frames[picks[k]].bytes`. It gives the parts in the order they are joined, each
- * `{ name, directory, frames }`, `frames` being how many it holds.
+ * `{ name, directory, frames, picks }`: `frames` is how many files it holds, and `picks` the frame each file is.
  */
 export async function writeParts(directory, frames, picks) {
   if (picks.length === 0) throw new Error("the take has no frame to make a part of")
-  const images = (pick) => frames[pick].bytes
-  const parts = { still: Array.from({ length: STILL_FRAMES }, () => images(picks[0])), body: picks.map(images) }
+  const parts = { still: Array.from({ length: STILL_FRAMES }, () => picks[0]), body: picks }
   const written = []
   for (const [name, held] of Object.entries(parts)) {
     const part = join(directory, name)
     await mkdir(part, { recursive: true })
-    for (const [number, bytes] of held.entries())
-      await writeFile(join(part, `${String(number).padStart(FRAME_DIGITS, "0")}.png`), bytes)
-    written.push({ name, directory: part, frames: held.length })
+    for (const [number, pick] of held.entries()) await writeFile(join(part, frameFile(number)), frames[pick].bytes)
+    written.push({ name, directory: part, frames: held.length, picks: held })
   }
   return written
+}
+
+/** The SHA-256 of each numbered file of a part as it is on the disk, in order, in hex. */
+export async function writtenHashes(part) {
+  const hashes = []
+  for (let number = 0; number < part.frames; number += 1)
+    hashes.push(
+      createHash("sha256")
+        .update(await readFile(join(part.directory, frameFile(number))))
+        .digest("hex"),
+    )
+  return hashes
 }
 
 /**

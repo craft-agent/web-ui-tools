@@ -51,6 +51,7 @@ import {
   joinParts,
   probe,
   writeParts,
+  writtenHashes,
 } from "./check-capture-video.mjs"
 import {
   CLI_FILE,
@@ -108,10 +109,11 @@ const FEWEST_POSITIONS = 3
 const NOT_LAZY = "the fixture no longer shows lazy loading"
 /**
  * The longest the frames may stay away after an input, in seconds. In the pinned build the capturer shows no change
- * of a small part of the page for about a quarter of a second after a change of the whole view has ended: 15
- * intervals of the browser, about 267 ms, after a swipe of the whole view, and none after a swipe of the cards or a
- * wheel event. The bar of the fixture never rests, so that wait shows here. A build that makes it longer than this
- * limit fails the check, and what the capture skill says of it is to be measured again.
+ * elsewhere on the page for about a quarter of a second after a movement that lasted a second has ended: 16
+ * intervals of the browser, 266.7 ms. A swipe of the whole view lasts about that long at this scale and is mostly
+ * followed by the wait; a movement that is over sooner, such as a wheel event, is not. The bar of the fixture never
+ * rests, so that wait shows here. A build that makes it longer than this limit fails the check, and what the
+ * capture skill says of it is to be measured again.
  */
 const RESUME_LIMIT = 0.3
 /** What the page may ask its server with. */
@@ -123,6 +125,8 @@ const ENCODE = "the encode, the join and the decoded frames"
  * join encoded nothing again is what the frames of the file against its parts' show.
  */
 const MADE = "the take is encoded and its parts are joined"
+/** The check that the files handed to ffmpeg are the frames of the ledger, in the order of the timeline. */
+const WRITTEN = "the numbered frames are those the timeline names"
 /** The checks that read the file, in order: its frames against its parts', what ffprobe tells of it, a decode of all of it. */
 const READS = {
   identity: "the file decodes to the frames of its parts",
@@ -261,7 +265,7 @@ async function judged(what, judge) {
  * again. Where one of the two programs is not on PATH, this part does not run. The file is made in a directory of
  * its own, which is removed again, or in `kept`, which is left for a person to look at.
  */
-async function encode(frames, picks, kept) {
+async function encode(frames, hashes, picks, kept) {
   const programs = findPrograms()
   const missing = Object.keys(programs).find((name) => programs[name] === undefined)
   if (missing !== undefined) return skipped(ENCODE, `${missing} is not on PATH`)
@@ -281,10 +285,19 @@ async function encode(frames, picks, kept) {
       await joinParts(ffmpeg, files, file)
     } catch (error) {
       held(MADE, false, error.message.split("\n")[0])
-      for (const what of Object.values(READS)) skipped(what, "the file was not made")
+      for (const what of [WRITTEN, ...Object.values(READS)]) skipped(what, "the file was not made")
       return
     }
     const [still, body] = parts
+    await judged(WRITTEN, async () => {
+      const strayed = []
+      for (const part of parts) {
+        const written = await writtenHashes(part)
+        const at = written.findIndex((hash, number) => hash !== hashes[part.picks[number]])
+        if (at !== -1) strayed.push(`file ${at} of ${part.name} is not frame ${part.picks[at]} of the ledger`)
+      }
+      return { passed: strayed.length === 0, detail: strayed.join("; ") }
+    })
     held(`${MADE} (still of ${count(still.frames, "frame")}, body of ${body.frames})`, true)
     await judged(READS.identity, async () => {
       const hashed = []
@@ -365,7 +378,13 @@ async function take(client, page, before, origin, kept) {
   if (!share.passed) return skipped(ENCODE, "the rate of the take is no whole share of the browser's own")
   // The file shows the grid the cadence was held on, whatever that verdict was: which frame a slot shows does not
   // depend on the windows, which only say where a frame was owed.
-  await encode(received, timelineOf(gridOf(frames, period).slots, share.step, []).picks, kept)
+  const { picks } = timelineOf(gridOf(frames, period).slots, share.step, [])
+  await encode(
+    received,
+    frames.map(({ hash }) => hash),
+    picks,
+    kept,
+  )
 }
 
 const argv = process.argv.slice(2)
