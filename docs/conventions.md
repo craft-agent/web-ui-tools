@@ -632,6 +632,25 @@ and every entry point checks them the same way.
   a verdict is earned: in one a demo of every trigger passes, and in the
   other each demo fails for one reason. Without the engine it says it did not
   run, and exits 2. The workflow that installs the engine runs it too.
+- **One check records a page in the real browser, outside `pnpm test`.**
+  `pnpm run check:capture` records a page of the repository with scroll
+  snapping on two axes, as a script of a person's own would: it starts the
+  engine's browser as a process of its own on a fresh profile, speaks the
+  DevTools protocol to it, and moves the page by the browser's own input
+  alone. It uses neither the loader nor the engine's library, since such a
+  script has neither, and the page is the repository's, served by the check
+  to a browser that reaches nothing else. It holds the take to what a script
+  can tell: every frame has the size asked for, a frame comes in every slot
+  while an input moves the page, each input ends on a position measured on
+  the page, the inputs are those of the plan, the page is afterwards as it
+  was, and the browser asked for nothing but the page. One more verdict
+  holds a limit of the pinned build in view: how long the frames stay away
+  after an input, though the page still changes. Where ffmpeg and ffprobe
+  are on `PATH` it encodes the take, joins it to a second part without
+  encoding again, and holds the file's decoded frames to those of its parts;
+  where they are not, it says that part did not run. Without the engine the
+  whole check says it did not run, and exits 2. The workflow that installs
+  the engine runs it on both systems, and installs ffmpeg on one.
 - **One check runs the real OCR programs, outside `pnpm test`.**
   `pnpm run check:image` calls the image tool through the built command line
   on images made for it: the measures, which need no program, and then the
