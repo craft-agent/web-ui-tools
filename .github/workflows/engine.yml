@@ -23,6 +23,7 @@ on:
       - scripts/check-*.mjs
       - "!scripts/check-image.mjs"
       - scripts/fixtures/motion/**
+      - scripts/fixtures/capture/**
       - skills/webui-motion/**
       - .github/workflows/engine.yml
   pull_request:
@@ -43,6 +44,7 @@ on:
       - scripts/check-*.mjs
       - "!scripts/check-image.mjs"
       - scripts/fixtures/motion/**
+      - scripts/fixtures/capture/**
       - skills/webui-motion/**
       - .github/workflows/engine.yml
   workflow_dispatch:
@@ -97,3 +99,17 @@ jobs:
       # reduced motion, and that its content is there with scripts off.
       - name: Run the demos of the motion skill
         run: node scripts/check-motion.mjs --state-dir "$RUNNER_TEMP/state"
+      # A page with scroll snapping is recorded as a person's own script would
+      # record it, and the take is held to what a script can tell: the size of
+      # its frames, their cadence, where each input left the page, and that the
+      # page is as it was. No runner's image has ffmpeg, and the check installs
+      # nothing: Linux is given it here, so the encode, the join and the
+      # decoded frames are shown on one system, and on the other that part is
+      # reported as not run.
+      - name: Install ffmpeg
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends ffmpeg
+      # The check starts the browser itself. On Linux it starts it without the
+      # browser's sandbox, as the library starts it for the checks above.
+      - name: Record a page with scroll snapping
+        run: node scripts/check-capture.mjs --state-dir "$RUNNER_TEMP/state" ${{ runner.os == 'Linux' && '--no-sandbox' || '' }}
