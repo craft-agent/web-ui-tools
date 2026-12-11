@@ -26,11 +26,13 @@ file shows.
   settled before the encode, where the cadence is held.
 - **The count goes into the report**: how many frames of the file have a
   frame of their own, how many show an earlier one, and why. A run of
-  repeated frames is the capturer's wait when it begins within 0.1 s of an
+  repeated frames is the capturer's wait when it begins within 0.2 s of an
   input's last change seen, lasts 0.2 s or more, and something on the page
   kept moving. Any other run is a still. A run begins at the time of the
-  slot of its first repeated frame, and "within 0.1 s" is from 0 to 0.1 s
-  after the last change seen.
+  slot of its first repeated frame, and "within 0.2 s" is from 0 to 0.2 s
+  after the input's last change seen. It is 0.2 s and no less because the
+  slot a run of repeats begins on can fall a stride after the first empty
+  one, and a change is seen up to a read late.
 - **A frame is written as it came.** Each frame of the timeline becomes a
   numbered file, `frames/00000.png` and on, with the bytes the browser
   sent. Nothing is decoded or drawn again on the way.
@@ -55,7 +57,9 @@ part it is reported as not made.
 
 The rate, the size, the codec with its profile, and whether there is audio
 are the request's. This is one worked example, the one the package's check
-runs: H.264 at 30 frames a second, with no audio.
+runs: H.264 at 30 frames a second, with no audio. Where a request names
+only the codec, the example's settings are the default, and the report
+says that every frame is then a key frame, which makes a large file.
 
 ```sh
 ffmpeg \
@@ -99,6 +103,8 @@ What the builds did:
 - **Measured** (ffmpeg 8.1.2, macOS): ffprobe reads the file of this
   example as H.264 High, 1080x1920, 30 frames a second, BT.709 in all
   three of its marks over the limited range, and every frame a key frame.
+- **Measured** (ffmpeg 8, macOS): with these settings, 22.8 s at
+  1080x1920 and 30 frames a second came to 33.4 MB.
 
 ## Joining parts without encoding again
 

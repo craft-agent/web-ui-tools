@@ -127,11 +127,11 @@ size alone. The check starts the browser with
 `Emulation.setDeviceMetricsOverride` with the `width` and the `height` of
 the layout, `deviceScaleFactor: 0`, which sets no scale, and `mobile: true`.
 
-**How to prove it.** Read the size from the header of one screenshot and of
-every frame of the take, with nothing decoded. A PNG begins with a
-signature of eight bytes, and its first chunk, `IHDR`, holds the width at
-byte 16 and the height at byte 20, each as four bytes with the most
-significant first. One frame of another size fails the take.
+**How to prove it.** Read the size from the header of one screenshot, taken
+in the short trial, and of every frame of each take, with nothing decoded.
+A PNG begins with a signature of eight bytes, and its first chunk, `IHDR`,
+holds the width at byte 16 and the height at byte 20, each as four bytes
+with the most significant first. One frame of another size fails the take.
 
 ## The browser's own input
 
@@ -187,7 +187,8 @@ significant first. One frame of another size fails the take.
   the read, and round nothing.
 - **Cut each to the range the scroller can scroll**: from 0 to the length
   of its content less the length of its box. The page rests on nothing
-  outside that range.
+  outside that range. A position before 0 becomes 0 and one past the end
+  becomes the end: clamped, never dropped.
   - **Measured** (Chromium 159 headless shell, macOS): in the page of the
     check the first card measures 12 pixels before 0 and the last 12 beyond
     the range, and the strip rests at 0 and at the end of its range.
@@ -206,11 +207,13 @@ significant first. One frame of another size fails the take.
 - **Read the offset until it stays the same.** It is the offset of the
   input's own scroller. Read it at once after the input's events are
   answered, and ask each next read 30 ms after the answer to the last one.
-  A change is seen when the read that shows it is answered. The input has
-  settled after 400 ms with no change, and the reading gives up after
-  10 s. Keep two moments: when the last change was seen, and when the read
-  before that one was asked. The page is known to have still moved after
-  that earlier read.
+  The first read is compared with the offset read just before the input's
+  first event. A change is seen when the read that shows it is answered.
+  The input has settled after 400 ms with no change, counted from the
+  answer of the read that showed the last change, or from when the reading
+  began if none did. The reading gives up after 10 s. Keep two moments:
+  when the last change was seen, and when the read before that one was
+  asked. The page is known to have still moved after that earlier read.
 - **Compare a landing to half a device pixel.** Positions are measured from
   the rectangles as they are, and a page reports its offset rounded: a
   card's position of 515.977 is reported as 516. Half a device pixel is
@@ -219,7 +222,9 @@ significant first. One frame of another size fails the take.
   press. The check reads `document.elementFromPoint` at the first point,
   and looks from there up for an `a`, a `button`, an `input`, a `select`, a
   `textarea`, a `summary` or anything with the role of a button. Where
-  there is one, the gesture starts at another point across the scroller.
+  there is one, the gesture starts at another point across the scroller:
+  the first of 50 %, 35 %, 65 %, 20 % and 80 % across it whose point is
+  not on a control.
 
 **How to prove it.** Write the landing table from the ledger of inputs: for
 each input its kind, its scroller, the offset before and once settled, the
