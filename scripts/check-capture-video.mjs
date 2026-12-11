@@ -64,6 +64,22 @@ const FRAME_HASHES = ["-map", "0:v:0", "-f", "framehash", "-hash", "sha256", "-"
 const PROBE = ["-count_frames", "-show_streams", "-show_format", "-of", "json"]
 /** Decodes a file and writes nothing. */
 const TO_NOTHING = ["-f", "null", "-"]
+/**
+ * The arguments the commands of this module are run with, by what each group is for. The capture skill gives the
+ * same words for making a file and reading it back, and a test holds the two to each other.
+ */
+export const ARGUMENTS = {
+  color: COLOR,
+  codec: CODEC,
+  keyFrames: KEY_FRAMES,
+  timeBase: TIME_BASE,
+  noAudio: NO_AUDIO,
+  concat: CONCAT,
+  copy: COPY,
+  frameHashes: FRAME_HASHES,
+  probe: PROBE,
+  toNothing: TO_NOTHING,
+}
 
 const execFileAsync = promisify(execFile)
 
