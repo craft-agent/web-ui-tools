@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>A week on the coast path</title>
+    <!--
+      This page is a fixture for a recorder, not a demo of a build. It holds no script. Its bar never rests, so that
+      a recorder owes a frame in every slot of a take, and for that reason it does not answer to
+      prefers-reduced-motion. A page for readers would.
+    -->
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      body {
+        font:
+          16px/1.4 Helvetica,
+          Arial,
+          sans-serif;
+        color: #14202e;
+      }
+      h1,
+      h2,
+      p,
+      ul {
+        margin: 0;
+        padding: 0;
+      }
+      main {
+        height: 100%;
+        overflow-y: auto;
+        scroll-snap-type: y mandatory;
+      }
+      section {
+        box-sizing: border-box;
+        height: 100%;
+        padding: 24px;
+        scroll-snap-align: start;
+      }
+      section:nth-of-type(1) {
+        background: #f4ecd8;
+      }
+      section:nth-of-type(2) {
+        background: #d9e8f5;
+      }
+      section:nth-of-type(3) {
+        background: #dcefd9;
+      }
+      section:nth-of-type(4) {
+        background: #f6dcd2;
+      }
+      section:nth-of-type(5) {
+        background: #e6ddf3;
+      }
+      section:nth-of-type(6) {
+        background: #f5efc4;
+      }
+      section:nth-of-type(7) {
+        background: #d3ecea;
+      }
+      section:nth-of-type(8) {
+        background: #e4e4e4;
+      }
+      h1,
+      h2 {
+        font-size: 28px;
+        line-height: 1.2;
+      }
+      h1 + p,
+      h2 + p {
+        margin-top: 12px;
+      }
+      section > img {
+        display: block;
+        margin-top: 24px;
+      }
+      /* The link is at the top edge of the first section, above where any gesture starts. */
+      .elsewhere {
+        margin-bottom: 16px;
+      }
+      .elsewhere a {
+        color: #0b3d91;
+      }
+      /* The strip runs from one edge of the viewport to the other. */
+      #cards {
+        display: flex;
+        gap: 12px;
+        margin: 24px -24px 0;
+        padding: 0 24px;
+        overflow-x: auto;
+        list-style: none;
+        scroll-snap-type: x mandatory;
+      }
+      #cards li {
+        box-sizing: border-box;
+        flex: 0 0 80vw;
+        padding: 16px;
+        border-radius: 12px;
+        background: #fffaf0;
+        scroll-snap-align: center;
+      }
+      #cards img {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      #cards p {
+        margin-top: 8px;
+      }
+      @keyframes pace {
+        from {
+          transform: translateX(0);
+        }
+        to {
+          transform: translateX(48px);
+        }
+      }
+      /* 120 CSS pixels a second: the bar is somewhere else in every frame a browser draws. */
+      .bar {
+        position: fixed;
+        right: 64px;
+        bottom: 12px;
+        width: 16px;
+        height: 6px;
+        background: #c2502e;
+        animation: pace 0.4s linear infinite;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="main">
+      <section>
+        <p class="elsewhere"><a href="./elsewhere.html">The path in winter</a></p>
+        <h1>A week on the coast path</h1>
+        <p>Seven days of walking, and ten places worth a stop along the way.</p>
+        <ul id="cards">
+          <li>
+            <img loading="lazy" width="240" height="160" alt="A sun beside a hill" src="card.svg?card=1" />
+            <p>The harbour wall at low tide.</p>
+          </li>
+          <li>
+            <img loading="lazy" width="240" height="160" alt="A sun beside a hill" src="card.svg?card=2" />
+            <p>The steps cut into the cliff.</p>
+          </li>
+          <li>
+            <img loading="lazy" width="240" height="160" alt="A sun beside a hill" src="card.svg?card=3" />
+            <p>The chapel above the bay.</p>
+          </li>
+          <li>
+            <img loading="lazy" width="240" height="160" alt="A sun beside a hill" src="card.svg?card=4" />
+            <p>The field of standing stones.</p>
+          </li>
+          <li>
+            <img loading="lazy" width="240" height="160" alt="A sun beside a hill" src="card.svg?card=5" />
+            <p>The ferry at the river mouth.</p>
+          </li>
+          <li>
+            <img loading="lazy" width="240" height="160" alt="A sun beside a hill" src="card.svg?card=6" />
+            <p>The lighthouse and its garden.</p>
+          </li>
+          <li>
+            <img loading="lazy" width="240" height="160" alt="A sun beside a hill" src="card.svg?card=7" />
+            <p>The beach where the seals rest.</p>
+          </li>
+          <li>
+            <img loading="lazy" width="240" height="160" alt="A sun beside a hill" src="card.svg?card=8" />
+            <p>The wood that grows to the shore.</p>
+          </li>
+          <li>
+            <img loading="lazy" width="240" height="160" alt="A sun beside a hill" src="card.svg?card=9" />
+            <p>The old signal station.</p>
+          </li>
+          <li>
+            <img loading="lazy" width="240" height="160" alt="A sun beside a hill" src="card.svg?card=10" />
+            <p>The inn at the end of the day.</p>
+          </li>
+        </ul>
+      </section>
+      <section>
+        <h2>Monday: the harbour</h2>
+        <p>The path leaves the town by the fish market and climbs to the first headland before noon.</p>
+      </section>
+      <section>
+        <h2>Tuesday: the cliffs</h2>
+        <p>Nine miles with the sea on the left, and no village until the evening.</p>
+        <img loading="lazy" width="240" height="160" alt="A sun beside a hill" src="card.svg?section=3" />
+      </section>
+      <section>
+        <h2>Wednesday: the river</h2>
+        <p>The ferry runs on the hour. The walk to it follows the salt marsh.</p>
+        <img loading="lazy" width="240" height="160" alt="A sun beside a hill" src="card.svg?section=4" />
+      </section>
+      <section>
+        <h2>Thursday: the dunes</h2>
+        <p>Soft ground all day. The wind comes from the west and brings the sand with it.</p>
+        <img loading="lazy" width="240" height="160" alt="A sun beside a hill" src="card.svg?section=5" />
+      </section>
+      <section>
+        <h2>Friday: the lighthouse</h2>
+        <p>The keeper opens the tower at two. The stairs have one hundred and twelve steps.</p>
+        <img loading="lazy" width="240" height="160" alt="A sun beside a hill" src="card.svg?section=6" />
+      </section>
+      <section>
+        <h2>Saturday: the woods</h2>
+        <p>Oak and holly down to the shore, and the only shade of the week.</p>
+        <img loading="lazy" width="240" height="160" alt="A sun beside a hill" src="card.svg?section=7" />
+      </section>
+      <section>
+        <h2>Sunday: the last mile</h2>
+        <p>The path ends at the inn. The bus back to town leaves from its door.</p>
+        <img loading="lazy" width="240" height="160" alt="A sun beside a hill" src="card.svg?section=8" />
+      </section>
+    </main>
+    <div class="bar" aria-hidden="true"></div>
+  </body>
+</html>
