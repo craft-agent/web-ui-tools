@@ -79,6 +79,12 @@ const RECORD_MODE = 0o600
 /** Said after a browser that would not start, since a missing system library is the usual cause. */
 const START_HINT =
   "If a system library is missing, the browser's message names it; install it with the system's package manager."
+/** A line of the library's log that carries what the browser wrote to its standard error. */
+const BROWSER_ERROR_LINE = /^\[pid=\d+\]\[err\] /
+/** The executable's path, which the browser puts before a message of its own. */
+const EXECUTABLE_PREFIX = /^\/\S*: /
+/** How the library's error begins when the browser would not start. */
+const LAUNCH_ERROR_PREFIX = "browserType.launch:"
 /** What the start script is told in `process.argv[2]`: start the browser in its sandbox, or without it. */
 const START_SANDBOX = "sandbox"
 const START_NO_SANDBOX = "no-sandbox"
@@ -254,6 +260,18 @@ function startedVersion(stdout: string): string | null {
   }
 }
 
+/**
+ * The line of a failed start's standard error that says why: the browser's own first error line, without the
+ * executable's path, else the first line of the library's error. Node's report of the uncaught error ends with its
+ * version, which says nothing of the cause.
+ */
+function startFailureLine(stderr: string): string | undefined {
+  const lines = stderr.split(/\r?\n/).map((line) => line.trim())
+  const own = lines.find((line) => BROWSER_ERROR_LINE.test(line))
+  if (own !== undefined) return own.replace(BROWSER_ERROR_LINE, "").replace(EXECUTABLE_PREFIX, "")
+  return lines.find((line) => line.startsWith(LAUNCH_ERROR_PREFIX))
+}
+
 async function startBrowserOnce(options: InstallOptions, paths: EnginePaths): Promise<void> {
   const sandbox = options.sandbox ? START_SANDBOX : START_NO_SANDBOX
   const argv = [options.node, "--input-type=module", "-e", START_SCRIPT, paths.dir, sandbox]
@@ -264,7 +282,8 @@ async function startBrowserOnce(options: InstallOptions, paths: EnginePaths): Pr
     timeoutMs: BROWSER_START_TIMEOUT_MS,
   })
   if (result.code !== 0) {
-    const failure = exitFailure(result, BROWSER)
+    const cause = startFailureLine(result.stderr)
+    const failure = exitFailure(cause === undefined ? result : { ...result, stderr: cause }, BROWSER)
     if (isSandboxFailure(result.stderr)) {
       throw new ToolError("upstream_error", SANDBOX_HINT, { details: failure.details })
     }
