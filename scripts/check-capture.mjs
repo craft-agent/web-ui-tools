@@ -8,10 +8,12 @@
  * one is not, that part is told as not run, and the check still ends 0 when the rest passed. It is no part of
  * `pnpm test`: it needs the engine a person installs (`engine install`) and the built command line
  * (`pnpm run build`), or another Chromium named with `--browser`. `--no-sandbox` starts the browser without its
- * sandbox, `--fixtures` records the page of another directory, and `--keep` names a new directory to leave the
- * frames and the files of the encode in, for a person to look at. Exit 0: every check passed. 1: one failed. 2: not
- * run, since the build, the engine or a browser that starts is missing, or `--keep` names a directory that holds
- * something.
+ * sandbox, `--fixtures` records the page of another directory, `--scale` sets the device pixels to a CSS pixel (3
+ * when it names none), and `--keep` names a new directory to leave the frames and the files of the encode in, for a
+ * person to look at. The cadence is the machine's as much as the browser's: a machine too slow for a size fails it
+ * there, and a smaller scale shows what that machine holds. Exit 0: every check passed. 1: one failed. 2: not run,
+ * since the build, the engine or a browser that starts is missing, `--scale` names no scale, or `--keep` names a
+ * directory that holds something.
  */
 import { createHash } from "node:crypto"
 import { existsSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs"
@@ -72,8 +74,12 @@ const PAGE = "index.html"
 const TYPES = { ".html": "text/html; charset=utf-8", ".svg": "image/svg+xml" }
 /** The layout the page is recorded at, in CSS pixels. */
 const LAYOUT = { width: 360, height: 640 }
+/** The device pixels to a CSS pixel when `--scale` names none. */
+const USUAL_SCALE = 3
+/** The scales `--scale` may name: a whole number of device pixels to a CSS pixel. */
+const SCALES = [1, 2, 3]
 /** The device pixels to a CSS pixel, set when the browser starts: a frame is the layout times this. */
-const SCALE = 3
+const SCALE = Number(option(process.argv.slice(2), "--scale") ?? USUAL_SCALE)
 /** The size asked of a frame and of a screenshot, in device pixels. */
 const WANTED = { width: LAYOUT.width * SCALE, height: LAYOUT.height * SCALE }
 /** The size given to an image that is no PNG. */
@@ -363,6 +369,7 @@ async function take(client, page, before, origin, kept) {
 }
 
 const argv = process.argv.slice(2)
+if (!SCALES.includes(SCALE)) notRun(`--scale takes one of ${SCALES.join(", ")}`)
 const kept = option(argv, "--keep") === undefined ? undefined : resolve(option(argv, "--keep"))
 if (kept !== undefined && !isFree(kept)) notRun(`--keep names a directory that holds something: ${kept}`)
 const executable = option(argv, "--browser") ?? engineBrowser(stateDir(argv, process.env))
