@@ -302,8 +302,23 @@ export async function wheel(page, scroller, direction) {
  * throws when those reach the limit.
  */
 export async function traverse(page, scroller) {
+  return swipeThrough(page, scroller, { forward: scroller.positions.at(-1), backward: scroller.positions[0] })
+}
+
+/**
+ * Takes a scroller back to its first position by touch, which is where a take starts. It gives how many inputs it
+ * made, and throws when those reach the limit.
+ */
+export async function rewind(page, scroller) {
+  return swipeThrough(page, scroller, { backward: scroller.positions[0] })
+}
+
+/**
+ * Swipes a scroller each way of `ends` in turn, until it is on the position given for that way or an input moves
+ * nothing. It gives how many inputs it made, and throws when those reach the limit.
+ */
+async function swipeThrough(page, scroller, ends) {
   const scale = await read(page, () => devicePixelRatio)
-  const ends = { forward: scroller.positions.at(-1), backward: scroller.positions[0] }
   let inputs = 0
   for (const [direction, end] of Object.entries(ends)) {
     while (!isOn(await offsetOf(page, scroller), end, scale)) {

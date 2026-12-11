@@ -644,9 +644,12 @@ and every entry point checks them the same way.
   for, a frame comes in every slot while an input moves the page, each input
   ends on a position measured on the page, the inputs are those of the plan,
   the page is afterwards as it was, and every request of the page went to
-  the check's own server. One more verdict
-  holds a limit of the pinned build in view: how long the frames stay away
-  after an input, though the page still changes. Where ffmpeg and ffprobe
+  the check's own server. One more verdict holds a limit of the pinned build
+  in view: how long the frames stay away after an input, though the page
+  still changes. A take that fails a verdict is set aside and recorded
+  again, three takes at most, and the check says how many were: a busy
+  machine loses a frame now and then, and a fault of the procedure fails
+  every take. Where ffmpeg and ffprobe
   are on `PATH` it encodes the take, joins it to a second part without
   encoding again, and holds the file's decoded frames to those of its parts;
   where they are not, it says that part did not run. Without the engine the

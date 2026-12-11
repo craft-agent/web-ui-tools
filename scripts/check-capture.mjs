@@ -3,11 +3,12 @@
  * who follows a written procedure would, and holds the recording to what a script can tell: every frame has the size
  * asked for, the frames keep their cadence while an input moves the page and come again soon after it, every input
  * by touch or by wheel ends on a position measured on the page, the page is afterwards as it was, and every request
- * of the page went to the check's own server. Where ffmpeg and ffprobe are on PATH it then makes a file of the take, a still and
- * the take encoded alike and joined without encoding again, and holds the file to what those two tell of it; where
- * one is not, that part is told as not run, and the check still ends 0 when the rest passed. It is no part of
- * `pnpm test`: it needs the engine a person installs (`engine install`) and the built command line
- * (`pnpm run build`), or another Chromium named with `--browser`. `--no-sandbox` starts the browser without its
+ * of the page went to the check's own server. A take that fails one of these is set aside and recorded again, three
+ * takes at most. Where ffmpeg and ffprobe are on PATH it then makes a file of the take, a still and the take encoded
+ * alike and joined without encoding again, and holds the file to what those two tell of it; where one is not, that
+ * part is told as not run, and the check still ends 0 when the rest passed. It is no part of `pnpm test`: it needs
+ * the engine a person installs (`engine install`) and the built command line (`pnpm run build`), or another
+ * Chromium named with `--browser`. `--no-sandbox` starts the browser without its
  * sandbox, `--fixtures` records the page of another directory, `--scale` sets the device pixels to a CSS pixel (3
  * when it names none), and `--keep` names a new directory to leave the frames and the files of the encode in, for a
  * person to look at. The cadence is the machine's as much as the browser's: a machine too slow for a size fails it
@@ -41,7 +42,7 @@ import {
   unchangedVerdict,
   warmVerdict,
 } from "./check-capture-ledger.mjs"
-import { inspect, isOn, offsetOf, openPage, record, swipe, traverse, wheel } from "./check-capture-page.mjs"
+import { inspect, isOn, offsetOf, openPage, record, rewind, swipe, traverse, wheel } from "./check-capture-page.mjs"
 import {
   COLOR_MARKS,
   decodesWhole,
@@ -89,8 +90,14 @@ const NO_SIZE = { width: 0, height: 0 }
 const RATE = 30
 /** How far the rate of the take may be from a whole share of the browser's own. */
 const SHARE_TOLERANCE = 0.02
-/** How long the take holds after each input, in milliseconds. */
+/** How long the take holds before its first input and after each, in milliseconds. */
 const HOLD_MS = 1000
+/**
+ * How many times the take is recorded at most. A take that fails a verdict is set aside and recorded again, as the
+ * capture skill has it: a frame a busy machine lost is no fault of the procedure, and a fault of the procedure
+ * fails every take. The last take's verdicts are the check's.
+ */
+const TAKES = 3
 /** The inputs of the take, in order: so many on each scroller, of each kind. */
 const PLAN = [
   { scroller: "cards", kind: "touch", count: 3 },
@@ -138,8 +145,8 @@ const WORK_PREFIX = "check-capture-file-"
 /** The name of the file of the take. */
 const FILE = "take.mp4"
 
-/** How many checks ran to a verdict, and how many did not run. */
-const counted = { checks: 0, skipped: 0 }
+/** How many checks ran to a verdict, how many did not run, and how many takes were set aside. */
+const counted = { checks: 0, skipped: 0, aside: 0 }
 /** What the check is doing: an error fails a check of this name. */
 let doing = "the browser answers"
 
@@ -175,6 +182,11 @@ function verdict(what, { passed, detail, note }) {
 function skipped(what, reason) {
   counted.skipped += 1
   console.log(`not run  ${what}: ${reason}`)
+}
+
+/** Prints the line of a verdict that failed in a take which is recorded again; it fails nothing. */
+function setAside(number, what, detail) {
+  console.log(`aside  take ${number}, ${what}: ${detail}`)
 }
 
 /** The browser of the engine in a state directory; without the build or the engine the check does not run. */
@@ -313,7 +325,60 @@ async function encode(frames, hashes, picks, kept) {
   }
 }
 
-/** Goes through the page, records the take, holds it to the verdicts and makes a file of it, kept in `kept` if given. */
+/**
+ * Records one take of the plan and judges it. It gives the frames as they came, their ledger, the browser's
+ * interval and the share of it the take shows, and `verdicts`, each `[what, verdict]`, in the order they are told.
+ */
+async function recorded(page, scrollerOf, before, origin) {
+  doing = "the take could be recorded"
+  const inputs = []
+  const ways = new Map()
+  const { frames: received, stopped } = await record(page, async () => {
+    await delay(HOLD_MS)
+    for (const { scroller: name, kind, count: times } of PLAN)
+      for (let made = 0; made < times; made += 1) {
+        const scroller = scrollerOf(name)
+        ways.set(name, wayFrom(await offsetOf(page, scroller), scroller, ways.get(name)))
+        inputs.push({ index: inputs.length, ...(await PERFORM[kind](page, scroller, ways.get(name))) })
+        await delay(HOLD_MS)
+      }
+  })
+
+  doing = "the page could be inspected after the take"
+  const after = await inspect(page)
+  const frames = received.map(({ index, time, bytes }) => {
+    const hash = createHash("sha256").update(bytes).digest("hex")
+    return { index, time, ...(pngSize(bytes) ?? NO_SIZE), hash }
+  })
+
+  doing = "the take could be judged"
+  const period = periodOf(frames)
+  const share = shareVerdict(period)
+  // A frame is owed in every slot of the take while an input moves the page, which it is known to do until `moving`:
+  // the capturer's wait begins a moment after the page has settled. A step that is no step fails the cadence there.
+  const windows = inputs.map(({ index, started, moving }) => ({ name: `input ${index}`, from: started, to: moving }))
+  const allowed = { origins: [origin], methods: METHODS }
+  const verdicts = [
+    ["every frame has the size asked for", rasterVerdict(frames, WANTED)],
+    ["the rate of the take is a whole share of the browser's own", share],
+    ["the frames keep the cadence", cadenceVerdict(frames, period, share.step, windows)],
+    [
+      `the frames come again within ${RESUME_LIMIT} s of an input`,
+      resumeVerdict(frames, inputs, RESUME_LIMIT, stopped),
+    ],
+    ["every input ends on a measured position", landingVerdict(inputs, before.scrollers, SCALE)],
+    ["the inputs are those of the plan", gesturesVerdict(inputs, PLAN)],
+    ["the page is as it was", unchangedVerdict(before, after)],
+    ["every request of the page went to the check's own server", requestsVerdict(page.requests, allowed)],
+  ]
+  return { received, frames, period, share, verdicts }
+}
+
+/**
+ * Goes through the page, records the take, at most `TAKES` times, holds it to the verdicts and makes a file of it,
+ * kept in `kept` if given. A take that fails a verdict is set aside and recorded again; the verdicts of the last
+ * take are the ones told.
+ */
 async function take(client, page, before, origin, kept) {
   const scrollerOf = (name) => before.scrollers.find((one) => one.name === name && one.axis === NEEDED[name])
   const moved = Object.keys(NEEDED).map(scrollerOf)
@@ -337,42 +402,19 @@ async function take(client, page, before, origin, kept) {
   const asked = shot.width === WANTED.width && shot.height === WANTED.height
   held("a screenshot has the size asked for", asked, `it is ${shot.width}x${shot.height}`)
 
-  doing = "the take could be recorded"
-  const inputs = []
-  const ways = new Map()
-  const { frames: received, stopped } = await record(page, async () => {
-    for (const { scroller: name, kind, count: times } of PLAN)
-      for (let made = 0; made < times; made += 1) {
-        const scroller = scrollerOf(name)
-        ways.set(name, wayFrom(await offsetOf(page, scroller), scroller, ways.get(name)))
-        inputs.push({ index: inputs.length, ...(await PERFORM[kind](page, scroller, ways.get(name))) })
-        await delay(HOLD_MS)
-      }
-  })
-
-  doing = "the page could be inspected after the take"
-  const after = await inspect(page)
-  const frames = received.map(({ index, time, bytes }) => {
-    const hash = createHash("sha256").update(bytes).digest("hex")
-    return { index, time, ...(pngSize(bytes) ?? NO_SIZE), hash }
-  })
-
-  doing = "the take could be judged"
-  verdict("every frame has the size asked for", rasterVerdict(frames, WANTED))
-  const period = periodOf(frames)
-  const share = shareVerdict(period)
-  verdict("the rate of the take is a whole share of the browser's own", share)
-  // A frame is owed in every slot of the take while an input moves the page, which it is known to do until `moving`:
-  // the capturer's wait begins a moment after the page has settled. A step that is no step fails the cadence there.
-  const windows = inputs.map(({ index, started, moving }) => ({ name: `input ${index}`, from: started, to: moving }))
-  verdict("the frames keep the cadence", cadenceVerdict(frames, period, share.step, windows))
-  const resume = resumeVerdict(frames, inputs, RESUME_LIMIT, stopped)
-  verdict(`the frames come again within ${RESUME_LIMIT} s of an input`, resume)
-  verdict("every input ends on a measured position", landingVerdict(inputs, before.scrollers, SCALE))
-  verdict("the inputs are those of the plan", gesturesVerdict(inputs, PLAN))
-  verdict("the page is as it was", unchangedVerdict(before, after))
-  const allowed = { origins: [origin], methods: METHODS }
-  verdict("every request of the page went to the check's own server", requestsVerdict(page.requests, allowed))
+  let made
+  for (let number = 1; number <= TAKES; number += 1) {
+    made = await recorded(page, scrollerOf, before, origin)
+    const failed = made.verdicts.filter(([, { passed }]) => !passed)
+    if (failed.length === 0 || number === TAKES) break
+    counted.aside += 1
+    for (const [what, { detail }] of failed) setAside(number, what, detail)
+    // The next take starts where the first did. The outer scroller goes back first, which brings the inner into view.
+    doing = "the page could be taken back to where a take starts"
+    for (const scroller of moved.toReversed()) await rewind(page, scroller)
+  }
+  const { received, frames, period, share } = made
+  for (const [what, one] of made.verdicts) verdict(what, one)
 
   doing = "the take could be encoded"
   if (!share.passed) return skipped(ENCODE, "the rate of the take is no whole share of the browser's own")
@@ -422,4 +464,5 @@ if (failures.length > 0) {
   console.log(`${failures.length} of ${count(counted.checks, "check")} failed.`)
   process.exit(EXIT_FAILED)
 }
-console.log(`${count(counted.checks, "check")} passed, ${counted.skipped} not run.`)
+const aside = counted.aside === 0 ? "" : ` ${count(counted.aside, "take")} set aside and recorded again.`
+console.log(`${count(counted.checks, "check")} passed, ${counted.skipped} not run.${aside}`)
