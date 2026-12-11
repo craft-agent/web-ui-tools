@@ -122,6 +122,33 @@ is a claim about how browsers behave.
 The check holds a demo to what a script can tell. Whether the motion looks
 like its entry is seen by opening the page.
 
+## Changing the capture skill
+
+`webui-live-page-capture` is a procedure for a script of a person's own, and
+`pnpm run check:capture` is that procedure run on a page of the repository:
+`scripts/check-capture.mjs` with the modules beside it, and the page in
+`scripts/fixtures/capture/`.
+
+- **A step the skill gives is a step the check makes.** Change the check
+  first, run it after `engine install`, and write down what it showed. It
+  takes `--scale` for a machine too slow for the usual size, `--browser` for
+  another Chromium, and `--keep` to leave the frames and the file for a
+  person to look at. Where ffmpeg and ffprobe are not on `PATH`, it says the
+  encode did not run.
+- **What one build did begins with `**Measured**`**, with the build and the
+  system in parentheses, such as
+  `**Measured** (Chromium 159 headless shell, macOS and Linux):`. When the
+  engine's pin moves, run the check, and read the lines of the build before
+  it against what the check and a probe now show.
+- **A call or a command the skill names is one the check runs**, or is
+  listed as measured and not run. `scripts/check-capture-skill.test.mjs`
+  holds the commands of `references/encoding.md` to the arguments of
+  `scripts/check-capture-video.mjs`, and every call of the DevTools protocol
+  the skill names to the check's scripts or to that list.
+
+The workflow runs the check on Linux alone: the hosted macOS runner does not
+keep the cadence at the check's size, so on macOS it is run by hand.
+
 ## What a grant can limit
 
 Every write tool can be granted for its targets, calls per hour and expiry.
