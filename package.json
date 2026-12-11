@@ -48,6 +48,7 @@
     "check:page": "node scripts/check-page.mjs",
     "check:image": "node scripts/check-image.mjs",
     "check:motion": "node scripts/check-motion.mjs",
+    "check:capture": "node scripts/check-capture.mjs",
     "engine:lock": "npm install --package-lock-only --ignore-scripts --no-audit --no-fund --prefix engine",
     "manifests": "node scripts/manifests.mjs",
     "manifests:check": "node scripts/manifests.mjs --check",
