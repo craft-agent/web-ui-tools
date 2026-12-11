@@ -16,6 +16,7 @@ import {
   RULES_VERSION,
 } from "./pin"
 import { ensurePrivateDir } from "./private-dir"
+import { NO_BROWSER_SANDBOX_OPTION, isSandboxFailure } from "./sandbox"
 import {
   LOCK_FILE,
   MANIFEST_FILE,
@@ -48,6 +49,8 @@ export type InstallOptions = {
   node: string
   /** The environment the runner reads the passed-through variables from. */
   env: Readonly<Record<string, string | undefined>>
+  /** Whether the browser's start runs it in Chromium's sandbox: the tools' setting, so the install learns what they will meet. */
+  sandbox: boolean
   /** The machine to install for; `currentPlatform()` when left out. */
   platform?: EnginePlatform
   signal?: AbortSignal
@@ -76,15 +79,21 @@ const RECORD_MODE = 0o600
 /** Said after a browser that would not start, since a missing system library is the usual cause. */
 const START_HINT =
   "If a system library is missing, the browser's message names it; install it with the system's package manager."
+/** What the start script is told in `process.argv[2]`: start the browser in its sandbox, or without it. */
+const START_SANDBOX = "sandbox"
+const START_NO_SANDBOX = "no-sandbox"
+/** Said when the browser could not set up its sandbox: what a person does about it. */
+const SANDBOX_HINT = `The browser could not set up its sandbox. Run the install as a user who is not root, and where the system restricts user namespaces (on Ubuntu 23.10 and later, kernel.apparmor_restrict_unprivileged_userns) lift the restriction; or turn on the ${NO_BROWSER_SANDBOX_OPTION} setting, for the install and for the tools alike, which starts it without one.`
 /**
  * Starts the browser once and prints its version. The engine's directory
- * arrives as `process.argv[1]`. Every host name resolves to nothing, so the
- * start loads no page and reaches no host.
+ * arrives as `process.argv[1]`, and `process.argv[2]` is `sandbox` or
+ * `no-sandbox`. Every host name resolves to nothing, so the start loads no
+ * page and reaches no host.
  */
 const START_SCRIPT = `import { createRequire } from "node:module"
 import { join } from "node:path"
 const { chromium } = createRequire(join(process.argv[1], "package.json"))("playwright-core")
-const browser = await chromium.launch({ headless: true, args: ["--host-resolver-rules=MAP * ~NOTFOUND"] })
+const browser = await chromium.launch({ headless: true, chromiumSandbox: process.argv[2] === "${START_SANDBOX}", args: ["--host-resolver-rules=MAP * ~NOTFOUND"] })
 try {
   process.stdout.write(JSON.stringify({ version: browser.version() }))
 } finally {
@@ -246,7 +255,9 @@ function startedVersion(stdout: string): string | null {
 }
 
 async function startBrowserOnce(options: InstallOptions, paths: EnginePaths): Promise<void> {
-  const result = await runProgram([options.node, "--input-type=module", "-e", START_SCRIPT, paths.dir], options, {
+  const sandbox = options.sandbox ? START_SANDBOX : START_NO_SANDBOX
+  const argv = [options.node, "--input-type=module", "-e", START_SCRIPT, paths.dir, sandbox]
+  const result = await runProgram(argv, options, {
     name: BROWSER,
     cwd: paths.dir,
     set: { PLAYWRIGHT_BROWSERS_PATH: paths.browsers },
@@ -254,6 +265,9 @@ async function startBrowserOnce(options: InstallOptions, paths: EnginePaths): Pr
   })
   if (result.code !== 0) {
     const failure = exitFailure(result, BROWSER)
+    if (isSandboxFailure(result.stderr)) {
+      throw new ToolError("upstream_error", SANDBOX_HINT, { details: failure.details })
+    }
     const sentence = failure.message.endsWith(".") ? failure.message : `${failure.message}.`
     throw new ToolError("upstream_error", `${sentence} ${START_HINT}`, { details: failure.details })
   }

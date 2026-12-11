@@ -1,5 +1,5 @@
 import { isAbortError, isToolError, ToolError } from "../core"
-import { parseStateDirOnly } from "../entry/settings"
+import { parseInstallSettings, parseStateDirOnly } from "../entry/settings"
 import { PROJECT } from "../project"
 import { EXIT_FAILED, EXIT_USAGE, type CommandIo } from "./command-io"
 
@@ -20,6 +20,9 @@ export type ParsedFlagArgs<V extends string, S extends string> = {
 
 /** The resolved state directory and whether the person named it with a flag. */
 export type CommandStateDir = { stateDir: string; fromFlag: boolean }
+
+/** What `engine install` takes: the state directory, and whether the browser starts in its sandbox. */
+export type CommandInstall = CommandStateDir & { sandbox: boolean }
 
 export type CommandErrorMode = "failed" | "usage" | "auto"
 export type CommandErrorOptions = { abortMessage?: string; mode?: CommandErrorMode }
@@ -83,10 +86,22 @@ export function parseFlagArgs<V extends string = string, S extends string = stri
   return { values, switches, rest }
 }
 
-/** Reads only `--state-dir`, with the same environment fallbacks as tool settings. */
-export function parseCommandStateDir(argv: string[], io: CommandIo): CommandStateDir {
+/** The arguments with `--state-dir` checked and put first in its `=` form, and whether it was given. */
+function withStateDirFirst(argv: string[]): { args: string[]; fromFlag: boolean } {
   const { values, rest } = parseFlagArgs(argv, { values: [STATE_DIR_FLAG] })
   const flag = values[STATE_DIR_FLAG]
-  const args = flag === undefined ? rest : [`${STATE_DIR_FLAG}=${flag}`, ...rest]
-  return { stateDir: parseStateDirOnly(args, io.env, io.profile).state_dir, fromFlag: flag !== undefined }
+  return { args: flag === undefined ? rest : [`${STATE_DIR_FLAG}=${flag}`, ...rest], fromFlag: flag !== undefined }
+}
+
+/** Reads only `--state-dir`, with the same environment fallbacks as tool settings. */
+export function parseCommandStateDir(argv: string[], io: CommandIo): CommandStateDir {
+  const { args, fromFlag } = withStateDirFirst(argv)
+  return { stateDir: parseStateDirOnly(args, io.env, io.profile).state_dir, fromFlag }
+}
+
+/** Reads only `--state-dir` and `--no-browser-sandbox`, with the same environment fallbacks as tool settings. */
+export function parseCommandInstall(argv: string[], io: CommandIo): CommandInstall {
+  const { args, fromFlag } = withStateDirFirst(argv)
+  const { state_dir, sandbox } = parseInstallSettings(args, io.env, io.profile)
+  return { stateDir: state_dir, fromFlag, sandbox }
 }

@@ -33,6 +33,7 @@ export {
 } from "./engine/pin"
 export { engineInstallCommand } from "./engine/command"
 export { installEngine, type InstallOptions } from "./engine/install"
+export { NO_BROWSER_SANDBOX_OPTION } from "./engine/sandbox"
 export {
   enginePaths,
   findEngineBrowser,

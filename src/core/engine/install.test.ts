@@ -104,10 +104,21 @@ describe("installEngine", () => {
       env: { ...network, ...browsersPath },
     })
     expect(start).toEqual({
-      args: ["--input-type=module", "-e", expect.stringContaining("chromium.launch"), paths.dir],
+      args: ["--input-type=module", "-e", expect.stringContaining("chromium.launch"), paths.dir, "sandbox"],
       cwd: paths.dir,
       env: { ...base, ...browsersPath },
     })
+  })
+
+  test.each([
+    [true, "sandbox"],
+    [false, "no-sandbox"],
+  ])("starts the browser once with sandbox %p as `%s`", async (sandbox, word) => {
+    const { fake, options } = await installSetup()
+    await installEngine({ ...options, sandbox })
+    const [, start] = await fake.nodeCalls()
+    expect(start?.args.slice(-1)).toEqual([word])
+    expect(start?.args[2]).toContain(`chromiumSandbox: process.argv[2] === "sandbox"`)
   })
 
   test("accepts Linux with glibc, and installs for the platform it was given", async () => {

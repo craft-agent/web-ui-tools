@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { BROWSER_VERSION, LIBRARY_NAME, LIBRARY_VERSION, RULES_NAME, RULES_VERSION, enginePaths } from "../core"
-import { removeTempDirs, tempDir } from "../core/engine/engine.testing"
+import { removeTempDirs, tempDir, type FakeEngine } from "../core/engine/engine.testing"
 import { PROJECT } from "../project"
-import { EXIT_FAILED, EXIT_OK } from "./cli"
+import { EXIT_FAILED, EXIT_OK, EXIT_USAGE } from "./cli"
 import { STATE_DIR_FLAG } from "./command-args"
 import { installSurroundings } from "./engine.testing"
 import { cli } from "./testing"
@@ -16,6 +16,11 @@ async function install(overrides: Parameters<typeof cli>[2] = {}, args: (stateDi
 }
 
 const flagArgs = (stateDir: string) => [STATE_DIR_FLAG, stateDir]
+
+/** The word the browser's start was given, `sandbox` or `no-sandbox`: the last argument of the second Node call. */
+async function startWord(fake: FakeEngine): Promise<string | undefined> {
+  return (await fake.nodeCalls())[1]?.args.at(-1)
+}
 
 describe("engine install", () => {
   test("prints progress on stderr and the ready result on stdout", async () => {
@@ -53,6 +58,57 @@ describe("engine install", () => {
     })
     expect(run.code).toBe(EXIT_OK)
     expect(run.stdout).toContain(enginePaths(stateDir).dir)
+  })
+
+  test("starts the browser in its sandbox unless told otherwise", async () => {
+    const { run, fake } = await install()
+    expect(run.code).toBe(EXIT_OK)
+    expect(await startWord(fake)).toBe("sandbox")
+  })
+
+  test("the flag starts the browser without its sandbox", async () => {
+    const { run, fake } = await install({}, (dir) => [STATE_DIR_FLAG, dir, "--no-browser-sandbox"])
+    expect(run.code).toBe(EXIT_OK)
+    expect(await startWord(fake)).toBe("no-sandbox")
+  })
+
+  test("the variable starts the browser without its sandbox, and a blank one does not", async () => {
+    const off = await installSurroundings()
+    const first = await cli(["engine", "install", STATE_DIR_FLAG, off.stateDir], "", {
+      ...off.io,
+      env: { ...off.fake.env, DEMO_NO_BROWSER_SANDBOX: "true" },
+    })
+    expect(first.code).toBe(EXIT_OK)
+    expect(await startWord(off.fake)).toBe("no-sandbox")
+
+    const blank = await installSurroundings()
+    const second = await cli(["engine", "install", STATE_DIR_FLAG, blank.stateDir], "", {
+      ...blank.io,
+      env: { ...blank.fake.env, DEMO_NO_BROWSER_SANDBOX: " " },
+    })
+    expect(second.code).toBe(EXIT_OK)
+    expect(await startWord(blank.fake)).toBe("sandbox")
+  })
+
+  test("the flag wins over a variable that says false", async () => {
+    const { fake, stateDir, io } = await installSurroundings()
+    const run = await cli(["engine", "install", STATE_DIR_FLAG, stateDir, "--no-browser-sandbox"], "", {
+      ...io,
+      env: { ...fake.env, DEMO_NO_BROWSER_SANDBOX: "false" },
+    })
+    expect(run.code).toBe(EXIT_OK)
+    expect(await startWord(fake)).toBe("no-sandbox")
+  })
+
+  test("an unreadable variable is a usage error", async () => {
+    const { fake, stateDir, io } = await installSurroundings()
+    const run = await cli(["engine", "install", STATE_DIR_FLAG, stateDir], "", {
+      ...io,
+      env: { ...fake.env, DEMO_NO_BROWSER_SANDBOX: "maybe" },
+    })
+    expect(run.code).toBe(EXIT_USAGE)
+    expect(run.stderr).toStartWith(`${PROJECT.cli}: Unknown value "maybe" in DEMO_NO_BROWSER_SANDBOX;`)
+    expect(await fake.nodeCalls()).toEqual([])
   })
 
   test("without a Node executable it fails and runs nothing", async () => {

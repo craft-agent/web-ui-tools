@@ -62,6 +62,18 @@ describe("installEngine fails with the program's own words", () => {
     )
     expect(isToolError(error) && error.details).toEqual({ program: "The browser", exit_code: 1 })
   })
+
+  test("when the browser could not set up its sandbox, with what to do about it", async () => {
+    const setup = await installSetup()
+    const log = "browserType.launch: Target closed\nChromium sandboxing failed!\n================================\n"
+    await setup.fake.set("fail-start", log)
+    const error = await failedInstall(setup)
+    expect(error.code).toBe("upstream_error")
+    expect(error.message).toBe(
+      "The browser could not set up its sandbox. Run the install as a user who is not root, and where the system restricts user namespaces (on Ubuntu 23.10 and later, kernel.apparmor_restrict_unprivileged_userns) lift the restriction; or turn on the no_browser_sandbox setting, for the install and for the tools alike, which starts it without one.",
+    )
+    expect(isToolError(error) && error.details).toEqual({ program: "The browser", exit_code: 1 })
+  })
 })
 
 describe("installEngine refuses what is not the pin", () => {
