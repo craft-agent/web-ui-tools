@@ -2,8 +2,8 @@
  * Records the page under scripts/fixtures/capture in a real browser through the DevTools protocol, the way a person
  * who follows a written procedure would, and holds the recording to what a script can tell: every frame has the size
  * asked for, the frames keep their cadence while an input moves the page and come again soon after it, every input
- * by touch or by wheel ends on a position measured on the page, the page is afterwards as it was, and the browser
- * asked for nothing but the page. Where ffmpeg and ffprobe are on PATH it then makes a file of the take, a still and
+ * by touch or by wheel ends on a position measured on the page, the page is afterwards as it was, and every request
+ * of the page went to the check's own server. Where ffmpeg and ffprobe are on PATH it then makes a file of the take, a still and
  * the take encoded alike and joined without encoding again, and holds the file to what those two tell of it; where
  * one is not, that part is told as not run, and the check still ends 0 when the rest passed. It is no part of
  * `pnpm test`: it needs the engine a person installs (`engine install`) and the built command line
@@ -359,7 +359,7 @@ async function take(client, page, before, origin, kept) {
   verdict("the inputs are those of the plan", gesturesVerdict(inputs, PLAN))
   verdict("the page is as it was", unchangedVerdict(before, after))
   const allowed = { origins: [origin], methods: METHODS }
-  verdict("the browser asked for nothing but the page", requestsVerdict(page.requests, allowed))
+  verdict("every request of the page went to the check's own server", requestsVerdict(page.requests, allowed))
 
   doing = "the take could be encoded"
   if (!share.passed) return skipped(ENCODE, "the rate of the take is no whole share of the browser's own")

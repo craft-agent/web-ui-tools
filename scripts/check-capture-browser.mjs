@@ -19,7 +19,10 @@ const QUIET_FLAGS = [
   "--use-mock-keychain",
   "--disable-background-networking",
 ]
-/** The rule that keeps the browser itself from any host but loopback. */
+/**
+ * The rule under which no name of a host resolves, so that the browser looks nothing up. An address written as
+ * numbers is no name, and the rule does not stop it: what a page asked for is shown by the ledger of its requests.
+ */
 const HOST_RULE = "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"
 /** The page the browser starts on. */
 const BLANK = "about:blank"

@@ -639,11 +639,12 @@ and every entry point checks them the same way.
   DevTools protocol to it, and moves the page by the browser's own input
   alone. It uses neither the loader nor the engine's library, since such a
   script has neither, and the page is the repository's, served by the check
-  to a browser that reaches nothing else. It holds the take to what a script
-  can tell: every frame has the size asked for, a frame comes in every slot
-  while an input moves the page, each input ends on a position measured on
-  the page, the inputs are those of the plan, the page is afterwards as it
-  was, and the browser asked for nothing but the page. One more verdict
+  on the loopback to a browser under which no name of a host resolves. It
+  holds the take to what a script can tell: every frame has the size asked
+  for, a frame comes in every slot while an input moves the page, each input
+  ends on a position measured on the page, the inputs are those of the plan,
+  the page is afterwards as it was, and every request of the page went to
+  the check's own server. One more verdict
   holds a limit of the pinned build in view: how long the frames stay away
   after an input, though the page still changes. Where ffmpeg and ffprobe
   are on `PATH` it encodes the take, joins it to a second part without
