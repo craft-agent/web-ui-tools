@@ -35,6 +35,7 @@ export { engineInstallCommand } from "./engine/command"
 export { installEngine, type InstallOptions } from "./engine/install"
 export {
   enginePaths,
+  findEngineBrowser,
   readEngineState,
   type EnginePaths,
   type EnginePlatform,

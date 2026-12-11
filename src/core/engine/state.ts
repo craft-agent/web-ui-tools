@@ -1,5 +1,5 @@
-import { constants } from "node:fs"
-import { access, readFile, stat } from "node:fs/promises"
+import { constants, type Dirent } from "node:fs"
+import { access, readFile, readdir, stat } from "node:fs/promises"
 import { arch as osArch, platform as osPlatform } from "node:os"
 import { isAbsolute, join, resolve } from "node:path"
 import { ToolError } from "../errors"
@@ -27,6 +27,12 @@ export const RULES_SCRIPT_FILE = "axe.min.js"
 const BROWSER_DIR_PREFIX = "chromium_headless_shell"
 /** The empty file the library's installer writes into a browser's directory when its download is whole. */
 const INSTALLATION_MARKER = "INSTALLATION_COMPLETE"
+/**
+ * The name the library's builds give the browser's executable, on every
+ * platform: each keeps it one directory down, in a directory named for the
+ * platform, as in `chrome-headless-shell-mac-arm64/chrome-headless-shell`.
+ */
+const BROWSER_EXECUTABLE = "chrome-headless-shell"
 
 /** Where each part of an installed engine lives. */
 export type EnginePaths = {
@@ -270,4 +276,30 @@ export async function readEngineState(
   if (parsed.os !== platform.os || parsed.arch !== platform.arch) return mismatch("platform")
   if (!isAbsolute(parsed.node) || !(await isExecutableFile(parsed.node))) return mismatch("node")
   return { ...found, status: "ready" }
+}
+
+/**
+ * The absolute path of the installed browser's executable, or null when the
+ * pinned build holds none. It looks in each directory of the build, in sorted
+ * order, for a file this process may execute under the name the library's
+ * builds use, and gives the first. It reads files and runs nothing, and
+ * nothing about the files makes it throw.
+ */
+export async function findEngineBrowser(stateDir: string): Promise<string | null> {
+  const { browser } = enginePaths(stateDir)
+  let entries: Dirent[]
+  try {
+    entries = await readdir(browser, { withFileTypes: true })
+  } catch {
+    return null
+  }
+  const directories = entries
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort()
+  for (const directory of directories) {
+    const path = join(browser, directory, BROWSER_EXECUTABLE)
+    if (await isExecutableFile(path)) return path
+  }
+  return null
 }
