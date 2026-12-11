@@ -13,6 +13,7 @@ import {
   pngSize,
   rasterVerdict,
   requestsVerdict,
+  resumeVerdict,
   timelineOf,
   unchangedVerdict,
   warmVerdict,
@@ -59,7 +60,7 @@ function pngHeader(width, height) {
 
 /** An input by touch that moves `main` one screen of 640 further and settles before the next one starts. */
 function input(index, fields = {}) {
-  const times = { started: index, ended: index + 0.2, settled: index + 0.6 }
+  const times = { started: index, ended: index + 0.2, settled: index + 0.6, moving: index + 0.5 }
   return { index, kind: "touch", scroller: "main", ...times, before: (index - 1) * 640, after: index * 640, ...fields }
 }
 
@@ -158,6 +159,14 @@ describe("the timeline of a take", () => {
     expect(timelineOf([0, 1, 1, 2], 1, []).picks).toEqual([0, 1, 3])
     expect(timelineOf([], 2, windows)).toEqual({ picks: [], missing: [], repeated: 0 })
   })
+
+  test("throws for a step that is no whole number of 1 or more", () => {
+    for (const step of [0, -2, 1.5, Number.NaN, undefined]) {
+      const taken = () => timelineOf([0, 1, 2], step, windows)
+      expect(taken).toThrow(RangeError)
+      expect(taken).toThrow("The step is a whole number of 1 or more.")
+    }
+  })
 })
 
 describe("the verdict that the frames keep the cadence of the take", () => {
@@ -165,9 +174,9 @@ describe("the verdict that the frames keep the cadence of the take", () => {
   const verdict = (slots, moved = windows) => cadenceVerdict(framesAt(slots), PERIOD, 2, moved)
 
   test("passes frames on the grid, and one that is missing outside every window as one repeated", () => {
-    const whole = "13 frames on a grid of 16.67 ms; 7 of 7 frames of the take at 33.33 ms, 0 repeated"
+    const whole = "13 frames on a grid of 16.7 ms; 7 of 7 frames of the take at 33.3 ms, 0 repeated"
     expect(verdict(slotsBut())).toEqual(passed(whole))
-    const still = "12 frames on a grid of 16.67 ms; 6 of 7 frames of the take at 33.33 ms, 1 repeated"
+    const still = "12 frames on a grid of 16.7 ms; 6 of 7 frames of the take at 33.3 ms, 1 repeated"
     expect(verdict(slotsBut(10))).toEqual(passed(still))
   })
 
@@ -180,9 +189,9 @@ describe("the verdict that the frames keep the cadence of the take", () => {
   })
 
   test("fails frames that drift off the grid by half a period, then a slot that holds two frames", () => {
-    const off = "2 frames are off the grid of 16.67 ms; the first is frame 3, by 8.33 ms"
+    const off = "2 frames are off the grid of 16.7 ms; the first is frame 3, by 8.3 ms"
     expect(verdict([0, 1, 2, 3.5, 4, 5.5, 6])).toEqual(failed(off))
-    expect(verdict([0, 1, 2.4]).detail).toBe("1 frame is off the grid of 16.67 ms; the first is frame 2, by 6.67 ms")
+    expect(verdict([0, 1, 2.4]).detail).toBe("1 frame is off the grid of 16.7 ms; the first is frame 2, by 6.7 ms")
     expect(verdict([0, 1, 1.1, 2])).toEqual(failed("1 slot of the grid holds more than one frame; the first is slot 1"))
   })
 
@@ -190,6 +199,67 @@ describe("the verdict that the frames keep the cadence of the take", () => {
     expect(verdict([0])).toEqual(failed("fewer than two frames were received"))
     expect(cadenceVerdict([], undefined, 2, [])).toEqual(failed("fewer than two frames were received"))
     expect(cadenceVerdict(framesAt([0, 1]), 0, 2, [])).toEqual(failed("the frames have no period above zero"))
+  })
+
+  test("fails a step that is no whole number of 1 or more, and lays no take on the grid", () => {
+    const detail = "the take is no whole share of the grid"
+    for (const step of [0, -2, 1.5, Number.NaN, undefined])
+      expect(cadenceVerdict(framesAt(slotsBut()), PERIOD, step, windows)).toEqual(failed(detail))
+    expect(cadenceVerdict(framesAt([0]), PERIOD, 0, windows)).toEqual(failed("fewer than two frames were received"))
+  })
+})
+
+describe("the verdict that the frames come again after each input", () => {
+  /** The longest wait a take allows, in seconds: 18 slots of the grid. */
+  const limit = 0.3
+  /** An input that started and settled at the times of two slots, and was read one slot before it settled. */
+  const moved = (index, started, settled) => {
+    const times = { started: timeOf(started), ended: timeOf(started), settled: timeOf(settled) }
+    return input(index, { ...times, moving: timeOf(settled - 1) })
+  }
+  /** The slots from one to another, both included. */
+  const run = (from, to) => Array.from({ length: to - from + 1 }, (_, at) => from + at)
+  const inputs = [moved(3, 0, 10), moved(4, 40, 50)]
+  const verdict = (slots, made = inputs) => resumeVerdict(framesAt(slots), made, limit)
+
+  test("passes a wait under the limit after each input, and notes the longest with its input", () => {
+    const note = "the longest wait after an input is 266.7 ms, after input 3"
+    expect(verdict([...run(0, 10), ...run(26, 50), ...run(52, 60)])).toEqual(passed(note))
+    expect(verdict(run(0, 60))).toEqual(passed("the longest wait after an input is 16.7 ms, after input 3"))
+  })
+
+  test("fails a wait above the limit, measured from the last frame before the input settled", () => {
+    const both = "after input 3 no frame came for 316.7 ms; after input 4 no frame came for 333.3 ms"
+    expect(verdict([...run(0, 10), ...run(29, 50), ...run(70, 80)])).toEqual(failed(both))
+    expect(verdict([...run(0, 6), ...run(26, 60)])).toEqual(failed("after input 3 no frame came for 333.3 ms"))
+  })
+
+  test("takes the frames of an input up to the start of the next, and of the last input up to the last frame", () => {
+    expect(verdict([...run(0, 10), 40, ...run(45, 60)])).toEqual(failed("after input 3 no frame came for 500.0 ms"))
+    expect(verdict([...run(0, 50), ...run(80, 90)])).toEqual(failed("after input 4 no frame came for 500.0 ms"))
+    const slow = [moved(3, 0, 10), moved(4, 40, 70)]
+    const note = "the longest wait after an input is 16.7 ms, after input 3"
+    expect(verdict([...run(0, 40), ...run(65, 80)], slow)).toEqual(passed(note))
+  })
+
+  test("fails an input that no frame follows before the next one starts, or at all for the last", () => {
+    expect(verdict([...run(0, 10), ...run(41, 60)])).toEqual(failed("no frame came after input 3"))
+    expect(verdict(run(0, 50))).toEqual(failed("no frame came after input 4"))
+    const neither = "no frame came after input 3; no frame came after input 4"
+    for (const slots of [run(0, 10), []]) expect(verdict(slots)).toEqual(failed(neither))
+  })
+
+  test("counts the wait from the last frame to the end of the take for the last input, when the end is given", () => {
+    const until = (slot, slots = run(0, 60)) => resumeVerdict(framesAt(slots), inputs, limit, timeOf(slot))
+    expect(until(90)).toEqual(failed("after input 4 no frame came for 500.0 ms"))
+    expect(until(70)).toEqual(passed("the longest wait after an input is 166.7 ms, after input 4"))
+    expect(verdict(run(0, 60))).toEqual(passed("the longest wait after an input is 16.7 ms, after input 3"))
+    expect(until(52, run(0, 50))).toEqual(failed("no frame came after input 4"))
+    expect(until(90, [...run(0, 10), ...run(41, 89)])).toEqual(failed("no frame came after input 3"))
+  })
+
+  test("passes a take with no input", () => {
+    for (const slots of [run(0, 60), []]) expect(verdict(slots, [])).toEqual(passed("no input"))
   })
 })
 
@@ -374,5 +444,15 @@ describe("the verdict that a file is what the take wanted", () => {
     expect(detail({}, [probe().streams[0]])).toBe("the file has 2 video streams")
     expect(detail({}, [sound])).toBe("the file has 1 audio stream")
     expect(conformanceVerdict(probe(), { ...wanted, audio: true })).toEqual(failed("the file has no audio"))
+  })
+
+  test("holds the stream to the marks that were wanted, and names one that differs or is not there", () => {
+    const marks = { color_range: "tv", color_primaries: "bt709" }
+    const marked = (fields) => conformanceVerdict(probe(fields), { ...wanted, marks })
+    expect(marked({ color_range: "tv", color_primaries: "bt709" }).passed).toBe(true)
+    expect(marked({ color_range: "tv", color_primaries: "unknown" })).toEqual(
+      failed("color_primaries is unknown, not bt709"),
+    )
+    expect(marked({ color_primaries: "bt709" })).toEqual(failed("color_range is not there, not tv"))
   })
 })

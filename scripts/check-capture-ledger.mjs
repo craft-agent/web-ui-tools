@@ -7,10 +7,12 @@
  * @typedef {{ index: number, time: number, width: number, height: number, hash: string }} Frame
  *   A frame as it was received. `hash` is the SHA-256 of the image's bytes, in hex.
  * @typedef {{ index: number, kind: "touch" | "wheel", scroller: string, started: number, ended: number,
- *   settled: number, before: number, after: number }} Input
+ *   settled: number, moving: number, before: number, after: number }} Input
  *   An input as it was dispatched, aimed at the scroller named `scroller`: `started` at its first event, `ended`
- *   at its last, `settled` when the offset was last seen to change. `before` and `after` are that scroller's
- *   offset in CSS pixels, before the input and once settled.
+ *   at its last, `settled` when the offset was last seen to change. `moving` is the time of the read before the
+ *   one that saw that last change, and `ended` when no change was seen: the offset changed after that read, so the
+ *   page still moved after it. `before` and `after` are that scroller's offset in CSS pixels, before the input and
+ *   once settled.
  * @typedef {{ name: string, axis: "x" | "y", snapType: string, behavior: string, positions: number[] }} Scroller
  *   A scroller as it was inspected, read-only: its computed `scroll-snap-type` and `scroll-behavior`, and the
  *   offsets it can settle on, measured on the page, ascending.
@@ -33,7 +35,7 @@ const PNG_FIRST_CHUNK = [0x49, 0x48, 0x44, 0x52]
 /** Where a PNG's header holds the type of its first chunk, its width and its height, and where the header ends. */
 const PNG_AT = { type: 12, width: 16, height: 20, end: 24 }
 /** How far, in device pixels, a reported offset may be from a position: the page rounds an offset to one. */
-const LANDING_REACH = 0.5
+export const LANDING_REACH = 0.5
 /** How many positions a detail lists before it stops. */
 const POSITIONS_NAMED = 6
 /** How many images a detail names before it counts the rest. */
@@ -46,7 +48,7 @@ const SELF_CONTAINED = /^(data|blob):/i
 const SCROLLER_FIELDS = { axis: "axis", snapType: "scroll-snap-type", behavior: "scroll-behavior" }
 
 /** A count with its noun, in the singular for one. */
-function count(number, noun) {
+export function count(number, noun) {
   return `${number} ${noun}${number === 1 ? "" : "s"}`
 }
 
@@ -57,9 +59,9 @@ function tally(values) {
   return counts
 }
 
-/** Seconds as milliseconds, to a hundredth. */
-function milliseconds(seconds) {
-  return (seconds * 1000).toFixed(2)
+/** Seconds as milliseconds, to a tenth: a hundredth would tell two takes apart by the jitter of their clocks. */
+export function milliseconds(seconds) {
+  return (seconds * 1000).toFixed(1)
 }
 
 /** The name of the file an image's address ends with, or the address when it ends with none. */
@@ -102,6 +104,11 @@ function slotOf(time, first, period) {
   return Math.round((time - first) / period)
 }
 
+/** Whether a number can be the step of a take: a whole number of slots, one at least. */
+function isStep(step) {
+  return Number.isInteger(step) && step >= 1
+}
+
 /**
  * Where the frames stand on the grid of a period that starts at the first frame's time. `slots[i]` is the slot of
  * frame `i`. `offGrid` lists, by `index`, the frames whose time is further than `GRID_TOLERANCE` of a period from
@@ -123,9 +130,11 @@ export function gridOf(frames, period) {
  * frame in that slot when there is one, else the one shown before it, since a still is one frame repeated;
  * `repeated` counts those. `windows` lists `{ name, from, to }` in slots, both ends included, during which the
  * page moved, so that a frame is owed to every output slot inside one: `missing` lists `{ slot, window }`, the
- * window by its name, for each output slot inside a window that has no frame of its own.
+ * window by its name, for each output slot inside a window that has no frame of its own. `step` must be a whole
+ * number of 1 or more: any other throws a `RangeError`, since a step of zero never reaches the last slot.
  */
 export function timelineOf(slots, step, windows) {
+  if (!isStep(step)) throw new RangeError("The step is a whole number of 1 or more.")
   const held = new Map()
   for (const [at, slot] of slots.entries()) if (!held.has(slot)) held.set(slot, at)
   const last = slots.reduce((most, slot) => Math.max(most, slot), -1)
@@ -145,11 +154,13 @@ export function timelineOf(slots, step, windows) {
 /**
  * Whether the frames keep the cadence of a take: there are two at least, each is on the grid of the period, no
  * slot holds two, and every output slot inside a window has a frame of its own. `windows` lists `{ name, from, to }`
- * in seconds on the frames' clock. The first of these that fails is the one told of. A period of zero fails too.
+ * in seconds on the frames' clock. The first of these that fails is the one told of. A period of zero fails too,
+ * and so does a `step` that is no whole number of 1 or more: such a take is no whole share of the grid.
  */
 export function cadenceVerdict(frames, period, step, windows) {
   if (frames.length < 2) return { passed: false, detail: "fewer than two frames were received" }
   if (!(period > 0)) return { passed: false, detail: "the frames have no period above zero" }
+  if (!isStep(step)) return { passed: false, detail: "the take is no whole share of the grid" }
   const first = frames[0].time
   const grid = `grid of ${milliseconds(period)} ms`
   const { slots, offGrid, shared } = gridOf(frames, period)
@@ -176,6 +187,40 @@ export function cadenceVerdict(frames, period, step, windows) {
   const shown = `${picks.length - repeated} of ${count(picks.length, "frame")} of the take`
   const note = `${count(frames.length, "frame")} on a ${grid}; ${shown} at ${milliseconds(period * step)} ms`
   return { passed: true, detail: "", note: `${note}, ${repeated} repeated` }
+}
+
+/**
+ * Whether the frames come again soon after each input, for a page that never rests, where a frame is owed all the
+ * while. For each input, the last frame at or before the moment it settled is taken with every frame after it up
+ * to the moment the next input started, or up to the last frame after the last input: no two of these in a row
+ * may be further apart than `limit`, in seconds. An input that no frame follows in that time fails too. With `end`,
+ * the moment the take stopped, the wait from the last frame to it counts for the last input as well, so that frames
+ * which stop and never come again fail; without it the take is held only as far as its last frame. The frames are
+ * in the order of their times. With no input it passes.
+ */
+export function resumeVerdict(frames, inputs, limit, end) {
+  if (inputs.length === 0) return { passed: true, detail: "", note: "no input" }
+  const waits = inputs.map(({ index, settled }, at) => {
+    const next = inputs[at + 1]
+    const until = next?.started ?? Infinity
+    const before = frames.filter(({ time }) => time <= settled).slice(-1)
+    const after = frames.filter(({ time }) => time > settled && time <= until)
+    const stop = next === undefined && end !== undefined ? [end] : []
+    const times = [...[...before, ...after].map(({ time }) => time), ...stop]
+    const wait = times.slice(1).reduce((longest, time, last) => Math.max(longest, time - times[last]), 0)
+    return { index, wait, followed: after.length > 0 }
+  })
+  const faults = waits
+    .filter(({ wait, followed }) => !followed || wait > limit)
+    .map(({ index, wait, followed }) =>
+      followed
+        ? `after input ${index} no frame came for ${milliseconds(wait)} ms`
+        : `no frame came after input ${index}`,
+    )
+  if (faults.length > 0) return { passed: false, detail: faults.join("; ") }
+  const longest = waits.reduce((most, one) => (one.wait > most.wait ? one : most))
+  const note = `the longest wait after an input is ${milliseconds(longest.wait)} ms, after input ${longest.index}`
+  return { passed: true, detail: "", note }
 }
 
 /**
@@ -308,16 +353,19 @@ export function identityVerdict(parts, whole) {
 }
 
 /**
- * Whether a file is what was wanted, `{ width, height, rate, frames, audio }`. `probe` is the parsed output of
- * `ffprobe -show_streams -show_format -of json`. The file must hold one video stream of that size, of that many
+ * Whether a file is what was wanted, `{ width, height, rate, frames, audio, marks }`. `probe` is the parsed output
+ * of `ffprobe -show_streams -show_format -of json`. The file must hold one video stream of that size, of that many
  * frames a second within one part in a thousand, and of that many frames, and audio only when `audio` is true.
+ * `marks`, when it is given, names fields of the video stream with the value each must have, such as
+ * `{ color_primaries: "bt709" }`: a file is marked with its color or it is not, whatever its frames hold.
  */
 export function conformanceVerdict(probe, wanted) {
   const streams = probe.streams ?? []
   const videos = streams.filter(({ codec_type }) => codec_type === "video")
   const audios = streams.filter(({ codec_type }) => codec_type === "audio").length
   if (videos.length !== 1) return { passed: false, detail: `the file has ${count(videos.length, "video stream")}` }
-  const [{ codec_name, width, height, r_frame_rate = "", nb_read_frames, nb_frames }] = videos
+  const [video] = videos
+  const { codec_name, width, height, r_frame_rate = "", nb_read_frames, nb_frames } = video
   const size = `${wanted.width}x${wanted.height}`
   const [above, below = "1"] = r_frame_rate.split("/")
   const counted = nb_read_frames ?? nb_frames
@@ -329,6 +377,8 @@ export function conformanceVerdict(probe, wanted) {
     differences.push(`the file has ${counted ?? "an unknown number of"} frames, not ${wanted.frames}`)
   if (wanted.audio && audios === 0) differences.push("the file has no audio")
   if (!wanted.audio && audios > 0) differences.push(`the file has ${count(audios, "audio stream")}`)
+  for (const [field, mark] of Object.entries(wanted.marks ?? {}))
+    if (video[field] !== mark) differences.push(`${field} is ${video[field] ?? "not there"}, not ${mark}`)
   if (differences.length > 0) return { passed: false, detail: differences.join("; ") }
   const audio = wanted.audio ? "audio" : "no audio"
   const note = `${codec_name} ${size}, ${wanted.rate} frames a second, ${count(wanted.frames, "frame")}, ${audio}`
