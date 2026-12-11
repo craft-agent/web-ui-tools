@@ -650,7 +650,10 @@ and every entry point checks them the same way.
   encoding again, and holds the file's decoded frames to those of its parts;
   where they are not, it says that part did not run. Without the engine the
   whole check says it did not run, and exits 2. The workflow that installs
-  the engine runs it on both systems, and installs ffmpeg on one.
+  the engine runs it on Linux, with ffmpeg installed there. A recording in
+  real time keeps its cadence only on a machine fast enough for its size,
+  which the hosted macOS runner is not, so on macOS the check is a person's
+  to run.
 - **One check runs the real OCR programs, outside `pnpm test`.**
   `pnpm run check:image` calls the image tool through the built command line
   on images made for it: the measures, which need no program, and then the
