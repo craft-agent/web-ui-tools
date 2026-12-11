@@ -140,7 +140,8 @@ significant first. One frame of another size fails the take.
   `touchPoints`: one point, `{ x, y, id }` in CSS pixels of the view, with
   `id` 1, and an empty list for the `touchEnd`. The point goes evenly
   along a straight line: the `touchStart` at its start, the ten moves
-  16 ms apart, the tenth on its end, and the `touchEnd` 16 ms after it.
+  16 ms apart with the first 16 ms after the `touchStart`, the tenth on
+  its end, and the `touchEnd` 16 ms after it.
   The events go out on a timer, and not each after the answer to the one
   before, since waiting stretches the swipe. The check gives no
   `timestamp`, and gathers the answers afterwards.
@@ -177,10 +178,13 @@ significant first. One frame of another size fails the take.
   `visible`, and is read at `document.scrollingElement`: none was
   measured here.
 - **A position is measured from a child**, by its `scroll-snap-align` on
-  that axis. For `start` it is the child's start edge from the scroller's,
+  that axis. Of two `scroll-snap-align` values the first is the block axis
+  (y in horizontal writing) and the second the inline axis (x); one value
+  is both. For `start` it is the child's start edge from the scroller's,
   inside the scroller's border. For `center` it is the child's center from
-  the scroller's center. Add the scroller's offset at the moment of the
-  read, and round nothing.
+  the scroller's center: the center of its scrollport, inside its border
+  and without its scrollbar. Add the scroller's offset at the moment of
+  the read, and round nothing.
 - **Cut each to the range the scroller can scroll**: from 0 to the length
   of its content less the length of its box. The page rests on nothing
   outside that range.
@@ -199,12 +203,14 @@ significant first. One frame of another size fails the take.
   that travels two sections. Swipe until the offset is on the position
   wanted, or until a swipe moves nothing, and choose each direction from
   where the scroller is.
-- **Read the offset until it stays the same.** Read it at once after the
-  input's events are answered, and then every 30 ms. A change is seen when
-  the read that shows it is answered. The input has settled after 400 ms
-  with no change, and the reading gives up after 10 s. Keep two moments:
-  when the last change was seen, and when the read before that one was
-  asked. The page is known to have still moved after that earlier read.
+- **Read the offset until it stays the same.** It is the offset of the
+  input's own scroller. Read it at once after the input's events are
+  answered, and ask each next read 30 ms after the answer to the last one.
+  A change is seen when the read that shows it is answered. The input has
+  settled after 400 ms with no change, and the reading gives up after
+  10 s. Keep two moments: when the last change was seen, and when the read
+  before that one was asked. The page is known to have still moved after
+  that earlier read.
 - **Compare a landing to half a device pixel.** Positions are measured from
   the rectangles as they are, and a page reports its offset rounded: a
   card's position of 515.977 is reported as 516. Half a device pixel is

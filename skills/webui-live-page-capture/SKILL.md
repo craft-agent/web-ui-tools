@@ -122,9 +122,13 @@ Each step leaves something the next is held to.
    scroller and its kind, and how long the take holds before the first,
    after each and after the last; the codec, and whether there is audio.
    Ask the person for what the request leaves open: propose, never assume.
-   Propose these holds: 1 s before the first input and after each input,
-   counted from when that input's settle is confirmed, and the stop asked
-   0.3 s after the last hold.
+   Where the request gives the frame and no layout, propose a phone's 360
+   CSS pixels across: the scale is then the frame's width over 360 (3 for
+   1080), and the layout's height is the frame's height over that scale.
+   Propose these holds: 1 s before the first input, counted from when the
+   screencast's start is answered, and 1 s after each input, counted from
+   when that input's settle is confirmed; the stop is asked 0.3 s after
+   the last hold.
    A request that says where the page should rest ("section by section")
    is a plan of positions: tell the person that a swipe sometimes travels
    two positions, and that a take in which one did is set aside and
@@ -148,12 +152,14 @@ Each step leaves something the next is held to.
      rests. A video or a canvas that draws is not among them, and is found
      by looking at the page.
 3. **Try the mechanism on the real page.** A short trial is a run of its
-   own on the take's page, with the screencast running and one input of
-   each kind the plan has. It shows the size of a frame and that an input
-   ends on a measured position, and rules a mechanism out early. The
-   cadence is proved only by a take as long as the real one, held to the
-   verdicts of step 6: the first take that passes them all is the proof,
-   and may be the take that counts.
+   own on the take's page, in a browser, a profile and a page load of its
+   own, with the screencast running and one input of each kind the plan
+   has on each scroller it moves, without going through the page first. It
+   shows the size of a frame and that an input ends on a measured
+   position, and rules a mechanism out early. The cadence is proved only
+   by a take as long as the real one, held to the verdicts of step 6: the
+   first take that passes them all is the proof, and may be the take that
+   counts.
    [references/mechanisms.md](references/mechanisms.md) compares the
    mechanisms and says how each of three things is proved:
    - [the size of a frame](references/mechanisms.md#the-size-of-a-frame);
@@ -169,13 +175,18 @@ Each step leaves something the next is held to.
    position and never by a count, to the last position and back to the
    first, and wait until 0.5 s pass with no request under way, as after
    the load. Then every image is loaded and every scroller is where it
-   started: both are verdicts. Wait 1 s with nothing moving before the
-   take starts, so that the browser's own scrollbar has faded.
+   started: both are verdicts. Where one fails, no take is recorded, and
+   the report says which verdict failed: going through the page is not a
+   take. Then wait 1 s from the settle of the last input of going through
+   the page, sending no input, before the take starts, so that the
+   browser's own scrollbar has faded.
    Where the request is for a first visit, with images arriving as they
    do, leave this step out, and say in the report that what loads during
    the take is on the network's time.
-   - **Measured** (Chromium 159 headless shell, macOS): the scrollbar left
-     by going through the page was still fading 0.27 s into the take.
+   - **Measured** (Chromium 159 headless shell, macOS): a take started at
+     once after going through the page still showed the scrollbar fading
+     0.27 s in; after the 1 s wait, the first frame of the take showed
+     none.
 
 5. **Record, with two ledgers kept as it goes.** For each input: its
    kind, where it started, when, and the offset before and once settled.
@@ -183,7 +194,8 @@ Each step leaves something the next is held to.
    on a link or a control. Each frame is acknowledged as it comes, and
    its image is kept as it came. The ledgers are kept in memory as events
    arrive, and written once the take has stopped: each frame's size and
-   hash are read then.
+   hash are read then. A frame that arrives after the stop was asked, and
+   before the stop is answered, belongs to the take.
 6. **Hold the take to its ledgers, before anything is encoded.**
    - Every frame has the size asked for.
    - Every slot the take shows has a frame of its own while an input moved
@@ -192,23 +204,32 @@ Each step leaves something the next is held to.
      is how a page rounds the offset it reports.
    - The inputs are those of the plan, and none started before the last had
      settled.
-   - The page is as it was: an inspection just after the take against the
-     one before it, in the same page. The snap type and the behavior of
-     each scroller, the text and the `loading` of each image are the same,
-     and the positions to half a device pixel.
+   - The page is as it was: an inspection just after the take against that
+     of step 2, made after the load, in the same page. They are compared
+     in what going through the page does not change: the address, the
+     text, the number of images with each one's source and its `loading`,
+     and each scroller with its axis, its snap type, its behavior and its
+     positions to half a device pixel. Whether an image has loaded, and
+     where a scroller is, are not compared.
    - Every request of the page went where the person approved.
-   - The script's own source places no page. Search every file of it but
-     the search itself for assignments and calls: it assigns no
-     `scrollTop` and no `scrollLeft`, calls no `scrollTo`, `scrollBy` or
-     `scrollIntoView`, sets no `style`, no class and no attribute of the
-     page, and never calls `Input.synthesizeScrollGesture`. Besides
-     those, look for changes to the DOM (creating, moving or removing
-     nodes; setting text or HTML), to storage (cookies, local and session
-     storage, IndexedDB), events dispatched in the page, and the
-     protocol's domains that change a page: `DOM`, `CSS`, `Overlay`,
-     `Animation`, and `Emulation` other than the size. Reading `scrollTop`
-     is how an offset is known, and is none of these. The search names
-     what it looks for, so it is kept out of what it searches.
+   - The script's own source places no page. Search every script that
+     drives the browser, comments included, and not one that only encodes
+     or tabulates; the search itself is left out. It looks for names, for
+     assignments and calls: it assigns no `scrollTop` and no
+     `scrollLeft`, calls no `scrollTo`, `scrollBy` or `scrollIntoView`,
+     sets no `style`, no class and no attribute of the page, and never
+     calls `Input.synthesizeScrollGesture`. Besides those, look for
+     changes to the DOM (creating, moving or removing nodes; setting text
+     or HTML), to storage (cookies, local and session storage, IndexedDB),
+     and events dispatched in the page: `appendChild`, `insertBefore`,
+     `replaceChildren`, `removeChild`, `innerHTML`, `outerHTML`,
+     `textContent`, `setAttribute`, `classList`, `localStorage`,
+     `sessionStorage`, `indexedDB`, `document.cookie` and `dispatchEvent`.
+     Look also for the methods of the protocol that begin `DOM.`, `CSS.`,
+     `Overlay.`, `Animation.` or `Emulation.`, other than the one that sets
+     the size. Reading `scrollTop` is how an offset is known, and is none
+     of these. The search names what it looks for, so it is kept out of
+     what it searches.
 
    A take that fails a verdict is set aside and recorded again, once what
    failed is understood: [when it does not work](#when-it-does-not-work).

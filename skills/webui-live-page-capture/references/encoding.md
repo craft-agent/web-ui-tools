@@ -28,7 +28,9 @@ file shows.
   frame of their own, how many show an earlier one, and why. A run of
   repeated frames is the capturer's wait when it begins within 0.1 s of an
   input's last change seen, lasts 0.2 s or more, and something on the page
-  kept moving. Any other run is a still.
+  kept moving. Any other run is a still. A run begins at the time of the
+  slot of its first repeated frame, and "within 0.1 s" is from 0 to 0.1 s
+  after the last change seen.
 - **A frame is written as it came.** Each frame of the timeline becomes a
   numbered file, `frames/00000.png` and on, with the bytes the browser
   sent. Nothing is decoded or drawn again on the way.
@@ -137,6 +139,10 @@ Whatever it then writes to standard error is an error.
   all its parts. Its `color_range`, `color_space`, `color_primaries` and
   `color_transfer` are `tv`, `bt709`, `bt709` and `bt709` for the example
   above. It has no audio stream, or one where audio was asked for.
+- **Whether every frame is a key frame**, as the example makes them:
+  `ffprobe -v error -select_streams v:0 -show_entries frame=key_frame -of csv=p=0 take.mp4`.
+  Count the lines whose first field is `1`, since a line may carry more
+  fields than one. The count equals the number of frames of the file.
 - **A decode of the whole file that says nothing**:
   `ffmpeg -v error -i take.mp4 -f null -`. It decodes from the first frame
   to the last and writes no file.
