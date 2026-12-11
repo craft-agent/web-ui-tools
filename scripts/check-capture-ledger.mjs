@@ -127,8 +127,8 @@ export function gridOf(frames, period) {
 /**
  * The frames a take shows when it takes every `step`-th slot of the grid, from slot 0 to the last frame's slot:
  * output frame `k` shows slot `k * step`. `picks[k]` is the position in `slots` of the frame it shows: the first
- * frame in that slot when there is one, else the one shown before it, since a still is one frame repeated;
- * `repeated` counts those. `windows` lists `{ name, from, to }` in slots, both ends included, during which the
+ * frame in that slot when there is one, else the last frame of any slot before it, since nothing came after that
+ * frame and it is what the page still showed; `repeated` counts the slots with no frame of their own. `windows` lists `{ name, from, to }` in slots, both ends included, during which the
  * page moved, so that a frame is owed to every output slot inside one: `missing` lists `{ slot, window }`, the
  * window by its name, for each output slot inside a window that has no frame of its own. `step` must be a whole
  * number of 1 or more: any other throws a `RangeError`, since a step of zero never reaches the last slot.
@@ -138,11 +138,15 @@ export function timelineOf(slots, step, windows) {
   const held = new Map()
   for (const [at, slot] of slots.entries()) if (!held.has(slot)) held.set(slot, at)
   const last = slots.reduce((most, slot) => Math.max(most, slot), -1)
+  // The frames in the order of their slots, and how many of them are on a slot before the one being shown.
+  const inOrder = slots.map((_, at) => at).sort((one, other) => slots[one] - slots[other] || one - other)
+  let before = 0
   const picks = []
   const missing = []
   let repeated = 0
   for (let slot = 0; slot <= last; slot += step) {
-    picks.push(held.get(slot) ?? picks.at(-1))
+    while (before < inOrder.length && slots[inOrder[before]] < slot) before += 1
+    picks.push(held.get(slot) ?? inOrder[before - 1])
     if (held.has(slot)) continue
     repeated += 1
     const window = windows.find(({ from, to }) => slot >= from && slot <= to)

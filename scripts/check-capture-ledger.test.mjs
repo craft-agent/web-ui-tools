@@ -149,13 +149,15 @@ describe("the timeline of a take", () => {
 
   test("takes every second slot of a grid of 60 a second, and owes a frame only inside a window", () => {
     const missing = [{ slot: 4, window: "snap 1" }]
-    expect(timelineOf(slotsBut(4, 10), 2, windows)).toEqual({ picks: [0, 2, 2, 5, 7, 7, 10], missing, repeated: 2 })
+    expect(timelineOf(slotsBut(4, 10), 2, windows)).toEqual({ picks: [0, 2, 3, 5, 7, 8, 10], missing, repeated: 2 })
     expect(timelineOf(slotsBut(3), 2, windows)).toEqual({ picks: [0, 2, 3, 5, 7, 9, 11], missing: [], repeated: 0 })
     expect(timelineOf(slotsBut(3), 1, windows).missing).toEqual([{ slot: 3, window: "snap 1" }])
   })
 
-  test("repeats the frame shown before through a still, and shows the first frame of a shared slot", () => {
-    expect(timelineOf([0, 1, 7, 8], 2, [])).toEqual({ picks: [0, 0, 0, 0, 3], missing: [], repeated: 3 })
+  test("shows the last frame that came through a still, and the first frame of a shared slot", () => {
+    // The frame of slot 1 is on no slot the take shows, and it is what the page showed until slot 7.
+    expect(timelineOf([0, 1, 7, 8], 2, [])).toEqual({ picks: [0, 1, 1, 1, 3], missing: [], repeated: 3 })
+    expect(timelineOf([0, 2, 3, 3, 9], 2, []).picks).toEqual([0, 1, 3, 3, 3])
     expect(timelineOf([0, 1, 1, 2], 1, []).picks).toEqual([0, 1, 3])
     expect(timelineOf([], 2, windows)).toEqual({ picks: [], missing: [], repeated: 0 })
   })
