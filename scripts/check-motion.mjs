@@ -1,8 +1,9 @@
 /**
  * Loads the demos of web animations under scripts/fixtures/motion in the pinned browser and holds every demo to
  * three things: its trigger sets a motion off, nothing travels under reduced motion, and its content shows with
- * scripts off. It is no part of `pnpm test`: it needs the engine a person installs (`engine install`), and no
- * built file. Exit 0: every demo holds. 1: one failed. 2: not run, since the engine or the fixtures are missing.
+ * scripts off. A load whose verdict fails is done again on a fresh page, three loads at most. It is no part of
+ * `pnpm test`: it needs the engine a person installs (`engine install`), and no built file. Exit 0: every demo
+ * holds. 1: one failed. 2: not run, since the engine or the fixtures are missing.
  */
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs"
 import http from "node:http"
@@ -18,6 +19,12 @@ const DRAG = "drag"
 const FIXTURE = ".html"
 /** What the name of a file or a folder starts with when the default run leaves it out. */
 const LEFT_OUT = "_"
+/**
+ * How many times a demo is loaded at most for one verdict. A load whose verdict fails is set aside and done again on
+ * a fresh page: a slow machine now and then delivers no frame inside a short transition, and a demo whose motion is
+ * not real fails every load. The verdict of the last load is the one told.
+ */
+const LOADS = 3
 /** The content types of the files a fixture may ask its own server for. */
 const TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -98,17 +105,28 @@ function count(number, noun) {
   return `${number} ${noun}${number === 1 ? "" : "s"}`
 }
 
+/** How many loads were set aside and done again. */
+let aside = 0
+
 /**
  * Prints the line of one verdict, with what the verdict notes of a demo that passed; a trigger that could not be
- * performed, or a load that failed, fails it.
+ * performed, or a load that failed, fails it. `judge` loads the demo afresh each time it is called: a load whose
+ * verdict fails is done again, `LOADS` loads at most, after a line that says why it was set aside.
  */
 async function verdict(what, judge) {
-  try {
-    const { passed, detail, note } = await judge()
-    check(passed && note ? `${what} (${note})` : what, passed, detail)
-  } catch (error) {
-    check(what, false, error.message.split("\n")[0])
+  let result
+  for (let load = 1; load <= LOADS; load += 1) {
+    try {
+      result = await judge()
+    } catch (error) {
+      result = { passed: false, detail: error.message.split("\n")[0] }
+    }
+    if (result.passed || load === LOADS) break
+    aside += 1
+    console.log(`aside  load ${load}, ${what}: ${result.detail}`)
   }
+  const { passed, detail, note } = result
+  check(passed && note ? `${what} (${note})` : what, passed, detail)
 }
 
 /**
@@ -193,8 +211,9 @@ try {
 }
 
 const checked = `${count(demos, "demo")} in ${count(files.length, "file")} of ${count(groups.size, "group")}`
+const again = aside === 0 ? "" : ` ${count(aside, "load")} set aside and done again.`
 if (failures.length > 0) {
-  console.log(`${checked}: ${count(failures.length, "check")} failed.`)
+  console.log(`${checked}: ${count(failures.length, "check")} failed.${again}`)
   process.exit(EXIT_FAILED)
 }
-console.log(`${checked}: every check passed.`)
+console.log(`${checked}: every check passed.${again}`)

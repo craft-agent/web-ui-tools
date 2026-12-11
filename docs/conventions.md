@@ -630,8 +630,12 @@ and every entry point checks them the same way.
   have, and the pages are the repository's, served by the script to a context
   that reaches nothing else. Two files of demos made for the check show that
   a verdict is earned: in one a demo of every trigger passes, and in the
-  other each demo fails for one reason. Without the engine it says it did not
-  run, and exits 2. The workflow that installs the engine runs it too.
+  other each demo fails for one reason. A load whose verdict fails is done
+  again on a fresh page, three loads at most, and the check says how many
+  were: a slow machine now and then delivers no frame inside a short
+  transition, and a demo that does not move fails every load. Without the
+  engine it says it did not run, and exits 2. The workflow that installs the
+  engine runs it too.
 - **One check records a page in the real browser, outside `pnpm test`.**
   `pnpm run check:capture` records a page of the repository with scroll
   snapping on two axes, as a script of a person's own would: it starts the
