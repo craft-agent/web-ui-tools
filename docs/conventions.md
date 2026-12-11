@@ -857,6 +857,14 @@ and every entry point checks them the same way.
 - **A page cannot act on the machine.** A download it starts is not saved, a
   permission it asks for is denied, a dialog it opens is dismissed, and a
   window it opens is not followed.
+- **The browser runs in its sandbox.** The driver and `engine install` start
+  it with Chromium's sandbox, which keeps a page's code from the machine; the
+  proxy, the fresh context and the absent credential hold what a page may
+  reach. Where the system cannot give the browser its sandbox (as root, or
+  where user namespaces are restricted), the start fails and says how to let
+  the system give it, or to set `no_browser_sandbox`, which starts it
+  without. Nothing else turns the sandbox off, and no argument of a call
+  does.
 - **Every page is loaded through one loader**, which applies all of the
   above; no tool starts a browser itself.
 
@@ -1418,12 +1426,13 @@ Limits:
   install whose library names another build, or whose rules are of another
   version, is refused, so neither a browser update nor new rules move a
   finding silently.
-- **The install ends by starting the browser.** A machine that lacks a system
-  library the browser needs learns it then, with what the browser reported,
-  not at the first check. The command installs no system package: that takes
-  a package manager and root. The builds are for macOS and for Linux with
-  glibc, on arm64 and x64, and elsewhere the command fails before any
-  download.
+- **The install ends by starting the browser**, with its sandbox, as the tools
+  start it. A machine that lacks a system library the browser needs, or that
+  cannot give it a sandbox, learns it then, with what the browser reported or
+  what to do, not at the first check. The command installs no system
+  package: that takes a package manager and root. The builds are for macOS
+  and for Linux with glibc, on arm64 and x64, and elsewhere the command fails
+  before any download.
 - **The driver runs under the Node `engine install` ran under**, which the
   record names. A plugin host may be another runtime, and a harness may keep
   a Node of its own, so a `node` looked for on `PATH` at each call would be a
