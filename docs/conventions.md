@@ -1525,6 +1525,24 @@ Limits:
   Whether a motion looks like its entry stays a person's to see. The check is
   outside `pnpm test`, as the other checks in the real browser are, and the
   demos are no part of what the package ships.
+- **A skill that has a browser started says what holds that browser.** The
+  rules of loading are written of a tool: the one loader, `page_hosts`, a
+  fresh context for every call. The capture skill has a script of a person's
+  own start a browser, and no loader holds it. The skill says so, and what
+  stands in their place: a process and a profile of its own, never a browser
+  that is already running, and no page but those the person approved, with a
+  ledger of every request to show it. The engine's browser may be the one
+  such a script starts, and `engine status` says where it is.
+- **The procedure the capture skill gives was run before it shipped, and
+  what one build did is marked.** `pnpm run check:capture` records a page as
+  the skill says, in the pinned browser. An observation that belongs to one
+  build of a browser or of ffmpeg, or to one system, begins with
+  `**Measured**` and names the build and the system in parentheses: the
+  skill tells its reader to probe such a line again before relying on it
+  elsewhere. A test holds every such line to that form, every command the
+  skill gives for the file to the arguments the check runs, and every call
+  of the DevTools protocol the skill names to one the check makes or one the
+  test lists as measured and not run.
 - **Every link and anchor in a skill resolves**, and a test checks it: a
   reference an agent is sent to and cannot find costs it the step. A relative
   link stays inside the skill's own folder, since a harness may install that
