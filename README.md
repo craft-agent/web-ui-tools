@@ -89,7 +89,7 @@ setting allows: by default, those served on the local machine. A tool that
 measures writes no file, so `read_only` leaves every check and takes only the
 tools that save.
 
-Two skills belong to no toolset, and an agent follows them with or without
+Three skills belong to no toolset, and an agent follows them with or without
 the tools:
 
 - **`webui-design-craft`**: how to give a web interface a visual direction,
@@ -108,11 +108,15 @@ the tools:
   reduced motion. It is no rulebook: the request decides what moves, and a
   duration or a curve is the target's own, or a fallback the skill proposes
   and reports. Every build was run in a browser before it was written down.
-
-More is being built, and no release holds any of it yet:
-
-- one more skill that needs no tool: `webui-live-page-capture` (recording a
-  live page's motion to video).
+- **`webui-live-page-capture`**: how to record a live page's real motion to
+  video, and to show that the recording is faithful. It is a procedure, and
+  the package ships no recorder: an agent writes a small script that starts
+  a Chromium of its own, speaks the DevTools protocol to it and moves the
+  page by the browser's own input alone, then encodes the frames with
+  ffmpeg, which the package does not ship either. The browser is configured
+  and the page is never touched, each step leaves a ledger, and a claim says
+  no more than its check shows. What one build of a browser did is marked as
+  measured, to be probed again on another.
 
 [`docs/tools.md`](docs/tools.md) lists every tool with what it does and its
 write class.

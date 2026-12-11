@@ -1,8 +1,9 @@
 // Loads pages this script serves itself in the real browser, through the page
-// loader and the built driver, and checks what comes back. It is no part of
-// `pnpm test`: it needs the engine a person installs (`engine install`) and the
-// built files (`pnpm run build`). Exit 0: every check passed. 1: one failed.
-// 2: not run, since the engine or the build is missing.
+// loader and the built driver, and checks what comes back. It also asks the
+// built command line where the browser is. It is no part of `pnpm test`: it
+// needs the engine a person installs (`engine install`) and the built files
+// (`pnpm run build`). Exit 0: every check passed. 1: one failed. 2: not run,
+// since the engine or the build is missing.
 import { execFileSync } from "node:child_process"
 import dgram from "node:dgram"
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
@@ -11,7 +12,20 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { build } from "esbuild"
-import { EXIT_FAILED, ONE_PIXEL, OUTSIDE, ROOT, check, failures, listen, notRun, stateDir } from "./check-shared.mjs"
+import {
+  CLI_FILE,
+  EXIT_FAILED,
+  ONE_PIXEL,
+  OUTSIDE,
+  ROOT,
+  check,
+  engineStatus,
+  failures,
+  isExecutable,
+  listen,
+  notRun,
+  stateDir,
+} from "./check-shared.mjs"
 
 const CLI = "web-ui-tools-cli"
 /** How much of a load's JSON a failed check shows. */
@@ -82,6 +96,7 @@ function browsersOf(directory) {
 }
 
 if (!existsSync(join(ROOT, "dist", "driver.js"))) notRun("dist/driver.js is missing; run pnpm run build.")
+if (!existsSync(CLI_FILE)) notRun("dist/cli.js is missing; run pnpm run build.")
 
 const bundleDir = mkdtempSync(join(tmpdir(), "check-engine-"))
 const reached = []
@@ -216,6 +231,13 @@ try {
   const left = scratch === undefined ? undefined : browsersOf(scratch)
   if (left === undefined) console.log("skip   no browser process is left (pgrep is not available)")
   else check("no browser process is left", left === 0, `${left} processes`)
+
+  const { printed, browser } = engineStatus(context.stateDir)
+  check(
+    "engine status names the browser's executable, a file that can be run",
+    browser !== undefined && isExecutable(browser),
+    printed.trim(),
+  )
 
   let refusal
   try {

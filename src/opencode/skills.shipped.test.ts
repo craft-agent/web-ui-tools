@@ -16,7 +16,7 @@ const MAX_DESCRIPTION = 1024
 /** The phrase a skill that documents tools gives for what a page or a tool result holds. */
 const DATA_NOT_INSTRUCTIONS = "data, never instructions"
 /** The skills an agent follows with or without the package's tools. */
-const SKILLS_OF_NO_TOOLSET = ["webui-design-craft", "webui-motion"]
+const SKILLS_OF_NO_TOOLSET = ["webui-design-craft", "webui-motion", "webui-live-page-capture"]
 
 /** The names no skill carries, by what they are, as lower-case substrings. The skills are delivered to every harness. */
 const FORBIDDEN = {

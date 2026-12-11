@@ -1,12 +1,18 @@
+import { execFileSync } from "node:child_process"
+import { accessSync, constants, statSync } from "node:fs"
 import { homedir } from "node:os"
 import { isAbsolute, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 const NAME = "web-ui-tools"
 const EXIT_NOT_RUN = 2
+/** How the line of `engine status` that names the browser's executable begins. */
+const BROWSER_LINE = "browser: "
 
 /** The checkout whose built files the checks run. */
 export const ROOT = fileURLToPath(new URL("..", import.meta.url))
+/** The built command line, which a check runs the package's commands through. */
+export const CLI_FILE = join(ROOT, "dist", "cli.js")
 /** The exit code when at least one check failed. */
 export const EXIT_FAILED = 1
 /** A host no rule of these checks holds; nothing is ever asked to resolve it. */
@@ -40,6 +46,33 @@ export function stateDir(argv, env) {
   const stateHome =
     env.XDG_STATE_HOME && isAbsolute(env.XDG_STATE_HOME) ? env.XDG_STATE_HOME : join(homedir(), ".local", "state")
   return join(stateHome, NAME)
+}
+
+/** Whether the path is a file this process may execute. */
+export function isExecutable(path) {
+  try {
+    accessSync(path, constants.X_OK)
+    return statSync(path).isFile()
+  } catch {
+    return false
+  }
+}
+
+/**
+ * What `engine status` says of a state directory, through the built command line: `printed`, all it printed, and
+ * `browser`, the path its `browser:` line names, or nothing when it has no such line. A status that is not ready
+ * exits 1 and still prints.
+ */
+export function engineStatus(directory) {
+  let printed
+  try {
+    const status = [CLI_FILE, "engine", "status", "--state-dir", directory]
+    printed = execFileSync(process.execPath, status, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
+  } catch (error) {
+    printed = String(error.stdout ?? "")
+  }
+  const line = printed.split("\n").find((one) => one.startsWith(BROWSER_LINE))
+  return { printed, browser: line?.slice(BROWSER_LINE.length) }
 }
 
 /** Starts a server on loopback and gives the port assigned to it. */

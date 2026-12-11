@@ -256,3 +256,12 @@ export async function writeReadyEngine(
   await writeFile(paths.record, `${JSON.stringify(record, null, 2)}\n`)
   return record
 }
+
+/** Writes a file anyone may run at `directory/name` in the pinned build of an engine's browser, and returns its path. */
+export async function writeBrowserExecutable(stateDir: string, directory: string, name: string): Promise<string> {
+  const dir = join(enginePaths(stateDir).browser, directory)
+  await mkdir(dir, { recursive: true })
+  const path = join(dir, name)
+  await writeExecutable(path, "#!/bin/sh\n")
+  return path
+}

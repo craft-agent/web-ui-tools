@@ -7,6 +7,7 @@ import {
   RULES_NAME,
   RULES_VERSION,
   ToolError,
+  findEngineBrowser,
   installEngine,
   readEngineState,
   type EngineState,
@@ -24,6 +25,8 @@ import { EXIT_FAILED, EXIT_OK, EXIT_USAGE, type CommandIo } from "./command-io"
 const USAGE = `Use engine install|status [${STATE_DIR_FLAG} <path>].`
 const PIN_DIR_PART = "engine"
 const UNKNOWN = "unknown"
+/** What the `browser:` line says when the build holds no executable. */
+const NOT_FOUND = "not found"
 const NEEDS_NODE =
   "engine install must run under Node.js, which the engine's driver also runs under. Run this command line with node."
 const SHELL_SAFE = /^[A-Za-z0-9_\/.,:=@%+-]+$/
@@ -79,12 +82,14 @@ function mismatchReason(state: EngineState): string {
   }
 }
 
-function statusLines(state: EngineState, target: CommandStateDir): string[] {
+/** The lines `status` prints; `browser` is the path of the browser's executable, which only a ready engine names. */
+function statusLines(state: EngineState, target: CommandStateDir, browser: string | null): string[] {
   switch (state.status) {
     case "ready":
       return [
         `engine: ready (${LIBRARY_NAME} ${state.library_version ?? UNKNOWN}, Chromium headless shell ${state.browser_version ?? UNKNOWN}, ${RULES_NAME} ${state.rules_version ?? UNKNOWN})`,
         `directory: ${state.dir}`,
+        `browser: ${browser ?? NOT_FOUND}`,
         `node: ${state.node ?? UNKNOWN}`,
       ]
     case "missing":
@@ -97,7 +102,8 @@ function statusLines(state: EngineState, target: CommandStateDir): string[] {
 async function status(target: CommandStateDir, io: CommandIo): Promise<number> {
   try {
     const state = await readEngineState(target.stateDir)
-    io.stdout(`${statusLines(state, target).join("\n")}\n`)
+    const browser = state.status === "ready" ? await findEngineBrowser(target.stateDir) : null
+    io.stdout(`${statusLines(state, target, browser).join("\n")}\n`)
     return state.status === "ready" ? EXIT_OK : EXIT_FAILED
   } catch (error) {
     return handleCommandError(error, io)

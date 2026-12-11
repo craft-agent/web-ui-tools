@@ -11,7 +11,7 @@ import {
   enginePaths,
   type EngineRecord,
 } from "../core"
-import { removeTempDirs, tempDir, writeReadyEngine } from "../core/engine/engine.testing"
+import { removeTempDirs, tempDir, writeBrowserExecutable, writeReadyEngine } from "../core/engine/engine.testing"
 import { PROJECT } from "../project"
 import { EXIT_FAILED, EXIT_OK } from "./cli"
 import { STATE_DIR_FLAG } from "./command-args"
@@ -21,6 +21,9 @@ import { cli } from "./testing"
 afterEach(removeTempDirs)
 
 const INSTALL = `${PROJECT.cli} engine install`
+const READY = `engine: ready (${LIBRARY_NAME} ${LIBRARY_VERSION}, Chromium headless shell ${BROWSER_VERSION}, ${RULES_NAME} ${RULES_VERSION})`
+/** Where a build keeps the browser's executable, and under which name. */
+const BUILD = { directory: "chrome-headless-shell-mac-arm64", name: "chrome-headless-shell" }
 
 /** The `status` run for `stateDir` named by the flag, which the suggested command then repeats. */
 function status(stateDir: string) {
@@ -32,13 +35,26 @@ function reinstall(what: string, stateDir: string): string {
 }
 
 describe("engine status", () => {
-  test("reports ready with its directory and Node", async () => {
+  test("reports ready with its directory, its browser's executable and its Node", async () => {
+    const stateDir = await tempDir()
+    const record = await writeReadyEngine(stateDir)
+    const browser = await writeBrowserExecutable(stateDir, BUILD.directory, BUILD.name)
+    const run = await status(stateDir)
+    expect(run.code).toBe(EXIT_OK)
+    expect(run.stdout).toBe(
+      `${READY}\ndirectory: ${enginePaths(stateDir).dir}\nbrowser: ${browser}\nnode: ${record.node}\n`,
+    )
+    expect(browser).toBe(join(enginePaths(stateDir).browser, BUILD.directory, BUILD.name))
+    expect(run.stderr).toBe("")
+  })
+
+  test("reports ready, with no browser found, when the build holds no executable", async () => {
     const stateDir = await tempDir()
     const record = await writeReadyEngine(stateDir)
     const run = await status(stateDir)
     expect(run.code).toBe(EXIT_OK)
     expect(run.stdout).toBe(
-      `engine: ready (${LIBRARY_NAME} ${LIBRARY_VERSION}, Chromium headless shell ${BROWSER_VERSION}, ${RULES_NAME} ${RULES_VERSION})\ndirectory: ${enginePaths(stateDir).dir}\nnode: ${record.node}\n`,
+      `${READY}\ndirectory: ${enginePaths(stateDir).dir}\nbrowser: not found\nnode: ${record.node}\n`,
     )
     expect(run.stderr).toBe("")
   })
@@ -143,6 +159,15 @@ describe("engine status of an engine that needs a reinstall", () => {
   test("another platform", async () => {
     const stateDir = await tempDir()
     await writeReadyEngine(stateDir, { os: "plan9", arch: "mips" })
+    const run = await status(stateDir)
+    expect(run.code).toBe(EXIT_FAILED)
+    expect(run.stdout).toBe(reinstall("it was installed on another platform", stateDir))
+  })
+
+  test("names no browser, even with an executable in the build", async () => {
+    const stateDir = await tempDir()
+    await writeReadyEngine(stateDir, { os: "plan9", arch: "mips" })
+    await writeBrowserExecutable(stateDir, BUILD.directory, BUILD.name)
     const run = await status(stateDir)
     expect(run.code).toBe(EXIT_FAILED)
     expect(run.stdout).toBe(reinstall("it was installed on another platform", stateDir))

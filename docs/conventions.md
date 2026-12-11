@@ -632,6 +632,32 @@ and every entry point checks them the same way.
   a verdict is earned: in one a demo of every trigger passes, and in the
   other each demo fails for one reason. Without the engine it says it did not
   run, and exits 2. The workflow that installs the engine runs it too.
+- **One check records a page in the real browser, outside `pnpm test`.**
+  `pnpm run check:capture` records a page of the repository with scroll
+  snapping on two axes, as a script of a person's own would: it starts the
+  engine's browser as a process of its own on a fresh profile, speaks the
+  DevTools protocol to it, and moves the page by the browser's own input
+  alone. It uses neither the loader nor the engine's library, since such a
+  script has neither, and the page is the repository's, served by the check
+  on the loopback to a browser under which no name of a host resolves. It
+  holds the take to what a script can tell: every frame has the size asked
+  for, a frame comes in every slot while an input moves the page, each input
+  ends on a position measured on the page, the inputs are those of the plan,
+  the page is afterwards as it was, and every request of the page went to
+  the check's own server. One more verdict holds a limit of the pinned build
+  in view: how long the frames stay away after an input, though the page
+  still changes. A take that fails a verdict is set aside and recorded
+  again, three takes at most, and the check says how many were: a busy
+  machine loses a frame now and then, and a fault of the procedure fails
+  every take. Where ffmpeg and ffprobe
+  are on `PATH` it encodes the take, joins it to a second part without
+  encoding again, and holds the file's decoded frames to those of its parts;
+  where they are not, it says that part did not run. Without the engine the
+  whole check says it did not run, and exits 2. The workflow that installs
+  the engine runs it on Linux, with ffmpeg installed there. A recording in
+  real time keeps its cadence only on a machine fast enough for its size,
+  which the hosted macOS runner is not, so on macOS the check is a person's
+  to run.
 - **One check runs the real OCR programs, outside `pnpm test`.**
   `pnpm run check:image` calls the image tool through the built command line
   on images made for it: the measures, which need no program, and then the
@@ -1399,11 +1425,11 @@ Limits:
   a Node of its own, so a `node` looked for on `PATH` at each call would be a
   different program by harness, or none.
 - **`engine status` reads files and runs nothing.** It says `ready` with the
-  versions, `missing`, or `mismatch` with what it found: another release's
-  engine, rules of another version or none, a browser or a Node that is gone,
-  an install made on another platform. An engine an earlier release installed
-  without the rules is a mismatch, and `engine install` brings it up to the
-  pin.
+  versions and where the browser's executable is, `missing`, or `mismatch`
+  with what it found: another release's engine, rules of another version or
+  none, a browser or a Node that is gone, an install made on another platform.
+  An engine an earlier release installed without the rules is a mismatch, and
+  `engine install` brings it up to the pin.
 - **No engine, no failed check.** Without the browser, or with one that does
   not match the pin, `webui_page_read` returns its report with every check
   `not_run`, the reason, and the command that installs the browser. A check
@@ -1499,6 +1525,24 @@ Limits:
   Whether a motion looks like its entry stays a person's to see. The check is
   outside `pnpm test`, as the other checks in the real browser are, and the
   demos are no part of what the package ships.
+- **A skill that has a browser started says what holds that browser.** The
+  rules of loading are written of a tool: the one loader, `page_hosts`, a
+  fresh context for every call. The capture skill has a script of a person's
+  own start a browser, and no loader holds it. The skill says so, and what
+  stands in their place: a process and a profile of its own, never a browser
+  that is already running, and no page but those the person approved, with a
+  ledger of every request to show it. The engine's browser may be the one
+  such a script starts, and `engine status` says where it is.
+- **The procedure the capture skill gives was run before it shipped, and
+  what one build did is marked.** `pnpm run check:capture` records a page as
+  the skill says, in the pinned browser. An observation that belongs to one
+  build of a browser or of ffmpeg, or to one system, begins with
+  `**Measured**` and names the build and the system in parentheses: the
+  skill tells its reader to probe such a line again before relying on it
+  elsewhere. A test holds every such line to that form, every command the
+  skill gives for the file to the arguments the check runs, and every call
+  of the DevTools protocol the skill names to one the check makes or one the
+  test lists as measured and not run.
 - **Every link and anchor in a skill resolves**, and a test checks it: a
   reference an agent is sent to and cannot find costs it the step. A relative
   link stays inside the skill's own folder, since a harness may install that
