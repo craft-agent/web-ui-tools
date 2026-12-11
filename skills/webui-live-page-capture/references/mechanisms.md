@@ -25,7 +25,8 @@ take longer than 25 s were not run.
 
 Each is shown on the page that is to be recorded, at the size and the
 length of the real take, and never assumed from this file. A short trial
-only rules a mechanism out.
+shows the size and the input. For the cadence it only rules a mechanism
+out.
 
 ## The mechanisms
 
@@ -60,6 +61,41 @@ here and in the sections below.
 - **The browser's own recorder** encodes the page itself and returns a
   file, with no frame to hold. Both builds have it.
 
+## From the socket to a page
+
+- **The socket is the browser's.** With the port and the path the file
+  `DevToolsActivePort` holds, its address is `ws://127.0.0.1:<port><path>`.
+  A message is JSON with an `id`, a `method` and its `params`. The answer
+  carries the same `id`, and a message with no `id` is an event.
+- **A page is a target with a session.** `Target.createTarget` with the
+  `url` `about:blank` gives a `targetId`, and `Target.attachToTarget` with
+  that and `flatten: true` gives a `sessionId`. Every message for the page
+  carries that `sessionId`, and so does every event from it.
+  - **Measured** (Chromium 159 headless shell, macOS): the page the browser
+    opened at its start, attached to in the same way, gave a take as a
+    created one does.
+- **Listen before the page loads.** Turn on the `Page` and the `Network`
+  domains, each by its `enable`, and set the size. Then call
+  `Page.navigate`, wait for `Page.loadEventFired`, and go on waiting until
+  no request is under way and none has started for a moment: an image that
+  loads lazily near the view is asked for only after the load event. A
+  request starts with `Network.requestWillBeSent` and ends with
+  `Network.loadingFinished` or `Network.loadingFailed`. The check waits
+  for half a second of quiet.
+- **A read is `Runtime.evaluate`** of an expression that only reads, with
+  `returnByValue: true`.
+- **A frame of the screencast** comes as a `Page.screencastFrame` event. It
+  holds `data`, the image in base64; `metadata.timestamp`, its time in
+  seconds since the epoch; and a `sessionId` of its own, a number that is
+  not the page's session. `Page.screencastFrameAck` takes that number.
+- **Frames and inputs are compared as on one clock.** A frame's time is
+  the browser's, in seconds since the epoch. An input's is the script's
+  own, read in the same unit, and the check compares the two as they are.
+  - **Measured** (Chromium 159 headless shell, macOS): a frame's timestamp
+    runs a little ahead of its arrival. In one take a frame reached the
+    script 2 ms before its timestamp at the median, and between 5 ms
+    before it and 19 ms after it.
+
 ## The size of a frame
 
 A layout in CSS pixels becomes a frame in device pixels by a scale, and
@@ -77,6 +113,13 @@ where the scale is set decides which mechanism follows it.
   never narrower than 500 pixels, so a narrower layout needs the override.
   The launch scale with an override of the size alone gave 1080x1920 for a
   screenshot and for the screencast.
+- **Measured** (Chromium 159 headless shell, macOS): `maxWidth` and
+  `maxHeight` of `Page.startScreencast` make no frame larger. Asked for
+  1080x1920 under the override at scale 3, the frames were 360x640.
+- **Measured** (Chromium 159 headless shell, macOS): in takes with
+  `mobile: true` in the override, the browser draws its own thin scrollbar
+  over a scroller while it moves, and it is in the frames. Tell the person
+  it is there: no way of hiding it was measured.
 
 So the scale goes where the browser starts, and the override carries the
 size alone. The check starts the browser with
@@ -92,11 +135,19 @@ significant first. One frame of another size fails the take.
 
 ## The browser's own input
 
-- **A touch swipe** is a `touchStart`, about ten `touchMove` over about
-  160 ms and a `touchEnd`, each an `Input.dispatchTouchEvent`, sent without
-  waiting for the answer to each: waiting stretches the swipe. The check
-  moves one point from 75% to 25% of the scroller's visible rectangle along
-  its axis, and gathers the answers afterwards.
+- **A touch swipe** is a `touchStart`, about ten `touchMove` and a
+  `touchEnd`, each an `Input.dispatchTouchEvent` with its `type` and its
+  `touchPoints`: one point, `{ x, y, id }` in CSS pixels of the view, and
+  an empty list for the `touchEnd`. The events go out on a timer, and not
+  each after the answer to the one before, since waiting stretches the
+  swipe. The check sends a move every 16 ms for 160 ms and the end one step
+  after the last move, gives no `timestamp`, and gathers the answers
+  afterwards.
+  - **Measured** (Chromium 159 headless shell, macOS): a swipe whose end
+    went out with its last move coasted and settled the same.
+- **Its point** goes from 75% to 25% of the scroller's visible rectangle
+  along its axis, at the middle across it, and the other way to go back.
+  The visible rectangle is the scroller's box, cut to the view.
 - **A wheel event** is one `Input.dispatchMouseEvent` of the type
   `mouseWheel` at a point over the scroller, with a `deltaX` or a `deltaY`:
   400 CSS pixels in the check, which sends no key.
@@ -117,7 +168,30 @@ significant first. One frame of another size fails the take.
   Linux one or two swipes in ten travelled two. Each ended on a measured
   position.
 
-What follows for a script:
+### The positions a scroller can settle on
+
+- **What scrolls** is an element whose content is longer than its box on
+  an axis, with a computed overflow of `auto` or `scroll` on that axis.
+  A document that scrolls as a whole does so with an overflow of
+  `visible`, and is read at `document.scrollingElement`: none was
+  measured here.
+- **A position is measured from a child**, by its `scroll-snap-align` on
+  that axis. For `start` it is the child's start edge from the scroller's,
+  inside the scroller's border. For `center` it is the child's center from
+  the scroller's center. Add the scroller's offset at the moment of the
+  read, and round nothing.
+- **Cut each to the range the scroller can scroll**: from 0 to the length
+  of its content less the length of its box. The page rests on nothing
+  outside that range.
+  - **Measured** (Chromium 159 headless shell, macOS): in the page of the
+    check the first card measures 12 pixels before 0 and the last 12 beyond
+    the range, and the strip rests at 0 and at the end of its range.
+- **This is the check's arithmetic, for the check's page**: direct children
+  aligned `start` or `center`, with no `scroll-padding` and no
+  `scroll-margin`. A page with either, or with `end`, needs its own, and
+  the landing table shows whether it is right.
+
+### What follows for a script
 
 - **Go by the position, never by a count.** A count goes wrong on the swipe
   that travels two sections. Swipe until the offset is on the position
@@ -132,7 +206,10 @@ What follows for a script:
   card's position of 515.977 is reported as 516. Half a device pixel is
   that rounding, and no window around a position.
 - **Start no gesture on a link or a control**, which would take it for a
-  press. The check reads what is under the first point, and refuses.
+  press. The check reads `document.elementFromPoint` at the first point,
+  and looks from there up for an `a`, a `button`, an `input`, a `select`, a
+  `textarea`, a `summary` or anything with the role of a button. Where
+  there is one, the gesture starts at another point across the scroller.
 
 **How to prove it.** Write the landing table from the ledger of inputs: for
 each input its kind, its scroller, the offset before and once settled, the
@@ -165,33 +242,38 @@ shows that each input ended on a measured position, and no more.
     nothing while nothing changes. A hold shows as a gap of up to half a
     second in the frames' timestamps.
 - **The recorder does nothing else during a take.** It acknowledges each
-  frame as it comes, before anything else, and keeps the image as it came
-  with its timestamp. Decoding, hashing and writing wait until the take has
-  stopped.
+  frame as it comes, before anything else, and keeps the image as the text
+  it came as, with its timestamp. Turning that text into bytes, hashing and
+  writing wait until the take has stopped.
 
 ### The capturer's rule
 
-The browser's capturer takes a region of the view for animated once it has
+The browser's capturer treats a region of the view as animated once it has
 been updated for a second, and from then on passes over every update
 elsewhere until that region has been still for a quarter of a second. The
 rule is read in the browser's source, named under [Sources](#sources).
 
-- **Measured** (Chromium 159 headless shell, macOS and Linux): a swipe of
-  the whole view at three device pixels to one changes the whole view for a
-  second. When it ends, no frame comes for 266.7 ms, though the bar of the
-  page never rests.
-- **Measured** (Chromium 159 headless shell, macOS): no such wait follows a
-  swipe of the cards or a wheel event, which are over in less than a
-  second, nor a swipe of the whole view at two device pixels to one, where
-  the page coasts for a shorter time.
+- **Measured** (Chromium 159 headless shell, macOS and Linux): after a
+  movement that lasted a second, no frame comes for 266.7 ms, though the
+  bar of the page never rests.
+- **Measured** (Chromium 159 headless shell, macOS): at three device pixels
+  to one, a swipe of the whole view by one section lasts 1.00 to 1.04 s
+  from its first event, and most are followed by the wait: 12 of 14 over
+  three runs. A swipe of the cards that travelled two cards lasted 1.10 to 1.14 s
+  and was followed by it, three times of three. One that travelled one card
+  lasted 0.77 to 0.85 s and never was. Nor was a wheel event, nor a swipe
+  of the whole view at two device pixels to one, where the page coasts for
+  a shorter time.
 
-Where nothing moves once the swipe has ended, there is no other update to
-pass over, and the wait is a still like any other. Where something small
-keeps moving, tell the person: for about a quarter of a second after each
-long move of the whole view, the recording holds its last frame while that
-small thing went on. Give the count of repeated frames, and what was
-measured to have no such wait: a smaller scale, or a wheel event in place
-of a swipe. Each changes the recording, so the choice is the person's.
+So what decides is how long the movement lasted, and not how much of the
+view it covered. Where nothing moves once it has ended, there is no other
+update to pass over, and the wait is a still like any other. Where
+something small keeps moving, tell the person: for about a quarter of a
+second after each movement of a second or more, the recording holds its
+last frame while that small thing went on. Give the count of such frames,
+and what was measured to have no such wait: a smaller scale, or a wheel
+event in place of a swipe. Each changes the recording, so the choice is the
+person's.
 
 ### The machine
 
@@ -202,7 +284,7 @@ holds.
 - **Measured** (Chromium 159 headless shell, macOS): on a person's machine
   a take of 25 s gave 1400 frames of 1080x1920 on the grid. Of the 745
   frames of the take at 30 a second, 700 had a frame of their own and 45
-  were repeats. At 720x1280, none of 723 was a repeat. A hosted machine
+  showed an earlier one. At 720x1280, each of 723 had its own. A hosted machine
   sent 874 frames of the same take, left slots empty during every input,
   and took 350 ms to send frames again after two of them. Where each input
   ended, the page and its requests passed there all the same.
@@ -219,12 +301,16 @@ one:
    interval of its slot in the check, and no slot holds two.
 2. **The windows.** For each input, from its first event to the last moment
    the page is known to have moved, every slot the take shows has a frame
-   of its own.
-3. **The wait after an input.** From the last frame before an input settled
-   to the start of the next, or to the end of the take, no two frames in a
-   row are further apart than a limit: 0.3 s in the check, above the
-   266.7 ms of the pinned build. It is for a page that never rests, since a
-   page at rest sends no frame.
+   of its own. The window ends one read early, so the last slot or two of a
+   movement are in no window: an empty slot there is not told from the
+   start of a still.
+3. **The wait after an input.** From the last frame at or before the moment
+   the last change of the offset was seen, to the start of the next input,
+   or to the moment the recording was asked to stop, no two frames in a row
+   are further apart than a limit: 0.3 s in the check, above the 266.7 ms
+   of the pinned build. It is for a page that never rests. A page at rest
+   sends no frame and the wait is a still: the verdict is then reported as
+   not made.
 
 ## Cadence under a clock the script holds
 
@@ -299,9 +385,9 @@ the file to. The call is marked experimental in both builds.
 
 - **The calls** are those of the
   [Chrome DevTools Protocol](https://chromedevtools.github.io/devtools-protocol/),
-  in its domains `Page`, `Input`, `Emulation`, `Target` and
-  `HeadlessExperimental`: the name of each call and each parameter given
-  here. The two builds' own descriptions of the protocol mark
+  in its domains `Browser`, `Emulation`, `HeadlessExperimental`, `Input`,
+  `Network`, `Page`, `Runtime` and `Target`: the name of each call, each
+  event and each parameter given here and in `SKILL.md`. The two builds' own descriptions of the protocol mark
   `Page.startScreenRecording` as experimental, and call
   `enableBeginFrameControl` "headless shell only, not supported on MacOS
   yet".
@@ -311,7 +397,7 @@ the file to. The call is marked experimental in both builds.
 - **The capturer's rule** is read in Chromium's source at the tag of the
   build that was measured,
   [animated_content_sampler.cc](https://github.com/chromium/chromium/blob/159.0.8154.6/media/capture/content/animated_content_sampler.cc):
-  the second of updates after which a region is taken for animated, and the
+  the second of updates after which a region counts as animated, and the
   quarter of a second it must then be still.
 
 The measurements are this package's own, made with the builds each

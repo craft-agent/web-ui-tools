@@ -17,25 +17,37 @@ file shows.
 - **A frame of the file shows one slot.** Where the take shows every `n`th
   slot, frame `k` of the file shows slot `k` times `n`, up to the slot of
   the last frame. Where that slot holds a frame, the file shows it.
-- **An empty slot shows the frame before it.** A still is one frame
-  repeated. Whether a frame was owed in that slot is settled before the
-  encode, where the cadence is held.
-- **The count of repeats goes into the report**: how many frames of the
-  file have a frame of their own, and how many repeat the one before.
+- **An empty slot shows the last frame that came before it**, whichever
+  slot that frame is on. No later frame came, so it is the last the
+  browser showed of the page. At a still that is the page as it rested:
+  where the browser's last frame before a still sits on a slot the take
+  does not show, the still is that frame, and not the one the take showed
+  before it. In the capturer's wait the page had gone on. Whether a frame was owed in an empty slot is
+  settled before the encode, where the cadence is held.
+- **The count goes into the report**: how many frames of the file have a
+  frame of their own, how many show an earlier one, and why. A still is one
+  reason. The capturer's wait, while something small went on, is another.
 - **A frame is written as it came.** Each frame of the timeline becomes a
   numbered file, `frames/00000.png` and on, with the bytes the browser
   sent. Nothing is decoded or drawn again on the way.
+- **The numbered files are the frames of the ledger.** Before the encode,
+  hash each file and compare it with the ledger's hash of the frame the
+  timeline names for it. This is the link between the ledger and what
+  ffmpeg is given.
 
 - **Measured** (Chromium 159 headless shell, macOS): one take of the
   package's check gave 1400 frames on a grid of 16.7 ms. At 30 frames a
   second its timeline has 745 frames: 700 with a frame of their own, and 45
-  repeats.
+  that show an earlier one.
 
 ## Encoding a part
 
 A part is one directory of numbered frames, encoded by itself: a still held
 for a title, a take, another take. The check makes two, a still of 15
-frames and the take.
+frames and the take. A take that is one part needs no join: the part is the
+file, and what ties it to the take is the numbered files against the
+ledger. The comparison of decoded frames below is for a join, and for one
+part it is reported as not made.
 
 The rate, the size, the codec with its profile, and whether there is audio
 are the request's. This is one worked example, the one the package's check
@@ -51,6 +63,9 @@ ffmpeg \
   -an \
   part.mp4
 ```
+
+The check gives `-v error -y` before these: errors only, and a file an
+earlier run left is written over.
 
 What each line is for:
 
@@ -89,7 +104,8 @@ What the builds did:
   names and holds a line for each: `file 'still.mp4'`, then
   `file 'body.mp4'`.
 - **The concat demuxer reads the list, and the video is copied**:
-  `ffmpeg -f concat -safe 0 -i parts.txt -c:v copy -an take.mp4`. With
+  `ffmpeg -f concat -safe 0 -i parts.txt -c:v copy -an take.mp4`, with
+  `-v error -y` first as for a part. With
   `-safe 0` the names of the list are taken as they are, and `-c:v copy`
   copies the video as it is encoded.
 - **Where the join only works when it encodes, the parts differ**, and the
@@ -132,14 +148,15 @@ What the builds did:
 
 ## What each of these shows, and what it does not
 
-| What was done                                   | What it shows                               | What it does not show                                                  |
-| ----------------------------------------------- | ------------------------------------------- | ---------------------------------------------------------------------- |
-| The join ended without an error                 | ffmpeg wrote a file                         | that nothing was encoded again                                         |
-| The decoded frames of the file equal its parts' | the file decodes to the frames of its parts | that it holds the same bytes, or the pixels that were captured         |
-| ffprobe gave the stream, the size and the rate  | the file has the shape that was asked for   | that any frame shows the right thing                                   |
-| ffprobe counted the frames                      | the file is as long as its timeline         | which frames are repeats: the timeline says that, and the file cannot  |
-| The four color marks read back                  | the file names its color                    | that its frames hold that color: the filter's conversion makes them so |
-| A decode of the whole file said nothing         | every frame decodes                         | that a player shows it as meant: the check runs none                   |
+| What was done                                   | What it shows                               | What it does not show                                                         |
+| ----------------------------------------------- | ------------------------------------------- | ----------------------------------------------------------------------------- |
+| The numbered files hash to the ledger's frames  | ffmpeg was given the frames of the timeline | that it encoded them well                                                     |
+| The join ended without an error                 | ffmpeg wrote a file                         | that nothing was encoded again                                                |
+| The decoded frames of the file equal its parts' | the file decodes to the frames of its parts | that it holds the same bytes, or the pixels that were captured                |
+| ffprobe gave the stream, the size and the rate  | the file has the shape that was asked for   | that any frame shows the right thing                                          |
+| ffprobe counted the frames                      | the file is as long as its timeline         | which frames show an earlier one: the timeline says that, and the file cannot |
+| The four color marks read back                  | the file names its color                    | that its frames hold that color: the filter's conversion makes them so        |
+| A decode of the whole file said nothing         | every frame decodes                         | that a player shows it as meant: the check runs none                          |
 
 - **Equal decoded frames are not equal bytes.** Say "the file decodes to
   the frames of its parts". The join copies the video into a new file, and
@@ -148,9 +165,9 @@ What the builds did:
   encodes at a fixed quantizer and samples the color at half the size, so a
   frame of the file is not the pixels that were captured.
 - **What ties the file to the take is a chain**, and each link is one
-  check: the ledger of frames, the timeline that picks from it, the encode
-  of exactly those frames, and the decoded frames of the file against its
-  parts'. A claim about the file names the link it rests on.
+  check: the ledger of frames, the timeline that picks from it, the
+  numbered files against the ledger, and the decoded frames of the file
+  against its parts'. A claim about the file names the link it rests on.
 - **Whether the file looks right is the person's to say.** A sheet of a few
   of its frames, or the file itself, is what to show them.
 
