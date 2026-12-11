@@ -188,7 +188,7 @@ if (files.length === 0) notRun(`no fixture ${only === undefined ? "" : `of the g
 
 process.env.PLAYWRIGHT_BROWSERS_PATH = join(engineDir, "browsers")
 const { chromium } = createRequire(join(engineDir, "package.json"))("playwright-core")
-const browser = await chromium.launch({ headless: true }).catch((error) => {
+const browser = await chromium.launch({ headless: true, chromiumSandbox: true }).catch((error) => {
   notRun(`the engine's browser did not start: ${error.message.split("\n")[0]}`)
 })
 
