@@ -56,6 +56,20 @@ is laid out. When the build holds no executable, the line reads
   browser reported, which names the missing library. Playwright's
   [documentation](https://playwright.dev/docs/browsers) lists the packages
   for Debian and Ubuntu.
+- On Linux, unprivileged user namespaces, which the browser's sandbox needs.
+  On Ubuntu 23.10 and later an AppArmor restriction denies them to the
+  engine's browser ([Ubuntu's
+  announcement](https://ubuntu.com/blog/ubuntu-23-10-restricted-unprivileged-user-namespaces),
+  [Chromium's
+  note](https://chromium.googlesource.com/chromium/src/+/main/docs/security/apparmor-userns-restrictions.md)).
+  Lift it with
+  `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`, and put the
+  same setting in a file under `/etc/sysctl.d/` to keep it after a restart; or
+  write an AppArmor profile for the browser's path. As root, in a container
+  for one, the browser cannot have its sandbox: run the install and the tools
+  as a user who is not root, or set `no_browser_sandbox`, which starts the
+  browser without it and so gives up the browser's own wall between a page's
+  code and the machine. Set it for the install and for the tools alike.
 - Network access to the npm registry and to the hosts below, through the
   proxy and the certificates the usual variables name (`HTTPS_PROXY`,
   `SSL_CERT_FILE` and the like).

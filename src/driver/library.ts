@@ -119,6 +119,8 @@ export type Browser = {
 /** What the browser is started with. */
 export type LaunchOptions = {
   headless: boolean
+  /** Whether the browser runs in Chromium's sandbox; the library leaves it out unless this is true. */
+  chromiumSandbox: boolean
   proxy: { server: string }
   args: string[]
 }
@@ -133,10 +135,14 @@ export function loadLibrary(engineDir: string): Library {
   return createRequire(join(engineDir, "package.json"))(LIBRARY_NAME) as Library
 }
 
-/** Starts the headless browser with every request, loopback ones included, sent through the proxy on `proxyPort`. */
-export function launchBrowser(library: Library, proxyPort: number): Promise<Browser> {
+/**
+ * Starts the headless browser, in Chromium's sandbox when `sandbox` is set, with every request, loopback ones
+ * included, sent through the proxy on `proxyPort`.
+ */
+export function launchBrowser(library: Library, proxyPort: number, sandbox: boolean): Promise<Browser> {
   return library.chromium.launch({
     headless: true,
+    chromiumSandbox: sandbox,
     proxy: { server: `http://${PROXY_ADDRESS}:${proxyPort}` },
     args: [...LAUNCH_ARGS],
   })

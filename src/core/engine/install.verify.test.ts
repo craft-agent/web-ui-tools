@@ -51,14 +51,57 @@ describe("installEngine fails with the program's own words", () => {
     expect(await setup.fake.nodeCalls()).toHaveLength(1)
   })
 
-  test("when the browser does not start, with its last line and the hint about system libraries", async () => {
+  test("when the browser does not start, with its own first error line and the hint about system libraries", async () => {
     const setup = await installSetup()
-    await setup.fake.set("fail-start", "browserType.launch: failed\nerror while loading shared libraries: libnss3.so\n")
+    const shell =
+      "/state/engine/browsers/chromium_headless_shell-1/chrome-headless-shell-linux-arm64/chrome-headless-shell"
+    const missing = "error while loading shared libraries: libglib-2.0.so.0: cannot open shared object file"
+    // What Node prints of the start's uncaught error: the library's message, its browser logs and call log, and last
+    // Node's version, which says nothing of the cause.
+    const stderr = [
+      "node:internal/modules/run_main:107",
+      "    triggerUncaughtException(",
+      "    ^",
+      "",
+      "browserType.launch: Target page, context or browser has been closed",
+      "Browser logs:",
+      "",
+      `<launching> ${shell} --headless`,
+      "<launched> pid=105",
+      `[pid=105][err] ${shell}: ${missing}`,
+      "Call log:",
+      `  - [pid=105][err] ${shell}: ${missing}`,
+      "  - [pid=105] <process did exit: exitCode=127, signal=null>",
+      "",
+      "Node.js v24.22.1",
+      "",
+    ].join("\n")
+    await setup.fake.set("fail-start", stderr)
     const error = await failedInstall(setup)
     expect(error.code).toBe("upstream_error")
-    expect(error.message).toContain("The browser failed (exit 1): error while loading shared libraries: libnss3.so.")
+    expect(error.message).toContain(`The browser failed (exit 1): ${missing}.`)
     expect(error.message).toEndWith(
       "If a system library is missing, the browser's message names it; install it with the system's package manager.",
+    )
+    expect(isToolError(error) && error.details).toEqual({ program: "The browser", exit_code: 1 })
+  })
+
+  test("when the browser does not start and says nothing itself, with the library's message", async () => {
+    const setup = await installSetup()
+    const launch = "browserType.launch: Executable doesn't exist at /state/engine/browsers/chrome-headless-shell"
+    await setup.fake.set("fail-start", `node:internal/modules/run_main:107\n\n${launch}\n\nNode.js v24.22.1\n`)
+    const error = await failedInstall(setup)
+    expect(error.message).toContain(`The browser failed (exit 1): ${launch}.`)
+  })
+
+  test("when the browser could not set up its sandbox, with what to do about it", async () => {
+    const setup = await installSetup()
+    const log = "browserType.launch: Target closed\nChromium sandboxing failed!\n================================\n"
+    await setup.fake.set("fail-start", log)
+    const error = await failedInstall(setup)
+    expect(error.code).toBe("upstream_error")
+    expect(error.message).toBe(
+      "The browser could not set up its sandbox. Run the install as a user who is not root, and where the system restricts user namespaces (on Ubuntu 23.10 and later, kernel.apparmor_restrict_unprivileged_userns) lift the restriction; or turn on the no_browser_sandbox setting, for the install and for the tools alike, which starts it without one.",
     )
     expect(isToolError(error) && error.details).toEqual({ program: "The browser", exit_code: 1 })
   })

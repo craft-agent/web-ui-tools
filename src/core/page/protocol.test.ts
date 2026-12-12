@@ -47,6 +47,7 @@ const request: DriverRequest = {
   hosts: ["localhost", "*.localhost"],
   page_timeout_ms: 30_000,
   deadline_ms: 300_000,
+  sandbox: true,
   sources: { rules: "/* rules */" },
   loads: [load],
 }
@@ -84,6 +85,14 @@ describe("driverRequestSchema", () => {
   test("parses a full request and returns it unchanged", () => {
     expect(driverRequestSchema.parse(request)).toEqual(request)
     expect(driverRequestSchema.parse(JSON.parse(JSON.stringify(request)))).toEqual(request)
+  })
+
+  test("requires sandbox, as a boolean", () => {
+    const { sandbox: _, ...without } = request
+    expect(driverRequestSchema.safeParse(without).success).toBe(false)
+    expect(driverRequestSchema.safeParse({ ...request, sandbox: false }).success).toBe(true)
+    expect(driverRequestSchema.safeParse({ ...request, sandbox: "true" }).success).toBe(false)
+    expect(driverRequestSchema.safeParse({ ...request, sandbox: 1 }).success).toBe(false)
   })
 
   test("accepts a load without wait_for or steps", () => {

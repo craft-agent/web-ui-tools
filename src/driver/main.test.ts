@@ -49,6 +49,32 @@ describe("a run that fails", () => {
     expect(result).toEqual({ code: 1, stdout: "", stderr: "driver: the proxy could not start\n" })
   })
 
+  test("says what to do when the browser could not set up its sandbox, from a later line of the error", async () => {
+    const launchError = new Error(
+      "browserType.launch: Target page, context or browser has been closed\n" +
+        "Chromium sandboxing failed!\n================================\n" +
+        "To avoid the sandboxing issue, do either of the following:\n  - (preferred): Configure your environment to support sandboxing\n  - (alternative): Launch Chromium without sandbox using `chromiumSandbox: false` option\n================================",
+    )
+    const result = await runMain({ stdin: request(), deps: fakeDeps(fakeLibrary({ launchError })) })
+    expect(result).toEqual({
+      code: 1,
+      stdout: "",
+      stderr:
+        "driver: the browser could not set up its sandbox. Run it as a user who is not root, and where the system restricts user namespaces (on Ubuntu 23.10 and later, kernel.apparmor_restrict_unprivileged_userns) lift the restriction; or turn on the no_browser_sandbox setting, which starts it without one.\n",
+    })
+    expect(Array.from(result.stderr.trimEnd()).length).toBeLessThanOrEqual(MAX_TEXT)
+  })
+
+  test("keeps the first line of another launch failure", async () => {
+    const launchError = new Error("browserType.launch: Executable doesn't exist\nLooked for: /engine/browsers")
+    const result = await runMain({ stdin: request(), deps: fakeDeps(fakeLibrary({ launchError })) })
+    expect(result).toEqual({
+      code: 1,
+      stdout: "",
+      stderr: "driver: browserType.launch: Executable doesn't exist\n",
+    })
+  })
+
   test("says so when the engine's directory is not absolute", async () => {
     const result = await runMain({ stdin: request({ engine_dir: "engine" }), deps: fakeDeps(fakeLibrary()) })
     expect(result).toEqual({ code: 1, stdout: "", stderr: "driver: engine_dir must be an absolute path.\n" })

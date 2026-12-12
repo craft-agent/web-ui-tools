@@ -1,7 +1,7 @@
 import { realpathSync } from "node:fs"
 import { pathToFileURL } from "node:url"
 import { driverReplySchema, driverRequestSchema, replyText } from "../core/page/protocol"
-import { errorLine, firstLine } from "./failure"
+import { firstLine, runFailureLine } from "./failure"
 import { runDriver, type DriverDeps } from "./run"
 
 /** What the program reads and writes; a test supplies its own. */
@@ -44,7 +44,7 @@ export async function runMain(io: MainIo): Promise<MainResult> {
   try {
     reply = await runDriver(checked.data, io.deps)
   } catch (error) {
-    return failure(EXIT_FAILED, errorLine(error))
+    return failure(EXIT_FAILED, runFailureLine(error))
   }
   const written = driverReplySchema.safeParse(reply)
   if (!written.success) return failure(EXIT_FAILED, "the reply was not well formed.")
@@ -81,6 +81,6 @@ async function main(): Promise<void> {
 
 if (isEntry()) {
   main().catch((error: unknown) => {
-    process.stderr.write(failure(EXIT_FAILED, errorLine(error)).stderr, () => process.exit(EXIT_FAILED))
+    process.stderr.write(failure(EXIT_FAILED, runFailureLine(error)).stderr, () => process.exit(EXIT_FAILED))
   })
 }

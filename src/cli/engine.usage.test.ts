@@ -6,7 +6,7 @@ import { cli, json } from "./testing"
 
 afterEach(removeTempDirs)
 
-const USAGE = `${PROJECT.cli}: Use engine install|status [--state-dir <path>].\n`
+const USAGE = `${PROJECT.cli}: Use engine install [--state-dir <path>] [--no-browser-sandbox] or engine status [--state-dir <path>].\n`
 
 describe("engine command line", () => {
   test.each([[[]], [["nope"]], [["constructor"]], [["install-all"]]])(
@@ -23,6 +23,8 @@ describe("engine command line", () => {
     [["install", "extra"], 'Unknown option "extra".'],
     [["status", "--bogus"], 'Unknown option "--bogus".'],
     [["status", "--read-only"], 'Unknown option "--read-only".'],
+    [["status", "--no-browser-sandbox"], 'Unknown option "--no-browser-sandbox".'],
+    [["install", "--no-browser-sandbox=true"], "Option --no-browser-sandbox takes no value."],
     [["install", "--toolsets=alpha"], 'Unknown option "--toolsets".'],
     [["install", "--state-dir"], "Option --state-dir needs a value."],
     [["status", "--state-dir="], "Option --state-dir needs a value."],
@@ -39,6 +41,15 @@ describe("engine command line", () => {
     const stateDir = await tempDir()
     const run = await cli(["engine", "status", "--state-dir", stateDir], "", {
       env: { DEMO_TOOLSETS: "nonexistent", DEMO_UNATTENDED: "maybe", DEMO_GRANT_KEY: "short" },
+    })
+    expect(run.code).toBe(EXIT_FAILED)
+    expect(run.stdout).toStartWith("engine: not installed")
+  })
+
+  test("status ignores the sandbox variable, even an invalid one", async () => {
+    const stateDir = await tempDir()
+    const run = await cli(["engine", "status", "--state-dir", stateDir], "", {
+      env: { DEMO_NO_BROWSER_SANDBOX: "maybe" },
     })
     expect(run.code).toBe(EXIT_FAILED)
     expect(run.stdout).toStartWith("engine: not installed")

@@ -110,6 +110,12 @@ const REFUSED: Refusal[] = [
     mention: "headers: unknown argument",
   },
   {
+    name: "the no_browser_sandbox setting given as an argument",
+    args: { ...checkArgs(), no_browser_sandbox: true },
+    code: "invalid_argument",
+    mention: "no_browser_sandbox: unknown argument",
+  },
+  {
     name: "an eleventh page",
     args: checkArgs({ pages: pagesNamed(11) }),
     code: "invalid_argument",

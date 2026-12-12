@@ -28,6 +28,12 @@ describe("the browser it starts", () => {
     expect(args).toEqual([...LAUNCH_ARGS])
   })
 
+  test.each([true, false])("is started with chromiumSandbox %p when the request says sandbox %p", async (sandbox) => {
+    const fakes = fakeLibrary()
+    await runDriver(driverRequest({ sandbox }), fakeDeps(fakes))
+    expect(fakes.launches.map((launch) => launch.chromiumSandbox)).toEqual([sandbox])
+  })
+
   test("comes from the library of the engine's directory", async () => {
     const fakes = fakeLibrary()
     const asked: string[] = []

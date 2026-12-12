@@ -226,7 +226,10 @@ export type InstallSetup = { fake: FakeEngine; options: InstallOptions }
 export async function installSetup(): Promise<InstallSetup> {
   const fake = await fakeEngine()
   const { stateDir, pinDir } = await engineDirs()
-  return { fake, options: { stateDir, pinDir, node: fake.node, env: fake.env, platform: TEST_PLATFORM } }
+  return {
+    fake,
+    options: { stateDir, pinDir, node: fake.node, env: fake.env, sandbox: true, platform: TEST_PLATFORM },
+  }
 }
 
 /** Lays out an engine as an install leaves it, with a Node that can be run, and returns its record. */

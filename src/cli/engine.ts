@@ -16,13 +16,16 @@ import { PROJECT } from "../project"
 import {
   STATE_DIR_FLAG,
   handleCommandError,
+  parseCommandInstall,
   parseCommandStateDir,
   printCommandError,
+  type CommandInstall,
   type CommandStateDir,
 } from "./command-args"
 import { EXIT_FAILED, EXIT_OK, EXIT_USAGE, type CommandIo } from "./command-io"
 
-const USAGE = `Use engine install|status [${STATE_DIR_FLAG} <path>].`
+const NO_BROWSER_SANDBOX_FLAG = "--no-browser-sandbox"
+const USAGE = `Use engine install [${STATE_DIR_FLAG} <path>] [${NO_BROWSER_SANDBOX_FLAG}] or engine status [${STATE_DIR_FLAG} <path>].`
 const PIN_DIR_PART = "engine"
 const UNKNOWN = "unknown"
 /** What the `browser:` line says when the build holds no executable. */
@@ -40,7 +43,7 @@ function installCommand({ stateDir, fromFlag }: CommandStateDir): string {
   return fromFlag ? `${command} ${STATE_DIR_FLAG} ${shellWord(stateDir)}` : command
 }
 
-async function install(target: CommandStateDir, io: CommandIo): Promise<number> {
+async function install(target: CommandInstall, io: CommandIo): Promise<number> {
   try {
     if (io.node === undefined) throw new ToolError("invalid_argument", NEEDS_NODE)
     if (io.ownDir === undefined) {
@@ -51,6 +54,7 @@ async function install(target: CommandStateDir, io: CommandIo): Promise<number> 
       pinDir: join(io.ownDir, PIN_DIR_PART),
       node: io.node,
       env: io.env,
+      sandbox: target.sandbox,
       platform: io.platform?.(),
       signal: io.signal,
       progress: (line) => io.stderr(`${line}\n`),
@@ -110,9 +114,25 @@ async function status(target: CommandStateDir, io: CommandIo): Promise<number> {
   }
 }
 
-const ACTIONS: Partial<Record<string, (target: CommandStateDir, io: CommandIo) => Promise<number>>> = {
-  install,
-  status,
+/** Reads a command's arguments with `parse`, which refuses what the command does not take, then runs `action` on them. */
+async function runAction<T>(
+  argv: string[],
+  io: CommandIo,
+  parse: (argv: string[], io: CommandIo) => T,
+  action: (target: T, io: CommandIo) => Promise<number>,
+): Promise<number> {
+  let target: T
+  try {
+    target = parse(argv, io)
+  } catch (error) {
+    return handleCommandError(error, io, { mode: "usage" })
+  }
+  return action(target, io)
+}
+
+const ACTIONS: Partial<Record<string, (argv: string[], io: CommandIo) => Promise<number>>> = {
+  install: (argv, io) => runAction(argv, io, parseCommandInstall, install),
+  status: (argv, io) => runAction(argv, io, parseCommandStateDir, status),
 }
 
 /** Runs a person's engine command, with progress and errors on stderr and results on stdout. */
@@ -123,11 +143,5 @@ export async function runEngineCommand(argv: string[], io: CommandIo): Promise<n
     printCommandError(io, USAGE)
     return EXIT_USAGE
   }
-  let target: CommandStateDir
-  try {
-    target = parseCommandStateDir(rest, io)
-  } catch (error) {
-    return handleCommandError(error, io, { mode: "usage" })
-  }
-  return action(target, io)
+  return action(rest, io)
 }

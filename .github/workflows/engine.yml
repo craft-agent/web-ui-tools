@@ -84,6 +84,12 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Build
         run: pnpm run build
+      # Ubuntu 23.10 and later let a program create a user namespace only when
+      # an AppArmor profile allows it. The engine's browser has none, and its
+      # sandbox needs one.
+      - name: Let the browser's sandbox create a user namespace
+        if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       # The command a person runs: the pinned library from the lockfile, the
       # browser it names, and one start of that browser.
       - name: Install the engine
@@ -111,8 +117,11 @@ jobs:
       - name: Install ffmpeg
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends ffmpeg
-      # The check starts the browser itself, without the browser's sandbox, as
-      # the library starts it for the checks above.
+      # The check starts the browser itself, as a person's script would, and
+      # here without its sandbox: with it, every take lost frames in two runs
+      # of four on the hosted runner, where without it no take was set aside
+      # in six runs. The checks above start the browser as the tools do, in
+      # its sandbox.
       - name: Record a page with scroll snapping
         if: runner.os == 'Linux'
         run: node scripts/check-capture.mjs --state-dir "$RUNNER_TEMP/state" --no-sandbox

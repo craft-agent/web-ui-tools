@@ -1,5 +1,6 @@
 import { isAbsolute, join, resolve as resolvePath, sep } from "node:path"
 import {
+  NO_BROWSER_SANDBOX_OPTION,
   ToolError,
   type GrantContext,
   type OptionSpec,
@@ -398,16 +399,44 @@ export function parseStateDirOnly(
   env: Record<string, string | undefined>,
   profile: EntryProfile = PROJECT_PROFILE,
 ): StateDirSettings {
+  const { options, only } = parseNamedOnly(argv, env, profile, [STATE_DIR_OPTION])
+  return stateDirSettings(options, env, only)
+}
+
+/** What `engine install` reads: the state directory, and whether the browser starts in its sandbox. */
+export type InstallSettings = StateDirSettings & { sandbox: boolean }
+
+/**
+ * Reads only the state directory and `no_browser_sandbox` settings, as
+ * `parseStateDirOnly` reads the first. Other flags are refused and other
+ * settings' variables are ignored. The sandbox is on unless the setting is true.
+ */
+export function parseInstallSettings(
+  argv: string[],
+  env: Record<string, string | undefined>,
+  profile: EntryProfile = PROJECT_PROFILE,
+): InstallSettings {
+  const { options, only } = parseNamedOnly(argv, env, profile, [STATE_DIR_OPTION, NO_BROWSER_SANDBOX_OPTION])
+  return { ...stateDirSettings(options, env, only), sandbox: options[NO_BROWSER_SANDBOX_OPTION] !== true }
+}
+
+/** The values of the named settings alone, with a profile that declares only those; any other flag is `invalid_argument`. */
+function parseNamedOnly(
+  argv: string[],
+  env: Record<string, string | undefined>,
+  profile: EntryProfile,
+  names: readonly string[],
+): { options: ToolOptions; only: EntryProfile } {
   const only: EntryProfile = {
     ...profile,
-    options: Object.fromEntries(Object.entries(profileOptions(profile)).filter(([name]) => name === STATE_DIR_OPTION)),
+    options: Object.fromEntries(Object.entries(profileOptions(profile)).filter(([name]) => names.includes(name))),
   }
   const flags = readFlags(argv, only)
-  const other = Object.keys(flags).find((name) => name !== STATE_DIR_OPTION)
+  const other = Object.keys(flags).find((name) => !names.includes(name))
   if (other !== undefined) {
     throw new ToolError("invalid_argument", `Unknown option "${settingOptions(only)[other]!.flag}".`)
   }
-  return stateDirSettings(optionsFrom(flags, env, only), env, only)
+  return { options: optionsFrom(flags, env, only), only }
 }
 
 /**
