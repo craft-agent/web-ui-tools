@@ -39,6 +39,16 @@ const REPOSITORY_URL = pkg.repository.url.replace(/^git\+/, "").replace(/\.git$/
 const [, OWNER, REPOSITORY] = /^https:\/\/github\.com\/([^/]+)\/([^/]+)$/.exec(REPOSITORY_URL) ?? []
 const HERMES_PACKAGE = `src/hermes/${PLUGIN_NAME.replaceAll("-", "_")}_hermes`
 
+/**
+ * How long the Hermes plugin waits for a call, in seconds, as its source sets it. A test of
+ * that plugin holds the wait above the page loader's limits.
+ */
+function hermesWaitSeconds() {
+  const found = read(`${HERMES_PACKAGE}/tools.py`).match(/^RUN_TIMEOUT_SECONDS = (\d+)$/m)
+  if (!found) throw new Error(`${HERMES_PACKAGE}/tools.py sets no RUN_TIMEOUT_SECONDS.`)
+  return Number(found[1])
+}
+
 /** The paths the release workflow passes as `version-files`, one per line. */
 function workflowVersionFiles() {
   const block = read(".github/workflows/release-publish.yml").match(/^( +)version-files: \|\n((?:\1 +\S.*\n)+)/m)
@@ -81,18 +91,23 @@ describe("MCP configurations", () => {
     })
   })
 
-  test("Codex's legacy manifest launches dist/mcp.js from the plugin root, asks before every write and forwards every variable the server reads", () => {
+  test("Codex's legacy manifest launches dist/mcp.js from the plugin root, waits for a call as long as the Hermes plugin does, asks before every write and forwards every variable the server reads", () => {
     const manifest = readJson(CODEX_MANIFEST)
     expect(manifest.mcpServers).toEqual({
       [SERVER_NAME]: {
         command: "node",
         args: [MCP_ENTRY],
         cwd: ".",
+        tool_timeout_sec: hermesWaitSeconds(),
         default_tools_approval_mode: CODEX_APPROVAL_MODE,
         env_vars: forwardedVariables(),
       },
     })
     expect(manifest.skills).toBe("./skills")
+  })
+
+  test("Antigravity's configuration waits for a call as long as the Hermes plugin does", () => {
+    expect(readJson("mcp_config.json").mcpServers[SERVER_NAME].timeoutSeconds).toBe(hermesWaitSeconds())
   })
 
   // Codex reads a root plugin.json with an agent-plugins.org $schema first and
