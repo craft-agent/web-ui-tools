@@ -109,8 +109,10 @@ is a claim about how browsers behave.
    allowed, its trigger moves every field it names through states between;
    under reduced motion, no watched element passes through three places,
    which for a drag is counted once the pointer has let go; with scripts off,
-   its content shows. It ends with status 2 where the engine is
-   missing. `scripts/fixtures/motion/_sample.html` holds a passing demo of
+   its content shows. A load whose verdict fails is done again, three loads
+   at most, after a line that begins `aside` and says what failed. It ends
+   with status 2 where the engine is missing.
+   `scripts/fixtures/motion/_sample.html` holds a passing demo of
    every trigger but `route`, `_sample-route.html` one of `route` with the
    page it leads to, and `_broken.html` demos that fail, each for one reason:
    run `_sample`, `_sample-route` or `_broken` with `--only`.
