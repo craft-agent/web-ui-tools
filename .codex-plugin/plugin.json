@@ -15,6 +15,7 @@
       "command": "node",
       "args": ["dist/mcp.js"],
       "cwd": ".",
+      "tool_timeout_sec": 345,
       "default_tools_approval_mode": "writes",
       "env_vars": [
         "WEB_UI_TOOLS_TOOLSETS",
