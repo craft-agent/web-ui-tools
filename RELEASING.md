@@ -26,11 +26,11 @@ consumers from the Releases page.
    `npm publish --ignore-scripts`. It installs nothing, since the tag already
    carries `dist/`; it checks that npm is 11.5.1 or later, that `package.json`
    names the tag's version, and that the tarball holds `dist/mcp.js`,
-   `dist/cli.js` and `dist/opencode.js`. It authenticates with npm trusted
-   publishing, so no token is stored, and the package carries a provenance
-   statement. A version npm already publishes is skipped, so a re-run reaches
-   the registry job; one npm still holds as staged is waited for, up to five
-   minutes, until `npm view` shows it.
+   `dist/cli.js`, `dist/opencode.js` and `dist/driver.js`. It authenticates
+   with npm trusted publishing, so no token is stored, and the package carries
+   a provenance statement. A version npm already publishes is skipped, so a
+   re-run reaches the registry job; one npm still holds as staged is waited
+   for, up to five minutes, until `npm view` shows it.
 4. **`mcp-registry`** runs after `npm`. It checks out the tag, writes
    `server.json` from `package.json` (`scripts/server-json.mjs`; the file is not
    committed), and publishes it with `mcp-publisher`, authenticating with the
