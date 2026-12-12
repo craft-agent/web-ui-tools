@@ -25,8 +25,14 @@ file shows.
   before it. In the capturer's wait the page had gone on. Whether a frame was owed in an empty slot is
   settled before the encode, where the cadence is held.
 - **The count goes into the report**: how many frames of the file have a
-  frame of their own, how many show an earlier one, and why. A still is one
-  reason. The capturer's wait, while something small went on, is another.
+  frame of their own, how many show an earlier one, and why. A run of
+  repeated frames is the capturer's wait when it begins within 0.2 s of an
+  input's last change seen, lasts 0.2 s or more, and something on the page
+  kept moving. Any other run is a still. A run begins at the time of the
+  slot of its first repeated frame, and "within 0.2 s" is from 0 to 0.2 s
+  after the input's last change seen. It is 0.2 s and no less because the
+  slot a run of repeats begins on can fall a stride after the first empty
+  one, and a change is seen up to a read late.
 - **A frame is written as it came.** Each frame of the timeline becomes a
   numbered file, `frames/00000.png` and on, with the bytes the browser
   sent. Nothing is decoded or drawn again on the way.
@@ -51,7 +57,9 @@ part it is reported as not made.
 
 The rate, the size, the codec with its profile, and whether there is audio
 are the request's. This is one worked example, the one the package's check
-runs: H.264 at 30 frames a second, with no audio.
+runs: H.264 at 30 frames a second, with no audio. Where a request names
+only the codec, the example's settings are the default, and the report
+says that every frame is then a key frame, which makes a large file.
 
 ```sh
 ffmpeg \
@@ -95,6 +103,8 @@ What the builds did:
 - **Measured** (ffmpeg 8.1.2, macOS): ffprobe reads the file of this
   example as H.264 High, 1080x1920, 30 frames a second, BT.709 in all
   three of its marks over the limited range, and every frame a key frame.
+- **Measured** (ffmpeg 8, macOS): with these settings, 22.8 s at
+  1080x1920 and 30 frames a second came to 33.4 MB.
 
 ## Joining parts without encoding again
 
@@ -129,11 +139,16 @@ Whatever it then writes to standard error is an error.
 - **What ffprobe tells**:
   `ffprobe -v error -count_frames -show_streams -show_format -of json take.mp4`.
   The file has one video stream, of the `width` and the `height` asked for.
-  Its `r_frame_rate` is the rate. Its `nb_read_frames`, which
-  `-count_frames` counts by reading the file, is the number of frames of
+  Its `r_frame_rate` is the rate, within 0.1 % of the rate asked for. Its
+  `nb_read_frames`, which `-count_frames` counts by reading the file, is
+  the number of frames of
   all its parts. Its `color_range`, `color_space`, `color_primaries` and
   `color_transfer` are `tv`, `bt709`, `bt709` and `bt709` for the example
   above. It has no audio stream, or one where audio was asked for.
+- **Whether every frame is a key frame**, as the example makes them:
+  `ffprobe -v error -select_streams v:0 -show_entries frame=key_frame -of csv=p=0 take.mp4`.
+  Count the lines whose first field is `1`, since a line may carry more
+  fields than one. The count equals the number of frames of the file.
 - **A decode of the whole file that says nothing**:
   `ffmpeg -v error -i take.mp4 -f null -`. It decodes from the first frame
   to the last and writes no file.
