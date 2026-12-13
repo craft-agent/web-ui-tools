@@ -1,6 +1,6 @@
 {
   "name": "@craftsamo/web-ui-tools",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Web UI tools for coding agents: rendered-page checks, image measurements and design skills.",
   "author": "craftsamo",
   "license": "LicenseRef-AGPL-3.0-Commons-Clause",

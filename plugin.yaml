@@ -1,5 +1,5 @@
 name: web-ui-tools
-version: 0.1.0
+version: 0.1.1
 description: "Web UI tools for coding agents: rendered-page checks, image measurements and design skills."
 manifest_version: 1
 requires_hermes: ">=0.22"
