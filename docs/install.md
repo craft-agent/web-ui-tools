@@ -99,11 +99,29 @@ rm -rf package craftsamo-web-ui-tools-<version>.tgz
 ## Claude Code
 
 ```sh
+claude plugin marketplace add craft-agent/plugins
+claude plugin install web-ui-tools@craft-agent
+```
+
+[craft-agent/plugins](https://github.com/craft-agent/plugins) lists every
+craft-agent package at its latest release. To pin this package to a release
+instead, add its own marketplace at the tag, and do not install it from both:
+
+```sh
 claude plugin marketplace add craft-agent/web-ui-tools#v<version>
 claude plugin install web-ui-tools@web-ui-tools
 ```
 
 ## Codex
+
+```sh
+codex plugin marketplace add craft-agent/plugins
+codex plugin add web-ui-tools@craft-agent
+```
+
+[craft-agent/plugins](https://github.com/craft-agent/plugins) lists every
+craft-agent package at its latest release. To pin this package to a release
+instead, add its own marketplace at the tag, and do not install it from both:
 
 ```sh
 codex plugin marketplace add craft-agent/web-ui-tools --ref v<version>
