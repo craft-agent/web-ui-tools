@@ -50,13 +50,16 @@ the result says that no text was read. A harness that starts the tools with a
 `PATH` that lacks the directory Tesseract was installed into is told where it
 is by the `tesseract_path` setting ([`settings.md`](settings.md)).
 
-A call of a page tool takes seconds for a few pages, and may take up to 300
-seconds when it loads many, a page is slow to get ready, or it compares many
-tall screenshots. A harness that waits less for a tool ends such a call first.
-Of those below, two wait less by default, as their own documentation gives it:
-Codex, 60 seconds (`tool_timeout_sec`), and Antigravity, 180 seconds
-(`timeoutSeconds`). Check fewer pages in one call there. Claude Code, Grok
-Build and OpenCode wait far longer, and the Hermes plugin waits 345 seconds.
+A call takes seconds for a few pages or one image, and four tools may take 300
+seconds or a little more: `webui_page_read` and `webui_screenshot_create` when
+a call loads many pages or a page is slow to get ready,
+`webui_screenshot_compare` when it compares many tall screenshots, and
+`webui_image_read` when it reads an image's text. A harness that waits less
+for a tool ends such a call first. Codex waits 300 seconds by default and
+Antigravity 180, so their plugins set a wait of 345 seconds in the MCP
+configuration they bundle (`tool_timeout_sec`, `timeoutSeconds`), as long as
+the Hermes plugin waits. Claude Code, Grok Build and OpenCode wait far longer.
+A person who adds the server to a harness by hand gives it the same wait.
 
 ## OpenCode
 
