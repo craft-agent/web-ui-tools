@@ -24,12 +24,12 @@ The other harnesses install it as a plugin:
 
 ```sh
 # Claude Code
-claude plugin marketplace add craft-agent/web-ui-tools#v<version>
-claude plugin install web-ui-tools@web-ui-tools
+claude plugin marketplace add craft-agent/plugins
+claude plugin install web-ui-tools@craft-agent
 
 # Codex
-codex plugin marketplace add craft-agent/web-ui-tools --ref v<version>
-codex plugin add web-ui-tools@web-ui-tools
+codex plugin marketplace add craft-agent/plugins
+codex plugin add web-ui-tools@craft-agent
 
 # Grok Build
 grok plugin install craft-agent/web-ui-tools@v<version> --trust
@@ -43,9 +43,10 @@ hermes plugins install craft-agent/web-ui-tools --ref <sha>
 hermes plugins enable web-ui-tools
 ```
 
-[`docs/install.md`](docs/install.md) covers OpenCode V1, any other MCP host,
-what each harness needs to know after installing, and the one command that
-installs the browser the page tools run.
+[`docs/install.md`](docs/install.md) covers OpenCode V1, pinning Claude Code
+and Codex to a release, any other MCP host, what each harness needs to know
+after installing, and the one command that installs the browser the page
+tools run.
 
 ## Tools and skills
 
