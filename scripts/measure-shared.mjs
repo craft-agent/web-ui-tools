@@ -82,3 +82,26 @@ export function broke(error) {
   console.error(`broke: ${firstLine(error?.message ?? error)}`)
   process.exitCode = EXIT_BROKE
 }
+
+/**
+ * Runs `work(item, index)` for every item, at most `jobs` at once, and gives the results in the items' order. A
+ * rejection rejects the whole, and no item is started after it.
+ */
+export async function pool(items, jobs, work) {
+  const results = new Array(items.length)
+  let next = 0
+  let stopped = false
+  const worker = async () => {
+    while (!stopped && next < items.length) {
+      const index = next++
+      try {
+        results[index] = await work(items[index], index)
+      } catch (error) {
+        stopped = true
+        throw error
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(jobs, items.length) }, worker))
+  return results
+}

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { mkdtemp, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { broke, interval, option, share, tally, table, writeOut } from "./measure-shared.mjs"
+import { broke, interval, option, pool, share, tally, table, writeOut } from "./measure-shared.mjs"
 
 describe("option", () => {
   test("gives the value after the flag", () => {
@@ -85,6 +85,36 @@ describe("writeOut", () => {
 
   test("writes nothing without --out", () => {
     expect(writeOut([], { a: 1 })).toBeUndefined()
+  })
+})
+
+describe("pool", () => {
+  const later = (ms) => new Promise((done) => setTimeout(done, ms))
+
+  test("gives the results in the items' order and never runs more than jobs at once", async () => {
+    let running = 0
+    let most = 0
+    const results = await pool([30, 5, 20, 1, 10], 2, async (ms, index) => {
+      running += 1
+      most = Math.max(most, running)
+      await later(ms)
+      running -= 1
+      return `${index}:${ms}`
+    })
+    expect(results).toEqual(["0:30", "1:5", "2:20", "3:1", "4:10"])
+    expect(most).toBe(2)
+  })
+
+  test("gives nothing for no items", async () => {
+    expect(await pool([], 3, async () => 1)).toEqual([])
+  })
+
+  test("rejects when one item rejects", async () => {
+    const work = async (item) => {
+      if (item === 2) throw new Error("no")
+      return item
+    }
+    await expect(pool([1, 2, 3], 2, work)).rejects.toThrow("no")
   })
 })
 
