@@ -71,33 +71,86 @@ function fileOf(directory, prefix, urlPath) {
   return real.startsWith(directory + sep) ? real : undefined
 }
 
+/** The URL path of a request, as it was written (not decoded), or nothing when the request's URL cannot be read. */
+function pathnameOf(request) {
+  try {
+    return new URL(request.url, "http://localhost").pathname
+  } catch {
+    return undefined
+  }
+}
+
+/** Answers with a status and a text, or with none. */
+function reply(response, status, text) {
+  response.statusCode = status
+  response.end(text)
+}
+
+/** Answers with a body of a type, and with none to a `HEAD`. */
+function send(request, response, type, body) {
+  response.setHeader("content-type", type)
+  response.setHeader("content-length", body.length)
+  response.end(request.method === "HEAD" ? undefined : body)
+}
+
+/**
+ * A handler for the files of a directory that is there, under the URL path `prefix` (it starts and ends with `/`).
+ * It answers a request whose path is under the prefix and gives `true`; any other request it leaves alone and gives
+ * `false`. A path that leaves the directory, one that cannot be read and a missing file are all not found; a path
+ * that names a directory serves its `index.html`; a method other than GET and HEAD is not allowed.
+ */
+export function filesHandler(directory, { prefix = "/" } = {}) {
+  const base = realpathSync(resolve(directory))
+  return (request, response) => {
+    const pathname = pathnameOf(request)
+    if (pathname === undefined || !pathname.startsWith(prefix)) return false
+    if (!METHODS.includes(request.method)) {
+      reply(response, NOT_ALLOWED)
+      return true
+    }
+    const file = fileOf(base, prefix, pathname)
+    if (file === undefined) reply(response, NOT_FOUND, NOT_HERE)
+    else send(request, response, TYPES[extname(file).toLowerCase()] ?? UNKNOWN_TYPE, readFileSync(file))
+    return true
+  }
+}
+
+/**
+ * A handler for pages that are made, not kept in files: `pages` is a `Map` from the URL path of a page, which is
+ * under `prefix`, to its HTML text. It answers as `filesHandler` does: a path under the prefix that is no page is not
+ * found, and a request outside the prefix is left alone.
+ */
+export function pagesHandler(prefix, pages) {
+  return (request, response) => {
+    const pathname = pathnameOf(request)
+    if (pathname === undefined || !pathname.startsWith(prefix)) return false
+    if (!METHODS.includes(request.method)) {
+      reply(response, NOT_ALLOWED)
+      return true
+    }
+    let html
+    try {
+      html = pages.get(decodeURIComponent(pathname))
+    } catch {
+      html = undefined
+    }
+    if (html === undefined) reply(response, NOT_FOUND, NOT_HERE)
+    else send(request, response, TYPES[".html"], Buffer.from(html))
+    return true
+  }
+}
+
+/** A server, not yet listening, that asks each handler in turn and answers 404 when none took the request. */
+export function serveAll(handlers) {
+  return http.createServer((request, response) => {
+    if (!handlers.some((handler) => handler(request, response))) reply(response, NOT_FOUND, NOT_HERE)
+  })
+}
+
 /**
  * A server, not yet listening, for the files of a directory that is there, under the URL path `prefix` (it starts
- * and ends with `/`), and nothing outside it. A path that leaves the directory, one that cannot be read and a
- * missing file are all not found; a path that names a directory serves its `index.html`.
+ * and ends with `/`), and nothing outside it.
  */
 export function serveFiles(directory, { prefix = "/" } = {}) {
-  const base = realpathSync(resolve(directory))
-  return http.createServer((request, response) => {
-    if (!METHODS.includes(request.method)) {
-      response.statusCode = NOT_ALLOWED
-      response.end()
-      return
-    }
-    let file
-    try {
-      file = fileOf(base, prefix, new URL(request.url, "http://localhost").pathname)
-    } catch {
-      file = undefined
-    }
-    if (file === undefined) {
-      response.statusCode = NOT_FOUND
-      response.end(NOT_HERE)
-      return
-    }
-    const body = readFileSync(file)
-    response.setHeader("content-type", TYPES[extname(file).toLowerCase()] ?? UNKNOWN_TYPE)
-    response.setHeader("content-length", body.length)
-    response.end(request.method === "HEAD" ? undefined : body)
-  })
+  return serveAll([filesHandler(directory, { prefix })])
 }
