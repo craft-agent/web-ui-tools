@@ -22,7 +22,7 @@ import {
   coverageOf,
   outcomeOf,
 } from "./measure-act-cases.mjs"
-import { callCheck, checkPages } from "./measure-act-check.mjs"
+import { callCheck, checkPages } from "./measure-check.mjs"
 import { openBrowser, plainAnswer, ranRules, readAxe } from "./measure-act-plain.mjs"
 import { reportText } from "./measure-act-print.mjs"
 import { CORPORA, corpusOrNotRun } from "./measure-corpora.mjs"
@@ -132,7 +132,7 @@ try {
     return plainAnswer(opened.browser, axe.source, origin, url)
   })
   const pages = cases.map(({ url }, at) => ({ name: pageName(at), url }))
-  const call = (batch) => callCheck(CLI_FILE, state, batch)
+  const call = (batch) => callCheck(CLI_FILE, state, batch, { viewports: [VIEWPORT], schemes: [SCHEME] })
   const checked = await checkPages(pages, call, { jobs, onBatch: (done, all) => progress(`check ${done} of ${all}`) })
   const records = cases.map((one, at) =>
     recordOf(one, answerOfEntry(checked.get(pageName(at)), pageName(at), one.rule.rules), raws[at], one.url),

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { checkPages } from "./measure-act-check.mjs"
+import { checkPages } from "./measure-check.mjs"
 
 const pagesOf = (count) => Array.from({ length: count }, (_, at) => ({ name: `t${at}`, url: `http://localhost/${at}` }))
 const ok = (extra = {}) => ({ status: 0, result: { findings: [], not_run: [], ...extra } })

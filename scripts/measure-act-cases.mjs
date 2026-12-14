@@ -86,7 +86,7 @@ function splitRules(ids, mapped) {
 }
 
 /** The text of why an entry stopped the check: its reason, and its detail when it has one. */
-const whyOf = (entry) => (entry.detail ? `${entry.reason}: ${entry.detail}` : entry.reason)
+export const whyOf = (entry) => (entry.detail ? `${entry.reason}: ${entry.detail}` : entry.reason)
 
 /** The answer of the check for the page `name` of one result, reading only the `mapped` rules. */
 export function answerOfReport(result, name, mapped) {

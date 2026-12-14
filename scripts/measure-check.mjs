@@ -1,6 +1,5 @@
 import { execFile } from "node:child_process"
 import { ROOT } from "./check-shared.mjs"
-import { SCHEME, VIEWPORT } from "./measure-act-cases.mjs"
 import { firstLine, pool } from "./measure-shared.mjs"
 
 /** The tool the pages are read through. */
@@ -18,10 +17,13 @@ const BATCH_SIZE = 10
 /** How many calls run at once. */
 const CALL_JOBS = 4
 
-/** One call of the built command line for the pages: `{ status, result? , error? }`; a non-zero status does not reject. */
-export function callCheck(cli, stateDir, pages) {
+/**
+ * One call of the built command line for the pages at the `viewports` and in the `schemes`:
+ * `{ status, result? , error? }`; a non-zero status does not reject.
+ */
+export function callCheck(cli, stateDir, pages, { viewports, schemes }) {
   const args = [cli, "run", TOOL, "--cwd", ROOT, "--state-dir", stateDir]
-  const input = { method: "check", pages, viewports: [VIEWPORT], color_schemes: [SCHEME], limit: LIMIT }
+  const input = { method: "check", pages, viewports, color_schemes: schemes, limit: LIMIT }
   return new Promise((done) => {
     const child = execFile(
       process.execPath,

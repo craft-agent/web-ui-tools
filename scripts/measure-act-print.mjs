@@ -111,7 +111,7 @@ const lineOf = (record, text) =>
   `- \`${record.act}\` ${record.title} expects ${record.expected}: ${text}${marksOf(record)} — ${record.path}`
 
 /** A heading, its count and its lines, or `None.` when there are no lines. */
-function section(heading, lines) {
+export function section(heading, lines) {
   return [`## ${heading} (${lines.length})`, "", lines.length > 0 ? lines.join("\n") : "None."].join("\n")
 }
 
