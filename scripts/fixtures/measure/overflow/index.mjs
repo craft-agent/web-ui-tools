@@ -1,9 +1,11 @@
 import { CASES as tablesCode } from "./cases-tables-code.mjs"
 import { CASES as textForms } from "./cases-text-forms.mjs"
 import { CASES as media } from "./cases-media.mjs"
+import { CASES as layoutNav } from "./cases-layout-nav.mjs"
+import { CASES as positioned } from "./cases-positioned.mjs"
 
 /** Every written case, in a fixed order. */
-export const OVERFLOW_CASES = [...tablesCode, ...textForms, ...media]
+export const OVERFLOW_CASES = [...tablesCode, ...textForms, ...media, ...layoutNav, ...positioned]
 
 /** The whole page of a case, as it is served. */
 export function pageOf(one) {
