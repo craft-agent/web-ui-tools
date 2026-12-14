@@ -243,6 +243,7 @@ node dist/cli.js engine install   # once
 pnpm run measure:fetch            # once: each corpus at its pinned revision, about 130 MB
 pnpm run measure:act              # the accessibility check against the W3C's ACT test cases
 pnpm run measure:focus            # the focus check against what the pixels show
+pnpm run measure:image            # the image tool against an independent reader
 ```
 
 `measure:fetch` is the one script of the measurements that reaches the
@@ -287,6 +288,25 @@ and a label for each stop, by a writer who read neither the check, its
 documentation nor the oracle. A label changes only when reading the page
 shows it was wrong, never to agree with a program, and the note beside the
 cases says how.
+
+`pnpm run measure:image` holds `webui_image_read` against a reader that
+shares no code with it. Pillow, run by `scripts/measure-image-pillow.py`,
+only decodes: it gives a file's pixels as 8-bit RGBA, and the measurement
+computes every measure from them in its own code, from what
+[`tools.md`](tools.md#image-image) says each measure is. It reads three sets.
+The 175 files of PngSuite were made to exercise a decoder, and 14 of them are
+damaged on purpose. A list of drawn images, whose content is known from the
+list, is held three ways: the tool against what was drawn, the reader against
+it, and the tool against the reader. And 512 images of text come from the
+engine's browser, at eight sizes and eight contrast ratios, in two typefaces
+and two languages, each with ten strings: `text` looks for those and for ten
+that differ from them by one character that reads alike, and the measurement
+counts how often `find` finds a string of each kind and which of the tool's
+readings hold it. It needs Python 3 with Pillow besides the build, the corpus
+and the engine, and it counts as not run what a missing Tesseract or language
+would have read. `--part` chooses among the three sets, and `--keep <dir>`
+copies out the images a disagreement is settled from. A full run takes about
+seven minutes.
 
 A new measurement keeps to the same parts:
 
