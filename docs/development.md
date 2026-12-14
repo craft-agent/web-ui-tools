@@ -240,8 +240,9 @@ built files, the engine and its corpus:
 ```sh
 pnpm run build
 node dist/cli.js engine install   # once
-pnpm run measure:fetch            # once: each corpus at its pinned revision, about 110 MB
+pnpm run measure:fetch            # once: each corpus at its pinned revision, about 130 MB
 pnpm run measure:act              # the accessibility check against the W3C's ACT test cases
+pnpm run measure:focus            # the focus check against what the pixels show
 ```
 
 `measure:fetch` is the one script of the measurements that reaches the
@@ -262,6 +263,30 @@ axe-core run plainly. `--rule` takes ACT rule ids separated by commas, to
 measure only those; `--jobs` how many calls run at once; and `--out` a file
 that gets every test case with what each side answered. A disagreement is
 settled from that file and the test case's page, never from a count.
+
+`pnpm run measure:focus` walks each page with the real Tab key in the
+engine's browser and asks of every stop whether the pixels of the viewport
+differ while it holds focus: at least 5 pixels that differ both from the
+image before the stop got focus and from the one after it lost it. It reads
+no style, which is how the check decides. An image is taken once the page
+has come to rest, two shots in a row within that noise, and the walks run
+one at a time: several pages painting at once in one browser made a shot
+catch a page half-painted, and a count that changes from run to run settles
+nothing. It then gives each finding of the check to the stop its selector
+names, and counts the stops the check found, missed and reported though
+they show focus. What the check leaves alone is counted apart: a field that
+takes text, a stop in a frame, the browser's own controls of a media
+element, the stops past the check's limit. Its pages are the ACT test cases
+of visible focus, the cases written in `scripts/fixtures/measure/focus/`
+and three sets of real pages. `--kind` and `--page` choose among them, and
+`--shots <dir>` writes a cropped pair of images for every disagreement,
+which is what one is settled from. A full run takes about eight minutes.
+
+The written cases are expected answers a person can check by reading: a page
+and a label for each stop, by a writer who read neither the check, its
+documentation nor the oracle. A label changes only when reading the page
+shows it was wrong, never to agree with a program, and the note beside the
+cases says how.
 
 A new measurement keeps to the same parts:
 
