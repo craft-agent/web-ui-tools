@@ -52,6 +52,7 @@
     "measure:fetch": "node scripts/measure-fetch.mjs",
     "measure:act": "node scripts/measure-act.mjs",
     "measure:focus": "node scripts/measure-focus.mjs",
+    "measure:image": "node scripts/measure-image.mjs",
     "engine:lock": "npm install --package-lock-only --ignore-scripts --no-audit --no-fund --prefix engine",
     "manifests": "node scripts/manifests.mjs",
     "manifests:check": "node scripts/manifests.mjs --check",
