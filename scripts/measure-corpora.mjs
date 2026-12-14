@@ -12,7 +12,9 @@ import { firstLine, option } from "./measure-shared.mjs"
  * each expects. The other three are pages nobody labelled for a measurement, which an oracle reads: the examples of
  * Bootstrap 3 (`bootstrap3`, the tag v3.4.1), the examples of MDN's learning area for accessibility, forms, layout
  * and document structure (`mdn`), and the test pages of the UK government's audit of accessibility tools, one known
- * failure to a page (`govuk`, the branch `gh-pages`).
+ * failure to a page (`govuk`, the branch `gh-pages`). `pngsuite` is not a page but 175 PNG files made to exercise a
+ * decoder (Willem van Schaik's PngSuite, as the `image-png` crate keeps it), 14 of them damaged on purpose (their
+ * names begin with `x`), under a licence that allows any use.
  */
 export const CORPORA = {
   act: {
@@ -39,6 +41,13 @@ export const CORPORA = {
     paths: ["tests", "example-pages", "assets"],
     licence:
       "https://github.com/alphagov/accessibility-tool-audit/blob/e9e46115caf55f07a9302a5ee187687870510a09/LICENSE",
+  },
+  pngsuite: {
+    repository: "https://github.com/image-rs/image-png.git",
+    revision: "6f79aaacd121e63c31290917a93052df807c29ac",
+    paths: ["tests/pngsuite"],
+    licence:
+      "https://github.com/image-rs/image-png/blob/6f79aaacd121e63c31290917a93052df807c29ac/tests/pngsuite/PngSuite.LICENSE",
   },
 }
 

@@ -70,6 +70,15 @@ test("every corpus is pinned and has its source", () => {
   }
 })
 
+test("pngsuite is the test files of the image-png crate at its pinned revision, with its licence at that revision", () => {
+  const { repository, revision, paths, licence } = CORPORA.pngsuite
+  expect(repository).toBe("https://github.com/image-rs/image-png.git")
+  expect(revision).toBe("6f79aaacd121e63c31290917a93052df807c29ac")
+  expect(paths).toEqual(["tests/pngsuite"])
+  expect(licence).toContain(`/blob/${revision}/tests/pngsuite/PngSuite.LICENSE`)
+  expect(corpusDir("/r", "pngsuite")).toBe(join("/r", "pngsuite-6f79aaacd121"))
+})
+
 describe("fetchCorpus", () => {
   let work
   let source
