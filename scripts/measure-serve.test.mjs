@@ -1,0 +1,69 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { listen } from "./check-shared.mjs"
+import { serveFiles } from "./measure-serve.mjs"
+
+describe("serveFiles", () => {
+  let directory
+  let server
+  let base
+
+  beforeAll(async () => {
+    directory = mkdtempSync(join(tmpdir(), "measure-serve-"))
+    const served = join(directory, "served")
+    mkdirSync(join(served, "dir"), { recursive: true })
+    writeFileSync(join(served, "page.HTML"), "<p>page</p>")
+    writeFileSync(join(served, "data.xyz"), "data")
+    writeFileSync(join(served, "dir", "index.html"), "<p>index</p>")
+    // A file beside the served directory: a path that left the directory would find it.
+    writeFileSync(join(directory, "secret.txt"), "secret")
+    symlinkSync(join(directory, "secret.txt"), join(served, "link.txt"))
+    server = serveFiles(served, { prefix: "/assets/" })
+    base = `http://127.0.0.1:${await listen(server)}`
+  })
+
+  afterAll(() => {
+    server.close()
+    rmSync(directory, { recursive: true, force: true })
+  })
+
+  test("serves a file under the prefix with its type and body", async () => {
+    const response = await fetch(`${base}/assets/page.HTML`)
+    expect(response.status).toBe(200)
+    expect(response.headers.get("content-type")).toBe("text/html; charset=utf-8")
+    expect(response.headers.get("content-length")).toBe("11")
+    expect(await response.text()).toBe("<p>page</p>")
+  })
+
+  test("serves the index of a directory", async () => {
+    const response = await fetch(`${base}/assets/dir/`)
+    expect(response.status).toBe(200)
+    expect(await response.text()).toBe("<p>index</p>")
+  })
+
+  test("types an unknown extension as octet-stream", async () => {
+    const response = await fetch(`${base}/assets/data.xyz`)
+    expect(response.headers.get("content-type")).toBe("application/octet-stream")
+  })
+
+  test.each([
+    ["outside the prefix", "/page.HTML"],
+    ["an encoded traversal", "/assets/%2e%2e/secret.txt"],
+    ["a traversal with an encoded slash", "/assets/..%2fsecret.txt"],
+    ["a link that leads out of the directory", "/assets/link.txt"],
+    ["a path that cannot be decoded", "/assets/%zz"],
+    ["a missing file", "/assets/none.html"],
+    ["a directory without an index", "/assets/"],
+  ])("answers 404 for %s", async (_what, path) => {
+    const response = await fetch(`${base}${path}`)
+    expect(response.status).toBe(404)
+    expect(await response.text()).toBe("not here")
+  })
+
+  test("answers 405 to a method other than GET and HEAD", async () => {
+    const response = await fetch(`${base}/assets/page.HTML`, { method: "POST" })
+    expect(response.status).toBe(405)
+  })
+})
