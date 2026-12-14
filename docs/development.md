@@ -230,6 +230,54 @@ pnpm run check:image   # the measures, then the text; exits 2 when Tesseract is 
 A change to what an OCR program is handed, to how its output is read or to
 `examples/ocr-vision.swift` is followed by that check.
 
+## Measuring a tool
+
+A measurement counts how often a tool agrees with an answer that comes from
+somewhere else. The [conventions](conventions.md#measurements) say where such
+an answer may come from, and why a measurement passes nothing. It needs the
+built files, the engine and its corpus:
+
+```sh
+pnpm run build
+node dist/cli.js engine install   # once
+pnpm run measure:fetch            # once: each corpus at its pinned revision, about 110 MB
+pnpm run measure:act              # the accessibility check against the W3C's ACT test cases
+```
+
+`measure:fetch` is the one script of the measurements that reaches the
+network. It keeps the corpora under `$XDG_CACHE_HOME/web-ui-tools/corpora`,
+or `~/.cache/web-ui-tools/corpora`, and `--corpus-dir` names another place,
+for it and for a measurement. A measurement exits 0 once it has counted, 2
+when it did not run, naming what to run first, and 1 when it broke.
+
+`measure:act` serves the test cases from the loopback address. It first runs
+the rules once to see which of them run: axe-core leaves a rule it marks
+deprecated or experimental out of a run by tag, whatever its tags. For each
+test case of an ACT rule that a rule which runs names, it reads the outcome
+ACT expects, what axe-core says when it is run plainly in the engine's
+browser, and what `webui_page_read` reports through the built command line.
+It prints the counts by ACT rule for both, the rules the check does not
+cover, and every test case on which the check disagrees with ACT or with
+axe-core run plainly. `--rule` takes ACT rule ids separated by commas, to
+measure only those; `--jobs` how many calls run at once; and `--out` a file
+that gets every test case with what each side answered. A disagreement is
+settled from that file and the test case's page, never from a count.
+
+A new measurement keeps to the same parts:
+
+- **Its expected answers come from outside the tool**, as the conventions
+  say. A corpus is added to `scripts/measure-corpora.mjs` with its
+  repository, its revision, the paths that are fetched and its licence. One
+  whose licence does not allow fetching it is not added.
+- **It counts with `scripts/measure-shared.mjs`**: the tally, a share with
+  its interval, the tables and the file of `--out`, so that two measurements
+  read the same way.
+- **It serves its pages with `scripts/measure-serve.mjs`** and stops every
+  request to another host, so that a run repeats.
+- **What it showed is recorded on the issue it was planned on**, with each
+  disagreement settled as the tool's error, the expected answer's, or a limit
+  the documentation states.
+
 ## Layout
 
 - `src/project.ts` — the package's name, tool ID prefix, setting prefix,

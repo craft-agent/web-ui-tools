@@ -63,6 +63,10 @@ tagged `v<version>`; consumers pin a tag or the same npm version.
   non-interactive environment and maps failures to error codes.
 - **Every commit stays small.** The pre-commit hook rejects a commit over 500
   reviewable changed lines; split the change instead of raising the limit.
+- **A measurement counts and passes nothing.** A script that measures a tool
+  (`scripts/measure-*.mjs`) takes its expected answers from outside the tool
+  and its implementation, and is never changed so that a count reads better.
+  See "Measurements" in the conventions.
 
 ## Commands
 
