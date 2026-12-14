@@ -6,10 +6,13 @@ import { notRun } from "./check-shared.mjs"
 import { firstLine, option } from "./measure-shared.mjs"
 
 /**
- * The corpora the measurements read: other people's labelled test cases, fetched at a pinned revision. Each has a
- * `repository` to fetch from, the `revision` (a full commit) to fetch, the `paths` of it to keep, and the `licence`
- * page that tells what may be done with it. The test cases of `act` are the W3C's ACT rules test cases, read by
- * `measure:act`.
+ * The corpora the measurements read: other people's pages, fetched at a pinned revision. Each has a `repository` to
+ * fetch from, the `revision` (a full commit) to fetch, the `paths` of it to keep, and the `licence` page that tells
+ * what may be done with it. The test cases of `act` are the W3C's ACT rules test cases, labelled with the outcome
+ * each expects. The other three are pages nobody labelled for a measurement, which an oracle reads: the examples of
+ * Bootstrap 3 (`bootstrap3`, the tag v3.4.1), the examples of MDN's learning area for accessibility, forms, layout
+ * and document structure (`mdn`), and the test pages of the UK government's audit of accessibility tools, one known
+ * failure to a page (`govuk`, the branch `gh-pages`).
  */
 export const CORPORA = {
   act: {
@@ -17,6 +20,25 @@ export const CORPORA = {
     revision: "93c033bb89cb0f41168008c8bea9660d74930db3",
     paths: ["content-assets/wcag-act-rules"],
     licence: "https://act-rules.github.io/pages/license/",
+  },
+  bootstrap3: {
+    repository: "https://github.com/twbs/bootstrap.git",
+    revision: "68b0d231a13201eb14acd3dc84e51543d16e5f7e",
+    paths: ["docs/examples", "docs/dist", "docs/assets"],
+    licence: "https://github.com/twbs/bootstrap/blob/v3.4.1/LICENSE",
+  },
+  mdn: {
+    repository: "https://github.com/mdn/learning-area.git",
+    revision: "21973263ba859ff3477919087b488157f9d618a6",
+    paths: ["accessibility", "html/forms", "css/css-layout", "html/introduction-to-html", "css/styling-boxes"],
+    licence: "https://github.com/mdn/learning-area/blob/21973263ba859ff3477919087b488157f9d618a6/LICENSE",
+  },
+  govuk: {
+    repository: "https://github.com/alphagov/accessibility-tool-audit.git",
+    revision: "e9e46115caf55f07a9302a5ee187687870510a09",
+    paths: ["tests", "example-pages", "assets"],
+    licence:
+      "https://github.com/alphagov/accessibility-tool-audit/blob/e9e46115caf55f07a9302a5ee187687870510a09/LICENSE",
   },
 }
 
