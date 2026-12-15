@@ -245,6 +245,7 @@ pnpm run measure:act              # the accessibility check against the W3C's AC
 pnpm run measure:focus            # the focus check against what the pixels show
 pnpm run measure:overflow         # the overflow check against what scrolling shows
 pnpm run measure:image            # the image tool against an independent reader
+pnpm run measure:repeat           # whether a check and its screenshots repeat
 ```
 
 `measure:fetch` is the one script of the measurements that reaches the
@@ -331,6 +332,32 @@ and the engine, and it counts as not run what a missing Tesseract or language
 would have read. `--part` chooses among the three sets, and `--keep <dir>`
 copies out the images a disagreement is settled from. A full run takes about
 seven minutes.
+
+`pnpm run measure:repeat` holds the tools against themselves, so it has no
+expected answer: it counts what differs between runs on an unchanged page,
+and each difference is settled by reading it, as the page's doing or the
+tool's. Its pages are every page the other measurements read: the HTML test
+cases of the ACT rules in a window, and the written cases and the real pages
+in a window and on a phone. The part `checks` checks every page five times,
+in five passes over all of them, and holds the findings and the `not_run`
+entries of a load against each other, check by check; a load that differs is
+checked five more times alone, one call at a time, to tell the page from a
+busy machine. `shots` saves every page twice through
+`webui_screenshot_create` and compares the two folders at a threshold of 0
+through `webui_screenshot_compare`; a pair that changed is saved twice more
+alone. `time` times calls of 1, 2, 10, 20 and 24 loads, one at a time, and
+belongs on a machine that runs nothing else. What a run saves goes into a
+directory made for it and removed at the end, also when the run is
+interrupted. `--part` runs one part, which prints its own report when it
+ends, and `--keep <dir>` copies out the image of each pair that changed. The
+three parts take about an hour together, and a run that is stopped keeps
+nothing of the part in flight.
+
+The server of `scripts/measure-serve.mjs` answers a range request as a real
+server does. A browser asks for the file of an `audio` or `video` element by
+range, and a server that answers in full leaves the element loading, so that
+the page's network never goes quiet and a check waits ten seconds more for
+each load: the first run of `measure:repeat` counted that.
 
 A new measurement keeps to the same parts:
 
