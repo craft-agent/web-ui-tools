@@ -54,6 +54,7 @@
     "measure:focus": "node scripts/measure-focus.mjs",
     "measure:overflow": "node scripts/measure-overflow.mjs",
     "measure:image": "node scripts/measure-image.mjs",
+    "measure:repeat": "node scripts/measure-repeat.mjs",
     "engine:lock": "npm install --package-lock-only --ignore-scripts --no-audit --no-fund --prefix engine",
     "manifests": "node scripts/manifests.mjs",
     "manifests:check": "node scripts/manifests.mjs --check",
