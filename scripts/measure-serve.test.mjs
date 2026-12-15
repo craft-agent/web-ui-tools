@@ -68,6 +68,75 @@ describe("serveFiles", () => {
   })
 })
 
+describe("filesHandler with change", () => {
+  let directory
+  let server
+  let base
+  const calls = []
+
+  beforeAll(async () => {
+    directory = mkdtempSync(join(tmpdir(), "measure-serve-change-"))
+    writeFileSync(join(directory, "page.html"), "<p>é</p>")
+    writeFileSync(join(directory, "style.css"), "p{}")
+    const change = (url, type, body) => {
+      calls.push([url, type, body])
+      if (url.searchParams.has("gone")) return undefined
+      return type.startsWith("text/html") && url.searchParams.has("add")
+        ? Buffer.concat([body, Buffer.from("<b>é</b>")])
+        : body
+    }
+    server = serveAll([filesHandler(directory, { prefix: "/files/", change })])
+    base = `http://127.0.0.1:${await listen(server)}`
+  })
+
+  afterAll(() => {
+    server.close()
+    rmSync(directory, { recursive: true, force: true })
+  })
+
+  test("sends what change gives, with the length of those bytes", async () => {
+    const response = await fetch(`${base}/files/page.html?add=1`)
+    expect(response.status).toBe(200)
+    expect(response.headers.get("content-length")).toBe(String(Buffer.byteLength("<p>é</p><b>é</b>")))
+    expect(await response.text()).toBe("<p>é</p><b>é</b>")
+  })
+
+  test("calls change with the request's URL, the content type and the bytes of the file", async () => {
+    calls.length = 0
+    await fetch(`${base}/files/style.css?x=1`)
+    expect(calls).toHaveLength(1)
+    const [url, type, body] = calls[0]
+    expect(url).toBeInstanceOf(URL)
+    expect(url.pathname + url.search).toBe("/files/style.css?x=1")
+    expect(type).toBe("text/css; charset=utf-8")
+    expect(Buffer.from(body).toString()).toBe("p{}")
+  })
+
+  test("sends the file as it is when change gives its bytes back", async () => {
+    expect(await (await fetch(`${base}/files/page.html`)).text()).toBe("<p>é</p>")
+  })
+
+  test("answers 404 when change gives nothing", async () => {
+    const response = await fetch(`${base}/files/page.html?gone=1`)
+    expect(response.status).toBe(404)
+    expect(await response.text()).toBe("not here")
+  })
+
+  test("does not call change for a path that names no file, or for a method that is not answered", async () => {
+    calls.length = 0
+    expect((await fetch(`${base}/files/none.html`)).status).toBe(404)
+    expect((await fetch(`${base}/files/page.html`, { method: "POST" })).status).toBe(405)
+    expect(calls).toEqual([])
+  })
+
+  test("sends no body to a HEAD, with the changed length", async () => {
+    const head = await fetch(`${base}/files/page.html?add=1`, { method: "HEAD" })
+    expect(head.status).toBe(200)
+    expect(head.headers.get("content-length")).toBe(String(Buffer.byteLength("<p>é</p><b>é</b>")))
+    expect(await head.text()).toBe("")
+  })
+})
+
 describe("serveAll", () => {
   let directory
   let server

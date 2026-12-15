@@ -40,6 +40,8 @@ const UNKNOWN_TYPE = "application/octet-stream"
 const INDEX = "index.html"
 /** The methods that are answered. */
 const METHODS = ["GET", "HEAD"]
+/** The origin a request's path is read against, to make a `URL` of it. */
+const ORIGIN = "http://localhost"
 /** The status codes and the text of an answer that has no file. */
 const NOT_FOUND = 404
 const NOT_ALLOWED = 405
@@ -74,7 +76,7 @@ function fileOf(directory, prefix, urlPath) {
 /** The URL path of a request, as it was written (not decoded), or nothing when the request's URL cannot be read. */
 function pathnameOf(request) {
   try {
-    return new URL(request.url, "http://localhost").pathname
+    return new URL(request.url, ORIGIN).pathname
   } catch {
     return undefined
   }
@@ -97,9 +99,11 @@ function send(request, response, type, body) {
  * A handler for the files of a directory that is there, under the URL path `prefix` (it starts and ends with `/`).
  * It answers a request whose path is under the prefix and gives `true`; any other request it leaves alone and gives
  * `false`. A path that leaves the directory, one that cannot be read and a missing file are all not found; a path
- * that names a directory serves its `index.html`; a method other than GET and HEAD is not allowed.
+ * that names a directory serves its `index.html`; a method other than GET and HEAD is not allowed. With `change`, each
+ * file about to be sent goes through `change(url, type, body)` first, with the request's `URL`, the content type and
+ * the bytes of the file; what it gives is sent instead, and `undefined` is not found.
  */
-export function filesHandler(directory, { prefix = "/" } = {}) {
+export function filesHandler(directory, { prefix = "/", change } = {}) {
   const base = realpathSync(resolve(directory))
   return (request, response) => {
     const pathname = pathnameOf(request)
@@ -109,8 +113,11 @@ export function filesHandler(directory, { prefix = "/" } = {}) {
       return true
     }
     const file = fileOf(base, prefix, pathname)
-    if (file === undefined) reply(response, NOT_FOUND, NOT_HERE)
-    else send(request, response, TYPES[extname(file).toLowerCase()] ?? UNKNOWN_TYPE, readFileSync(file))
+    const type = file === undefined ? undefined : (TYPES[extname(file).toLowerCase()] ?? UNKNOWN_TYPE)
+    const body = file === undefined ? undefined : readFileSync(file)
+    const sent = change === undefined || body === undefined ? body : change(new URL(request.url, ORIGIN), type, body)
+    if (sent === undefined) reply(response, NOT_FOUND, NOT_HERE)
+    else send(request, response, type, sent)
     return true
   }
 }
