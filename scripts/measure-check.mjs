@@ -45,7 +45,7 @@ export function callCheck(cli, stateDir, pages, { viewports, schemes }) {
 }
 
 /** The first entry of a result that says the engine is not there. */
-const engineEntry = (result) => (result?.not_run ?? []).find((entry) => ENGINE_REASONS.has(entry.reason))
+export const engineEntry = (result) => (result?.not_run ?? []).find((entry) => ENGINE_REASONS.has(entry.reason))
 
 /** What `call` gave for the pages, as the entry of each: `{ result }`, `{ result, cut: true }` or `{ failed }`. */
 function entriesOf(reply, pages) {
