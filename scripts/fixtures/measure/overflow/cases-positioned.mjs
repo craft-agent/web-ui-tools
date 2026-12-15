@@ -15,10 +15,11 @@ export const CASES = [
     about: "A slide moved 320px to the right with a transform",
     css: `#slide{transform:translateX(320px);background:#dfe;padding:12px}`,
     body: `<h1>Welcome tour</h1><div id="slide">Step 1: choose your team name.</div><p>You can skip this at any time.</p>`,
-    desktop: "fits",
+    desktop: "scrolls",
     phone: "scrolls",
     cause: "slide",
-    why: "the transform moves the box so its right edge lands near 680px, and transformed boxes still extend the scrollable width",
+    was: { desktop: "fits" },
+    why: "the transform moves the box so its right edge lands near 680px, and transformed boxes still extend the scrollable width. Changed for the desktop: the box is a block as wide as the page at any size, so the same 320px put its right edge past a 1440px window too; the first label held the phone's 680px against the window",
   },
   {
     name: "promo-scaled-double",
