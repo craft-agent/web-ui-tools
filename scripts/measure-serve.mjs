@@ -46,6 +46,13 @@ const ORIGIN = "http://localhost"
 const NOT_FOUND = 404
 const NOT_ALLOWED = 405
 const NOT_HERE = "not here"
+/** The status codes of an answer to a range request. */
+const PARTIAL = 206
+const RANGE_NOT_SATISFIABLE = 416
+/** A `Range` header of one range of bytes: the start and the end, either of which may be left out. */
+const RANGE = /^bytes=(\d*)-(\d*)$/
+/** What `rangeOf` gives for a range that holds no byte of the file. */
+const UNSATISFIABLE = Symbol("unsatisfiable")
 
 /** Whether the path is a file. */
 const isFile = (path) => statSync(path, { throwIfNoEntry: false })?.isFile() === true
@@ -96,12 +103,49 @@ function send(request, response, type, body) {
 }
 
 /**
+ * The part of a file of `size` bytes that a `Range` header asks for, as `{ start, end }` (both included), or
+ * `UNSATISFIABLE` when no byte of the file is in it, or nothing when the whole file is to be sent. Only one range of
+ * bytes is read, as `bytes=<start>-<end>`, `bytes=<start>-` or `bytes=-<length>`; any other header is ignored. A
+ * browser asks for the file of an `audio` or `video` element by range, and a server that answers in full leaves the
+ * element loading: the page's network never goes quiet, and a check of the page waits ten seconds more for each load
+ * (measured: 10.9 seconds against 1.3).
+ */
+function rangeOf(header, size) {
+  const match = RANGE.exec(header ?? "")
+  if (match === null) return undefined
+  const [, first, last] = match
+  if (first === "" && last === "") return undefined
+  if (first === "") {
+    const length = Number(last)
+    return length === 0 || size === 0 ? UNSATISFIABLE : { start: Math.max(0, size - length), end: size - 1 }
+  }
+  const start = Number(first)
+  const end = last === "" ? size - 1 : Math.min(Number(last), size - 1)
+  return start >= size || start > end ? UNSATISFIABLE : { start, end }
+}
+
+/** Answers with the bytes of a file, or with the part of them that the request's `Range` header asks for. */
+function sendFile(request, response, type, body) {
+  response.setHeader("accept-ranges", "bytes")
+  const range = rangeOf(request.headers.range, body.length)
+  if (range === undefined) return send(request, response, type, body)
+  if (range === UNSATISFIABLE) {
+    response.setHeader("content-range", `bytes */${body.length}`)
+    return reply(response, RANGE_NOT_SATISFIABLE)
+  }
+  response.statusCode = PARTIAL
+  response.setHeader("content-range", `bytes ${range.start}-${range.end}/${body.length}`)
+  return send(request, response, type, body.subarray(range.start, range.end + 1))
+}
+
+/**
  * A handler for the files of a directory that is there, under the URL path `prefix` (it starts and ends with `/`).
  * It answers a request whose path is under the prefix and gives `true`; any other request it leaves alone and gives
  * `false`. A path that leaves the directory, one that cannot be read and a missing file are all not found; a path
- * that names a directory serves its `index.html`; a method other than GET and HEAD is not allowed. With `change`, each
- * file about to be sent goes through `change(url, type, body)` first, with the request's `URL`, the content type and
- * the bytes of the file; what it gives is sent instead, and `undefined` is not found.
+ * that names a directory serves its `index.html`; a method other than GET and HEAD is not allowed. A file is sent
+ * whole, or by the range its request asks for (see `rangeOf`). With `change`, each file about to be sent goes through
+ * `change(url, type, body)` first, with the request's `URL`, the content type and the bytes of the file; what it gives
+ * is sent instead (a range is taken of those bytes), and `undefined` is not found.
  */
 export function filesHandler(directory, { prefix = "/", change } = {}) {
   const base = realpathSync(resolve(directory))
@@ -117,7 +161,7 @@ export function filesHandler(directory, { prefix = "/", change } = {}) {
     const body = file === undefined ? undefined : readFileSync(file)
     const sent = change === undefined || body === undefined ? body : change(new URL(request.url, ORIGIN), type, body)
     if (sent === undefined) reply(response, NOT_FOUND, NOT_HERE)
-    else send(request, response, type, sent)
+    else sendFile(request, response, type, sent)
     return true
   }
 }
@@ -125,7 +169,7 @@ export function filesHandler(directory, { prefix = "/", change } = {}) {
 /**
  * A handler for pages that are made, not kept in files: `pages` is a `Map` from the URL path of a page, which is
  * under `prefix`, to its HTML text. It answers as `filesHandler` does: a path under the prefix that is no page is not
- * found, and a request outside the prefix is left alone.
+ * found, and a request outside the prefix is left alone. It sends each page whole: no browser asks for a part of one.
  */
 export function pagesHandler(prefix, pages) {
   return (request, response) => {
