@@ -243,6 +243,7 @@ node dist/cli.js engine install   # once
 pnpm run measure:fetch            # once: each corpus at its pinned revision, about 130 MB
 pnpm run measure:act              # the accessibility check against the W3C's ACT test cases
 pnpm run measure:focus            # the focus check against what the pixels show
+pnpm run measure:overflow         # the overflow check against what scrolling shows
 pnpm run measure:image            # the image tool against an independent reader
 ```
 
@@ -283,11 +284,34 @@ and three sets of real pages. `--kind` and `--page` choose among them, and
 `--shots <dir>` writes a cropped pair of images for every disagreement,
 which is what one is settled from. A full run takes about eight minutes.
 
+`pnpm run measure:overflow` asks what a person gets from a page that is too
+wide. It loads a page as the check does and moves it with the browser's own
+input, sent through the DevTools protocol: the arrow keys and a wheel at three
+heights of the view in a window, a swipe at three heights at a touch viewport.
+It reads where the visual viewport went, and none of the widths the check
+compares. A page scrolls when an input moved it, is cut off when none did and
+a script can still scroll it, and else fits; at a touch viewport it is shown
+shrunk when the browser gives a scale under 1. In a window
+`horizontal_overflow` is held against a page that scrolls. At the touch
+viewport a finding of either rule is held against a page that scrolls or is
+shown shrunk: without `initial-scale=1` the browser zooms a page out until
+its content fits, so the same overflow shows as a page shown shrunk. Which of
+the two rules the check gave is laid out by what the page does and by its
+viewport tag, for a reader to settle. Its pages are the cases written in
+`scripts/fixtures/measure/overflow/`, the three sets of real pages, and the
+real pages that fit on the phone with one known cause added. The server
+appends a script that puts one of ten kinds of cause first in the body or
+last in the deepest container, so that the check and the oracle load the same
+page; which causes make a page overflow is the oracle's to say. For a cause
+that is known, the report says what the finding's selector names: the cause,
+something around it, something inside it, or nothing. `--cause` chooses the
+causes, or `none`. A full run takes about eighteen minutes.
+
 The written cases are expected answers a person can check by reading: a page
-and a label for each stop, by a writer who read neither the check, its
-documentation nor the oracle. A label changes only when reading the page
-shows it was wrong, never to agree with a program, and the note beside the
-cases says how.
+and a label for each stop of a focus case, and for each size of an overflow
+case, by a writer who read neither the check, its documentation nor the
+oracle. A label changes only when reading the page shows it was wrong, never
+to agree with a program, and the note beside the cases says how.
 
 `pnpm run measure:image` holds `webui_image_read` against a reader that
 shares no code with it. Pillow, run by `scripts/measure-image-pillow.py`,
