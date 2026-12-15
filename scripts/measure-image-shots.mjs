@@ -1,5 +1,5 @@
-import { openBrowser } from "./measure-act-plain.mjs"
 import { pageOf } from "./measure-image-grid.mjs"
+import { openBrowser } from "./measure-load.mjs"
 
 /** The size of the window the pages are laid out in, wide and tall enough for the largest block. */
 const WINDOW = { width: 1600, height: 1200 }

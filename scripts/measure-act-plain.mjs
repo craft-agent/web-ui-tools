@@ -26,16 +26,6 @@ export function readAxe(engineDir) {
   return { rules: axe.getRules(), version: axe.version, source }
 }
 
-/** Starts the engine's browser; when it does not start, throws an error with `notRun` set. */
-export async function openBrowser(engineDir) {
-  process.env.PLAYWRIGHT_BROWSERS_PATH = join(engineDir, "browsers")
-  const { chromium } = createRequire(join(engineDir, "package.json"))("playwright-core")
-  const browser = await chromium.launch({ headless: true, chromiumSandbox: true }).catch((error) => {
-    throw Object.assign(new Error(`the engine's browser did not start: ${firstLine(error.message)}`), { notRun: true })
-  })
-  return { browser, version: browser.version() }
-}
-
 /** Runs the rules in the page of a loaded document and gives the ids they reported and could not decide. */
 const runAxe = (tags) =>
   window.axe.run(document, { runOnly: { type: "tag", values: tags } }).then((results) => ({

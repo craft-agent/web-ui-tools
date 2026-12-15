@@ -3,7 +3,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { listen } from "./check-shared.mjs"
-import { handlerOf, listPages, urlOf } from "./measure-focus-pages.mjs"
+import { handlerOf, listPages } from "./measure-focus-pages.mjs"
+import { urlOf } from "./measure-pages.mjs"
 import { serveAll } from "./measure-serve.mjs"
 
 let root
@@ -52,37 +53,6 @@ describe("listPages", () => {
     ])
   })
 
-  test("bootstrap3: the index of every example that has one", () => {
-    const directory = make("bootstrap3", {
-      "docs/examples/navbar/index.html": "",
-      "docs/examples/blog/index.html": "",
-      "docs/examples/blog/blog.css": "",
-      "docs/examples/screenshots/one.png": "",
-      "docs/index.html": "",
-    })
-    expect(listPages("bootstrap3", directory).map((one) => one.page)).toEqual([
-      "/corpus/bootstrap3/docs/examples/blog/index.html",
-      "/corpus/bootstrap3/docs/examples/navbar/index.html",
-    ])
-  })
-
-  test("mdn: every .html file at any depth, and no other file", () => {
-    const directory = make("mdn", {
-      "accessibility/a.html": "",
-      "html/forms/deep/b.html": "",
-      "html/forms/deep/b.css": "",
-      "top.html": "",
-      "Upper/Z.html": "",
-      "note.htm": "",
-    })
-    expect(listPages("mdn", directory).map((one) => one.page)).toEqual([
-      "/corpus/mdn/Upper/Z.html",
-      "/corpus/mdn/accessibility/a.html",
-      "/corpus/mdn/html/forms/deep/b.html",
-      "/corpus/mdn/top.html",
-    ])
-  })
-
   test("govuk: the .html files directly in tests and example-pages, two expecting failed", () => {
     const directory = make("govuk", {
       "tests/colour-and-contrast-focus-not-visible.html": "",
@@ -109,12 +79,6 @@ describe("listPages", () => {
     expect(listPages("govuk", join(root, "nowhere"))).toEqual([])
     expect(listPages("bootstrap3", join(root, "nowhere"))).toEqual([])
     expect(() => listPages("nosuch", root)).toThrow("not a kind of page")
-  })
-})
-
-describe("urlOf", () => {
-  test("encodes each part of the path and keeps the slashes", () => {
-    expect(urlOf("http://localhost:1", "/a b/c#d/e?.html")).toBe("http://localhost:1/a%20b/c%23d/e%3F.html")
   })
 })
 

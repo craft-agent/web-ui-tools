@@ -1,23 +1,14 @@
 import { firstLine } from "./measure-shared.mjs"
-import { blurLastIn, readStopIn, resolveIn, scrollIn, settleIn } from "./measure-focus-page.mjs"
+import { blurLastIn, readStopIn, resolveIn, scrollIn } from "./measure-focus-page.mjs"
 import { isNoise, verdictOf } from "./measure-focus-judge.mjs"
+import { openLoad, settleIn } from "./measure-load.mjs"
 
-/** The viewports of every page: a copy of the check's own defaults, which a plain script cannot import. */
-export const VIEWPORTS = ["1440x900", "375x812-touch"]
-/** The colour scheme of every load. */
-export const SCHEME = "light"
 /** How many times Tab is pressed at most in one walk. */
 export const MAX_STOPS = 200
-/** How long a page may take to load, and one step of a walk, in milliseconds. */
-const LOAD_MS = 30_000
 /** How long the whole of one load, with its walk, may take, in milliseconds. */
 const WALK_MS = 180_000
 /** What a load that took too long says. */
 const TOO_LONG = "took over 180 seconds"
-/** How a request that is stopped is told to the page. */
-const BLOCKED = "blockedbyclient"
-/** The form of a viewport's name. */
-const VIEWPORT_FORM = /^(\d+)x(\d+)(-touch)?$/
 /**
  * How long to wait between two shots of a state that has not come to rest, in milliseconds. Measured: a page whose
  * media controls or video are still settling reads differently from one run to the next, while a page at rest gives
@@ -28,13 +19,6 @@ export const REST_WAIT_MS = 100
 export const REST_SHOTS = 10
 /** What an unstable stop says of why: the images differ in size, the page scrolled during the blur, or a state kept moving. */
 export const UNSTABLE = { size: "size", scroll: "scroll", moving: "moving" }
-
-/** The width, the height and the touch of a viewport's name such as `375x812-touch`. */
-export function viewportOf(label) {
-  const [, width, height, touch] = VIEWPORT_FORM.exec(label) ?? []
-  if (width === undefined) throw new Error(`not a viewport: ${label}`)
-  return { width: Number(width), height: Number(height), touch: touch !== undefined }
-}
 
 /** The image of the viewport, not of the page. */
 const shot = (page) => page.screenshot({ animations: "disabled", caret: "hide", scale: "css" })
@@ -67,33 +51,6 @@ const imageAtRest = (page, differ) =>
 
 /** Whether two scroll positions are the same. */
 const sameScroll = (one, other) => one[0] === other[0] && one[1] === other[1]
-
-/**
- * Opens one page in a fresh context as the check does: the viewport, the light scheme, reduced motion; every
- * request to another origin than `origin` stopped; loaded, its fonts ready and two frames settled.
- */
-export async function openLoad(browser, origin, url, label) {
-  const { width, height, touch } = viewportOf(label)
-  const context = await browser.newContext({
-    viewport: { width, height },
-    colorScheme: SCHEME,
-    reducedMotion: "reduce",
-    ...(touch && { isMobile: true, hasTouch: true }),
-  })
-  try {
-    await context.route("**/*", (route) =>
-      new URL(route.request().url()).origin === origin ? route.continue() : route.abort(BLOCKED),
-    )
-    const page = await context.newPage()
-    page.setDefaultTimeout(LOAD_MS)
-    await page.goto(url, { waitUntil: "load", timeout: LOAD_MS })
-    await page.evaluate(settleIn, true)
-    return { context, page, viewport: { width, height } }
-  } catch (error) {
-    await context.close().catch(() => {})
-    throw error
-  }
-}
 
 /**
  * Walks the loaded page with Tab, at most `MAX_STOPS` presses, and asks of every stop whether the pixels of the

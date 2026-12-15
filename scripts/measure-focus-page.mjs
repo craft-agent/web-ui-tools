@@ -3,12 +3,6 @@
  * nothing of this module.
  */
 
-/** Waits for two animation frames, and for the page's fonts first when `fonts` is true. */
-export const settleIn = async (fonts) => {
-  if (fonts) await document.fonts.ready
-  await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
-}
-
 /** The scroll position of the page: `[x, y]`. */
 export const scrollIn = () => [window.scrollX, window.scrollY]
 

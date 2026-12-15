@@ -23,7 +23,8 @@ import {
   outcomeOf,
 } from "./measure-act-cases.mjs"
 import { callCheck, checkPages } from "./measure-check.mjs"
-import { openBrowser, plainAnswer, ranRules, readAxe } from "./measure-act-plain.mjs"
+import { plainAnswer, ranRules, readAxe } from "./measure-act-plain.mjs"
+import { openBrowser } from "./measure-load.mjs"
 import { reportText } from "./measure-act-print.mjs"
 import { CORPORA, corpusOrNotRun } from "./measure-corpora.mjs"
 import { broke, option, pool, writeOut } from "./measure-shared.mjs"
