@@ -56,6 +56,7 @@
     "measure:image": "node scripts/measure-image.mjs",
     "measure:repeat": "node scripts/measure-repeat.mjs",
     "measure:skill-load": "node scripts/measure-skill-load.mjs",
+    "measure:skill-follow": "node scripts/measure-skill-follow.mjs",
     "engine:lock": "npm install --package-lock-only --ignore-scripts --no-audit --no-fund --prefix engine",
     "manifests": "node scripts/manifests.mjs",
     "manifests:check": "node scripts/manifests.mjs --check",
