@@ -230,6 +230,195 @@ pnpm run check:image   # the measures, then the text; exits 2 when Tesseract is 
 A change to what an OCR program is handed, to how its output is read or to
 `examples/ocr-vision.swift` is followed by that check.
 
+## Measuring a tool
+
+A measurement counts how often a tool agrees with an answer that comes from
+somewhere else. The [conventions](conventions.md#measurements) say where such
+an answer may come from, and why a measurement passes nothing. It needs the
+built files, the engine and its corpus:
+
+```sh
+pnpm run build
+node dist/cli.js engine install   # once
+pnpm run measure:fetch            # once: each corpus at its pinned revision, about 130 MB
+pnpm run measure:act              # the accessibility check against the W3C's ACT test cases
+pnpm run measure:focus            # the focus check against what the pixels show
+pnpm run measure:overflow         # the overflow check against what scrolling shows
+pnpm run measure:image            # the image tool against an independent reader
+pnpm run measure:repeat           # whether a check and its screenshots repeat
+pnpm run measure:skill-load       # whether each skill loads for the requests it is for; runs sessions of a model
+```
+
+`measure:fetch` is the one script of the measurements that reaches the
+network. It keeps the corpora under `$XDG_CACHE_HOME/web-ui-tools/corpora`,
+or `~/.cache/web-ui-tools/corpora`, and `--corpus-dir` names another place,
+for it and for a measurement. A measurement exits 0 once it has counted, 2
+when it did not run, naming what to run first, and 1 when it broke.
+
+`measure:act` serves the test cases from the loopback address. It first runs
+the rules once to see which of them run: axe-core leaves a rule it marks
+deprecated or experimental out of a run by tag, whatever its tags. For each
+test case of an ACT rule that a rule which runs names, it reads the outcome
+ACT expects, what axe-core says when it is run plainly in the engine's
+browser, and what `webui_page_read` reports through the built command line.
+It prints the counts by ACT rule for both, the rules the check does not
+cover, and every test case on which the check disagrees with ACT or with
+axe-core run plainly. `--rule` takes ACT rule ids separated by commas, to
+measure only those; `--jobs` how many calls run at once; and `--out` a file
+that gets every test case with what each side answered. A disagreement is
+settled from that file and the test case's page, never from a count.
+
+`pnpm run measure:focus` walks each page with the real Tab key in the
+engine's browser and asks of every stop whether the pixels of the viewport
+differ while it holds focus: at least 5 pixels that differ both from the
+image before the stop got focus and from the one after it lost it. It reads
+no style, which is how the check decides. An image is taken once the page
+has come to rest, two shots in a row within that noise, and the walks run
+one at a time: several pages painting at once in one browser made a shot
+catch a page half-painted, and a count that changes from run to run settles
+nothing. It then gives each finding of the check to the stop its selector
+names, and counts the stops the check found, missed and reported though
+they show focus. What the check leaves alone is counted apart: a field that
+takes text, a stop in a frame, the browser's own controls of a media
+element, the stops past the check's limit. Its pages are the ACT test cases
+of visible focus, the cases written in `scripts/fixtures/measure/focus/`
+and three sets of real pages. `--kind` and `--page` choose among them, and
+`--shots <dir>` writes a cropped pair of images for every disagreement,
+which is what one is settled from. A full run takes about eight minutes.
+
+`pnpm run measure:overflow` asks what a person gets from a page that is too
+wide. It loads a page as the check does and moves it with the browser's own
+input, sent through the DevTools protocol: the arrow keys and a wheel at three
+heights of the view in a window, a swipe at three heights at a touch viewport.
+It reads where the visual viewport went, and none of the widths the check
+compares. A page scrolls when an input moved it, is cut off when none did and
+a script can still scroll it, and else fits; at a touch viewport it is shown
+shrunk when the browser gives a scale under 1. In a window
+`horizontal_overflow` is held against a page that scrolls. At the touch
+viewport a finding of either rule is held against a page that scrolls or is
+shown shrunk: without `initial-scale=1` the browser zooms a page out until
+its content fits, so the same overflow shows as a page shown shrunk. Which of
+the two rules the check gave is laid out by what the page does and by its
+viewport tag, for a reader to settle. Its pages are the cases written in
+`scripts/fixtures/measure/overflow/`, the three sets of real pages, and the
+real pages that fit on the phone with one known cause added. The server
+appends a script that puts one of ten kinds of cause first in the body or
+last in the deepest container, so that the check and the oracle load the same
+page; which causes make a page overflow is the oracle's to say. For a cause
+that is known, the report says what the finding's selector names: the cause,
+something around it, something inside it, or nothing. `--cause` chooses the
+causes, or `none`. A full run takes about eighteen minutes.
+
+The written cases are expected answers a person can check by reading: a page
+and a label for each stop of a focus case, and for each size of an overflow
+case, by a writer who read neither the check, its documentation nor the
+oracle. A label changes only when reading the page shows it was wrong, never
+to agree with a program, and the note beside the cases says how.
+
+`pnpm run measure:image` holds `webui_image_read` against a reader that
+shares no code with it. Pillow, run by `scripts/measure-image-pillow.py`,
+only decodes: it gives a file's pixels as 8-bit RGBA, and the measurement
+computes every measure from them in its own code, from what
+[`tools.md`](tools.md#image-image) says each measure is. It reads three sets.
+The 175 files of PngSuite were made to exercise a decoder, and 14 of them are
+damaged on purpose. A list of drawn images, whose content is known from the
+list, is held three ways: the tool against what was drawn, the reader against
+it, and the tool against the reader. And 512 images of text come from the
+engine's browser, at eight sizes and eight contrast ratios, in two typefaces
+and two languages, each with ten strings: `text` looks for those and for ten
+that differ from them by one character that reads alike, and the measurement
+counts how often `find` finds a string of each kind and which of the tool's
+readings hold it. It needs Python 3 with Pillow besides the build, the corpus
+and the engine, and it counts as not run what a missing Tesseract or language
+would have read. `--part` chooses among the three sets, and `--keep <dir>`
+copies out the images a disagreement is settled from. A full run takes about
+seven minutes.
+
+`pnpm run measure:repeat` holds the tools against themselves, so it has no
+expected answer: it counts what differs between runs on an unchanged page,
+and each difference is settled by reading it, as the page's doing or the
+tool's. Its pages are every page the other measurements read: the HTML test
+cases of the ACT rules in a window, and the written cases and the real pages
+in a window and on a phone. The part `checks` checks every page five times,
+in five passes over all of them, and holds the findings and the `not_run`
+entries of a load against each other, check by check; a load that differs is
+checked five more times alone, one call at a time, to tell the page from a
+busy machine. `shots` saves every page twice through
+`webui_screenshot_create` and compares the two folders at a threshold of 0
+through `webui_screenshot_compare`; a pair that changed is saved twice more
+alone. `time` times calls of 1, 2, 10, 20 and 24 loads, one at a time, and
+belongs on a machine that runs nothing else. What a run saves goes into a
+directory made for it and removed at the end, also when the run is
+interrupted. `--part` runs one part, which prints its own report when it
+ends, and `--keep <dir>` copies out the image of each pair that changed. The
+three parts take about an hour together, and a run that is stopped keeps
+nothing of the part in flight.
+
+The server of `scripts/measure-serve.mjs` answers a range request as a real
+server does. A browser asks for the file of an `audio` or `video` element by
+range, and a server that answers in full leaves the element loading, so that
+the page's network never goes quiet and a check waits ten seconds more for
+each load: the first run of `measure:repeat` counted that.
+
+`pnpm run measure:skill-load` measures a skill and not a tool, so it runs
+sessions of an agent: Claude Code's command for evaluating a plugin,
+`claude plugin eval`, once for the requests of each skill. A session is a
+session of a model on the account `claude` is signed in to. The script
+therefore says how many sessions it would run and runs none without `--yes`,
+which a person passes once they have agreed to the batch. Its requests are
+the fixture `scripts/fixtures/measure/skill-load/`: for each skill the
+requests it is for and near misses, in English and in Japanese, each with
+where it comes from, and the small project they are asked in.
+
+The command gives every session a home, a configuration and a working
+directory of its own, and loads a copy of the package as `pnpm pack` makes
+it. The copy differs from the package in one place: its server is given the
+state directory, since a run's home is not the person's and the server would
+not find the engine there. A working directory starts empty. The script puts
+the fixture's project into it when the case's scaffold script asks, serves
+the directory from the loopback address on a port of its own, and writes
+that address into the project's README. A session is capped at three turns,
+since what is counted is whether a skill is loaded and not what is done with
+it, and the report says in which turn each first load came, which shows
+whether the cap cut loads off. A session that reached its cap without
+loading a skill says only that none was loaded in those turns: in the first
+batch the four sessions that missed their skill were all still listing and
+reading the project. Such a request runs again with a higher `--turns`
+before a description is changed for it. A background command of a session
+that ends after the cap starts the session again, so a few sessions go past
+it, as 4 of that batch's 240 did.
+
+Which skills a session loaded is read twice from its own record: by a grader
+of the command for each skill, and from the calls of the `Skill` tool in the
+run's trace, a call that was refused left out. A session on which the two
+differ, or whose run ended otherwise than by finishing or at the cap, is not
+run. The command keeps each run's directory for its trace; the script
+removes them once it has read them, and `--keep <dir>` copies the traces
+out, which is what a request that went the wrong way is settled from.
+`--skill` and `--request` choose requests; `--runs`, `--turns` and `--jobs`
+say how many runs, turns and sessions at once; `--model` names a model in
+place of a session's default; and `--max-cost` starts no session once the
+batch has cost that much at list price. The file of `--out` is written after
+each skill's sessions, so a run that is stopped keeps the skills that ended.
+A skill none of whose sessions ran ends the batch, since sessions that all
+fail the same way are not worth what they cost. An interrupt may leave a
+directory of the command behind, in the system's temporary directory.
+
+A new measurement keeps to the same parts:
+
+- **Its expected answers come from outside the tool**, as the conventions
+  say. A corpus is added to `scripts/measure-corpora.mjs` with its
+  repository, its revision, the paths that are fetched and its licence. One
+  whose licence does not allow fetching it is not added.
+- **It counts with `scripts/measure-shared.mjs`**: the tally, a share with
+  its interval, the tables and the file of `--out`, so that two measurements
+  read the same way.
+- **It serves its pages with `scripts/measure-serve.mjs`** and stops every
+  request to another host, so that a run repeats.
+- **What it showed is recorded on the issue it was planned on**, with each
+  disagreement settled as the tool's error, the expected answer's, or a limit
+  the documentation states.
+
 ## Layout
 
 - `src/project.ts` — the package's name, tool ID prefix, setting prefix,

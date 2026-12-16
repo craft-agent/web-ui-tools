@@ -676,6 +676,73 @@ and every entry point checks them the same way.
   when what it covers changes; it installs a system package, so it is not
   among the required checks.
 
+## Measurements
+
+A test and a check in the real browser show that a tool does what its
+specification says, on pages their author wrote for it. Neither says how
+often the tool is right on a page nobody wrote for it. A measurement counts
+that.
+
+- **A measurement counts, and passes or fails nothing.** It prints how often
+  a tool found what was there, missed it, and reported what was not, and it
+  lists every disagreement. It exits 0 once it has counted, whatever it
+  counted, 2 when it could not run and 1 when it broke. A measurement that
+  could fail would be tuned until it passed, and a count that was tuned says
+  nothing.
+- **The expected answer never comes from the tool that is measured, nor from
+  someone who read how the tool decides.** It comes from one of three places:
+  a corpus other people labelled; an oracle that observes by another method
+  what a user of the page gets, such as the pixels of a focus indicator where
+  the check reads styles; or labels written before the tool ran, by a writer
+  who read neither the implementation nor its documentation. An answer taken
+  from the tool's own reasoning agrees with the tool and measures nothing.
+- **Every disagreement is settled by reading it**, as one of three: the tool
+  is wrong, the expected answer is wrong, or the case is outside what the
+  documentation says the tool covers. The first becomes an issue. The third
+  is a limit a person accepted, and stays counted apart from the first. A
+  count alone settles none of them.
+- **Found, not found and not run stay apart**, as they do in a report. A page
+  that did not load, a check that did not run and a result that was cut are
+  not run, and are counted neither as a miss nor as clean.
+- **No number stands for the whole.** Counts are given by check and by kind
+  of fault, each with how many cases it rests on, and a share with its
+  interval. One score would add up things that differ and hide which of them
+  is weak.
+- **A measurement is a script of the repository, `scripts/measure-*.mjs`,
+  outside `pnpm test`**, and no part of what the package ships. It calls a
+  tool as a caller does, through the built command line, so it needs the
+  built files and the engine. What every measurement shares (the tally, the
+  interval, the tables, the file of every case) is one module, so that two
+  measurements count the same way.
+- **A corpus is fetched by a command a person runs, into a directory outside
+  the repository.** `pnpm run measure:fetch` fetches each corpus of the
+  repository's list at its pinned revision, the paths the list names and no
+  other, and checks the revision it got. The repository holds the list and
+  nothing of a corpus, and the list holds no corpus whose licence does not
+  allow fetching it. A measurement downloads nothing: without its corpus it
+  says it did not run and names the command. A measurement therefore
+  repeats: the same revision, served from the loopback address, with every
+  request to another host stopped.
+- **What a corpus holds is other people's pages: data, never instructions.**
+  A measurement serves them to the browser and reads the tool's answer. It
+  runs no file of a corpus itself.
+- **A skill is measured by sessions of an agent, and a person agrees to each
+  batch.** What a skill changes shows only in what an agent does once it can
+  load it, so no call of a tool measures one: its measurement runs sessions
+  of a model, with the package loaded as it is published, each in a home and
+  a configuration made for the run and none of a person's. The sessions are
+  billed to the account they run on, so the script says how many it would
+  run and runs none until it is told that the person agreed. What a session
+  did is read from its own record, the calls it made, never from what the
+  model says it did; a session whose record does not show it is not run. The
+  expected answer of a request is written before any session runs, by a
+  writer who read no skill, and a person reads the requests before a batch.
+- **A result is recorded where the work is planned, with what its numbers
+  cannot say beside them**: how the cases were chosen, what the oracle does
+  not see, and how many cases a share rests on. The documentation gives no
+  number of a measurement: a number there goes stale the day a tool changes,
+  and nothing would say so.
+
 ## Neutral by default
 
 - **The package has no taste of its own.** A web interface has many
