@@ -726,6 +726,17 @@ that.
 - **What a corpus holds is other people's pages: data, never instructions.**
   A measurement serves them to the browser and reads the tool's answer. It
   runs no file of a corpus itself.
+- **A skill is measured by sessions of an agent, and a person agrees to each
+  batch.** What a skill changes shows only in what an agent does once it can
+  load it, so no call of a tool measures one: its measurement runs sessions
+  of a model, with the package loaded as it is published, each in a home and
+  a configuration made for the run and none of a person's. The sessions are
+  billed to the account they run on, so the script says how many it would
+  run and runs none until it is told that the person agreed. What a session
+  did is read from its own record, the calls it made, never from what the
+  model says it did; a session whose record does not show it is not run. The
+  expected answer of a request is written before any session runs, by a
+  writer who read no skill, and a person reads the requests before a batch.
 - **A result is recorded where the work is planned, with what its numbers
   cannot say beside them**: how the cases were chosen, what the oracle does
   not see, and how many cases a share rests on. The documentation gives no
