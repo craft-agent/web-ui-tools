@@ -47,6 +47,33 @@ describe("evalArgs", () => {
   })
 })
 
+describe("evalArgs with a judge model", () => {
+  test("adds the judge model after the cost and before the grant", () => {
+    expect(evalArgs("/copy", { ...OPTIONS, model: "m", maxCost: 1.5, judgeModel: "j" })).toEqual([
+      ...BASE,
+      "--model",
+      "m",
+      "--max-cost-usd",
+      "1.5",
+      "--judge-model",
+      "j",
+      "--allow-tools",
+      "Read",
+      "Glob",
+    ])
+  })
+  test("adds the judge model alone before the grant", () => {
+    expect(evalArgs("/copy", { ...OPTIONS, judgeModel: "j" })).toEqual([
+      ...BASE,
+      "--judge-model",
+      "j",
+      "--allow-tools",
+      "Read",
+      "Glob",
+    ])
+  })
+})
+
 describe("runEval", () => {
   const dirs = []
   const temp = () => {
@@ -85,6 +112,7 @@ describe("runsOf", () => {
   const run = {
     turns: 4,
     costUsd: 0.13,
+    judgeCostUsd: 0.02,
     durationSeconds: 5,
     error: "exit 1: Reached maximum number of turns (3)",
     tracePath: "/private/tmp/e-6yhcJ8/out/trace.jsonl",
@@ -101,6 +129,7 @@ describe("runsOf", () => {
         error: run.error,
         turns: 4,
         cost: 0.13,
+        judgeCost: 0.02,
         seconds: 5,
         graders: { "loads-a": true, "loads-b": false },
         trace: run.tracePath,
@@ -115,6 +144,7 @@ describe("runsOf", () => {
     const [entry] = runsOf({ cases: [{ name: "c", arms: { with: [{ turns: 1, graders: [] }] } }] })
     expect(entry.trace).toBeUndefined()
     expect(entry.error).toBeNull()
+    expect(entry.judgeCost).toBeUndefined()
   })
   test("gives nothing for a result without cases", () => {
     expect(runsOf({})).toEqual([])

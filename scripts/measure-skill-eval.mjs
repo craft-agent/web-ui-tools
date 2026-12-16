@@ -15,6 +15,7 @@ const FLAG = Object.freeze({
   json: "--json",
   model: "--model",
   maxCost: "--max-cost-usd",
+  judgeModel: "--judge-model",
   allowTools: "--allow-tools",
 })
 /** The error code of a command that is not found. */
@@ -36,9 +37,9 @@ const COMMAND_STDIO = ["ignore", "ignore", "pipe"]
  * The arguments of the command that runs a copy's cases. `runs` and `jobs` are how many times each case runs and how
  * many runs go at once; the result goes to `resultFile` and the reports to `outputDir`; `grant` is the list of tools
  * the sessions are granted, which comes last since the flag that takes it takes every word after it. `model` and
- * `maxCost` add their flags only when they are given.
+ * `maxCost` and `judgeModel` (the model that votes on the judged graders) add their flags only when they are given.
  */
-export function evalArgs(copy, { runs, jobs, resultFile, outputDir, grant, model, maxCost }) {
+export function evalArgs(copy, { runs, jobs, resultFile, outputDir, grant, model, maxCost, judgeModel }) {
   return [
     ...EVAL_HEAD,
     copy,
@@ -54,13 +55,14 @@ export function evalArgs(copy, { runs, jobs, resultFile, outputDir, grant, model
     resultFile,
     ...(model === undefined ? [] : [FLAG.model, model]),
     ...(maxCost === undefined ? [] : [FLAG.maxCost, String(maxCost)]),
+    ...(judgeModel === undefined ? [] : [FLAG.judgeModel, judgeModel]),
     FLAG.allowTools,
     ...grant,
   ]
 }
 
 /** The parsed JSON of a file, or nothing when the file is missing or is no JSON. */
-function readJson(file) {
+export function readJson(file) {
   try {
     return JSON.parse(readFileSync(file, "utf8"))
   } catch {
@@ -107,6 +109,7 @@ export function runsOf(result) {
         error: run.error ?? null,
         turns: run.turns,
         cost: run.costUsd,
+        judgeCost: run.judgeCostUsd,
         seconds: run.durationSeconds,
         graders: Object.fromEntries((run.graders ?? []).map((grader) => [grader.name, grader.passed])),
         trace: run.tracePath,
