@@ -1,8 +1,16 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { giveStateDir, pluginOf, skillsOf, toolIdsOf, unpackPackage } from "./measure-skill-package.mjs"
+import {
+  dropSkills,
+  giveStateDir,
+  pluginOf,
+  skillsOf,
+  toolIdsOf,
+  unpackPackage,
+  versionOf,
+} from "./measure-skill-package.mjs"
 
 let base
 beforeEach(() => {
@@ -79,6 +87,17 @@ describe("pluginOf", () => {
   })
 })
 
+describe("versionOf", () => {
+  test("reads the version of the package file", () => {
+    writeJson("package.json", { name: "p", version: "1.2.3" })
+    expect(versionOf(base)).toBe("1.2.3")
+  })
+
+  test("throws for a copy with no package file", () => {
+    expect(() => versionOf(base)).toThrow()
+  })
+})
+
 describe("skillsOf", () => {
   test("lists the directories that hold a SKILL.md, sorted", () => {
     for (const name of ["zeta", "alpha"]) {
@@ -92,6 +111,22 @@ describe("skillsOf", () => {
 
   test("gives nothing without the directory", () => {
     expect(skillsOf(base)).toEqual([])
+  })
+})
+
+describe("dropSkills", () => {
+  test("removes the skills of a copy, gives true once and false after, and leaves the rest", () => {
+    for (const name of ["alpha", "zeta"]) {
+      mkdirSync(join(base, "skills", name), { recursive: true })
+      writeFileSync(join(base, "skills", name, "SKILL.md"), "x")
+    }
+    writeFileSync(join(base, "keep.txt"), "kept")
+    expect(dropSkills(base)).toBe(true)
+    expect(skillsOf(base)).toEqual([])
+    expect(existsSync(join(base, "skills"))).toBe(false)
+    expect(readFileSync(join(base, "keep.txt"), "utf8")).toBe("kept")
+    expect(dropSkills(base)).toBe(false)
+    expect(readdirSync(base)).toEqual(["keep.txt"])
   })
 })
 
