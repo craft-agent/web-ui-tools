@@ -246,6 +246,7 @@ pnpm run measure:focus            # the focus check against what the pixels show
 pnpm run measure:overflow         # the overflow check against what scrolling shows
 pnpm run measure:image            # the image tool against an independent reader
 pnpm run measure:repeat           # whether a check and its screenshots repeat
+pnpm run measure:skill-load       # whether each skill loads for the requests it is for; runs sessions of a model
 ```
 
 `measure:fetch` is the one script of the measurements that reaches the
@@ -358,6 +359,44 @@ server does. A browser asks for the file of an `audio` or `video` element by
 range, and a server that answers in full leaves the element loading, so that
 the page's network never goes quiet and a check waits ten seconds more for
 each load: the first run of `measure:repeat` counted that.
+
+`pnpm run measure:skill-load` measures a skill and not a tool, so it runs
+sessions of an agent: Claude Code's command for evaluating a plugin,
+`claude plugin eval`, once for the requests of each skill. A session is a
+session of a model on the account `claude` is signed in to. The script
+therefore says how many sessions it would run and runs none without `--yes`,
+which a person passes once they have agreed to the batch. Its requests are
+the fixture `scripts/fixtures/measure/skill-load/`: for each skill the
+requests it is for and near misses, in English and in Japanese, each with
+where it comes from, and the small project they are asked in.
+
+The command gives every session a home, a configuration and a working
+directory of its own, and loads a copy of the package as `pnpm pack` makes
+it. The copy differs from the package in one place: its server is given the
+state directory, since a run's home is not the person's and the server would
+not find the engine there. A working directory starts empty. The script puts
+the fixture's project into it when the case's scaffold script asks, serves
+the directory from the loopback address on a port of its own, and writes
+that address into the project's README. A session is capped at three turns,
+since what is counted is whether a skill is loaded and not what is done with
+it, and the report says in which turn each first load came, which shows
+whether the cap cut loads off.
+
+Which skills a session loaded is read twice from its own record: by a grader
+of the command for each skill, and from the calls of the `Skill` tool in the
+run's trace, a call that was refused left out. A session on which the two
+differ, or whose run ended otherwise than by finishing or at the cap, is not
+run. The command keeps each run's directory for its trace; the script
+removes them once it has read them, and `--keep <dir>` copies the traces
+out, which is what a request that went the wrong way is settled from.
+`--skill` and `--request` choose requests; `--runs`, `--turns` and `--jobs`
+say how many runs, turns and sessions at once; `--model` names a model in
+place of a session's default; and `--max-cost` starts no session once the
+batch has cost that much at list price. The file of `--out` is written after
+each skill's sessions, so a run that is stopped keeps the skills that ended.
+A skill none of whose sessions ran ends the batch, since sessions that all
+fail the same way are not worth what they cost. An interrupt may leave a
+directory of the command behind, in the system's temporary directory.
 
 A new measurement keeps to the same parts:
 
