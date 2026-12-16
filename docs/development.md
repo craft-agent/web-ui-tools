@@ -380,7 +380,13 @@ the directory from the loopback address on a port of its own, and writes
 that address into the project's README. A session is capped at three turns,
 since what is counted is whether a skill is loaded and not what is done with
 it, and the report says in which turn each first load came, which shows
-whether the cap cut loads off.
+whether the cap cut loads off. A session that reached its cap without
+loading a skill says only that none was loaded in those turns: in the first
+batch the four sessions that missed their skill were all still listing and
+reading the project. Such a request runs again with a higher `--turns`
+before a description is changed for it. A background command of a session
+that ends after the cap starts the session again, so a few sessions go past
+it, as 4 of that batch's 240 did.
 
 Which skills a session loaded is read twice from its own record: by a grader
 of the command for each skill, and from the calls of the `Skill` tool in the
