@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test"
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { keptDirOf, keptTraceOf, readTrace, removeKept, skillName } from "./measure-skill-trace.mjs"
+import { keptDirOf, keptTraceOf, openKept, readTrace, removeKept, skillName } from "./measure-skill-trace.mjs"
 
 describe("readTrace", () => {
   const lines = [
@@ -61,10 +61,40 @@ describe("readTrace", () => {
       ].join("\n"),
     )
     expect(trace.calls).toEqual([
-      { turn: 1, tool: "Skill", skill: "webui-page", failed: true },
-      { turn: 2, tool: "Skill", skill: "web-ui-tools:webui-page" },
-      { turn: 3, tool: "Skill", skill: "verify" },
+      { turn: 1, tool: "Skill", skill: "webui-page", input: { skill: "webui-page" }, failed: true },
+      { turn: 2, tool: "Skill", skill: "web-ui-tools:webui-page", input: { skill: "web-ui-tools:webui-page" } },
+      { turn: 3, tool: "Skill", skill: "verify", input: { skill: "verify" } },
     ])
+  })
+  test("gives each call its input, an empty object when there is none or it is no object", () => {
+    const use = (input) => `{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read"${input}}]}}`
+    const trace = readTrace(
+      [use(',"input":{"file_path":"/x"}'), use(""), use(',"input":"x"'), use(',"input":null')].join("\n"),
+    )
+    expect(trace.calls.map((call) => call.input)).toEqual([{ file_path: "/x" }, {}, {}, {}])
+  })
+  describe("said", () => {
+    const text = (id, ...parts) =>
+      JSON.stringify({
+        type: "assistant",
+        message: { id, content: parts.map((part) => ({ type: "text", text: part })) },
+      })
+    const tool = '{"type":"assistant","message":{"id":"t","content":[{"type":"tool_use","name":"Read","input":{}}]}}'
+    const result = (value) => JSON.stringify({ type: "result", subtype: "success", result: value })
+    test("is the result of the last result line", () => {
+      expect(readTrace([text("a", "draft"), result("first"), result("last")].join("\n")).said).toBe("last")
+    })
+    test("is the text of the last message that holds text when the result is not a non-blank string", () => {
+      const body = [text("a", "one"), text("b", "two", "three"), tool]
+      expect(readTrace([...body, result("  ")].join("\n")).said).toBe("two\nthree")
+      expect(readTrace([...body, result(5)].join("\n")).said).toBe("two\nthree")
+      expect(readTrace([...body, result("kept"), result("")].join("\n")).said).toBe("two\nthree")
+      expect(readTrace(body.join("\n")).said).toBe("two\nthree")
+    })
+    test("is an empty string when nothing was said", () => {
+      expect(readTrace(tool).said).toBe("")
+      expect(readTrace("").said).toBe("")
+    })
   })
 })
 
@@ -93,6 +123,55 @@ describe("keptTraceOf", () => {
   })
   test("names a trace that keptDirOf takes back to the same directory", () => {
     expect(keptDirOf(keptTraceOf("/private/tmp/e-6yhcJ8/work/dir"))).toBe("/private/tmp/e-6yhcJ8")
+  })
+})
+
+describe("openKept", () => {
+  const dirs = []
+  const modes = []
+  afterEach(() => {
+    for (const path of modes.splice(0)) {
+      try {
+        chmodSync(path, 0o700)
+      } catch {}
+    }
+    for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+  })
+  const kept = (...entries) => {
+    const base = mkdtempSync(join(tmpdir(), "skill-open-"))
+    dirs.push(base)
+    mkdirSync(join(base, "out"))
+    writeFileSync(join(base, "out", "trace.jsonl"), "")
+    for (const entry of entries) mkdirSync(join(base, entry), { recursive: true })
+    return base
+  }
+
+  test("opens a sealed kept run and gives its working directory", () => {
+    const base = kept(join("sealed", "home", "cwd"), "config")
+    modes.push(base, join(base, "sealed"))
+    chmodSync(join(base, "sealed"), 0o000)
+    expect(openKept(join(base, "out", "trace.jsonl"))).toBe(join(base, "sealed", "home", "cwd"))
+    expect(existsSync(join(base, "sealed", "home", "cwd"))).toBe(true)
+  })
+  test("gives the working directory of an open layout", () => {
+    const base = kept(join("home", "cwd"))
+    expect(openKept(join(base, "out", "trace.jsonl"))).toBe(join(base, "home", "cwd"))
+  })
+  test("gives nothing for a kept run that left no working directory", () => {
+    const base = kept("home")
+    expect(openKept(join(base, "out", "trace.jsonl"))).toBeUndefined()
+  })
+  test("gives nothing and changes nothing for a directory that is not a kept run", () => {
+    const base = kept(join("home", "cwd"), "other")
+    chmodSync(join(base, "home"), 0o500)
+    modes.push(join(base, "home"))
+    expect(openKept(join(base, "out", "trace.jsonl"))).toBeUndefined()
+    expect(statSync(join(base, "home")).mode & 0o777).toBe(0o500)
+  })
+  test("gives nothing for a path that is not a trace's", () => {
+    const base = kept(join("home", "cwd"))
+    expect(openKept(join(base, "out", "other.jsonl"))).toBeUndefined()
+    expect(openKept(undefined)).toBeUndefined()
   })
 })
 
