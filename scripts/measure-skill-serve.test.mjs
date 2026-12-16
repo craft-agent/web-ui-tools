@@ -191,6 +191,71 @@ describe("workspaces", () => {
     }
   })
 
+  describe("with a function for the project", () => {
+    const withFunction = async (projectOf, run) => {
+      const own = workspaces(projectOf, TOKEN)
+      const own_server = http.createServer(own.handler)
+      const own_port = await listen(own_server)
+      try {
+        await run(own, (name, directory) =>
+          fetch(`http://127.0.0.1:${own_port}/${TOKEN}/${name}?dir=${encodeURIComponent(directory)}`),
+        )
+      } finally {
+        own.close()
+        own_server.closeAllConnections()
+        own_server.close()
+      }
+    }
+
+    test("copies the directories in order, the later over the earlier, and fills the README after", async () => {
+      const first = makeDirectory("layer-first")
+      const second = makeDirectory("layer-second")
+      writeFileSync(join(first, "shared.txt"), "first")
+      writeFileSync(join(first, "only-first.txt"), "only")
+      writeFileSync(join(first, "README.md"), `at ${PREVIEW_PLACEHOLDER}\n`)
+      writeFileSync(join(second, "shared.txt"), "second")
+      await withFunction(
+        (name) => (name === "layered" ? [first, second] : undefined),
+        async (own, ask_own) => {
+          const directory = makeDirectory("layered")
+          const response = await ask_own("layered", directory)
+          const address = await response.text()
+          expect(response.status).toBe(200)
+          expect(readFileSync(join(directory, "shared.txt"), "utf8")).toBe("second")
+          expect(readFileSync(join(directory, "only-first.txt"), "utf8")).toBe("only")
+          expect(readFileSync(join(directory, "README.md"), "utf8")).toBe(`at ${address}\n`)
+          expect(own.made).toEqual([{ case: "layered", directory, address }])
+        },
+      )
+    })
+
+    test.each([
+      ["nothing", () => undefined],
+      ["an empty list", () => []],
+    ])("answers %s as an unknown path with 404 and makes nothing", async (_what, projectOf) => {
+      await withFunction(projectOf, async (own, ask_own) => {
+        const directory = makeDirectory(`unknown-${_what.replaceAll(" ", "-")}`)
+        const response = await ask_own("c", directory)
+        expect(response.status).toBe(404)
+        expect(await response.text()).toBe("not found")
+        expect(readdirSync(directory)).toEqual([])
+        expect(own.made).toEqual([])
+      })
+    })
+
+    test("answers 500 and makes nothing when a listed directory does not exist", async () => {
+      await withFunction(
+        () => [project, join(root, "no-such-layer")],
+        async (own, ask_own) => {
+          const response = await ask_own("c", makeDirectory("missing-layer"))
+          expect(response.status).toBe(500)
+          expect(await response.text()).not.toBe("")
+          expect(own.made).toEqual([])
+        },
+      )
+    })
+  })
+
   test("close stops the servers that were made", async () => {
     const address = await (await ask("c", makeDirectory("closing"))).text()
     expect((await fetch(`${address}index.html`)).status).toBe(200)
