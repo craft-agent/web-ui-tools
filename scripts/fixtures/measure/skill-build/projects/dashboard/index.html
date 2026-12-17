@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ダッシュボード | シフトル</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">シフトル</div>
+      <nav class="nav" aria-label="メインメニュー">
+        <a href="#" aria-current="page">ダッシュボード</a>
+        <a href="#">シフト表</a>
+        <a href="#">希望シフト</a>
+        <a href="#">スタッフ</a>
+      </nav>
+      <div class="user">店長 山田 花子</div>
+    </header>
+
+    <main class="main">
+      <div class="heading">
+        <h1>ダッシュボード</h1>
+        <p class="date">2026年12月17日(木)・渋谷店</p>
+      </div>
+
+      <section class="cards" aria-label="今週のサマリー">
+        <article class="card">
+          <h2>今週のシフト充足率</h2>
+          <p class="value">92<span class="unit">%</span></p>
+          <div class="bar" role="img" aria-label="充足率 92%"><span style="width: 92%"></span></div>
+          <p class="note">不足 3 枠(土曜 夜 2、日曜 昼 1)</p>
+        </article>
+
+        <article class="card">
+          <h2>承認待ちの希望シフト</h2>
+          <p class="value">7<span class="unit">件</span></p>
+          <p class="note">最も古い申請: 12月12日 / 佐藤 健</p>
+          <a class="button" href="#">申請を確認する</a>
+        </article>
+
+        <article class="card">
+          <h2>予算に対する人件費</h2>
+          <p class="value">86<span class="unit">%</span></p>
+          <div class="bar warn" role="img" aria-label="予算消化 86%"><span style="width: 86%"></span></div>
+          <p class="note">¥412,000 / 予算 ¥480,000</p>
+        </article>
+      </section>
+
+      <section class="panel" aria-labelledby="today">
+        <div class="panel-head">
+          <h2 id="today">今日の出勤スタッフ</h2>
+          <span class="count">6 名</span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">名前</th>
+              <th scope="col">役割</th>
+              <th scope="col">時間</th>
+              <th scope="col">状態</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">鈴木 太郎</th>
+              <td>キッチン</td>
+              <td>10:00 – 18:00</td>
+              <td><span class="status on">出勤中</span></td>
+            </tr>
+            <tr>
+              <th scope="row">高橋 美咲</th>
+              <td>ホール</td>
+              <td>11:00 – 16:00</td>
+              <td><span class="status on">出勤中</span></td>
+            </tr>
+            <tr>
+              <th scope="row">田中 優</th>
+              <td>ホール</td>
+              <td>11:00 – 17:00</td>
+              <td><span class="status break">休憩中</span></td>
+            </tr>
+            <tr>
+              <th scope="row">伊藤 さくら</th>
+              <td>レジ</td>
+              <td>16:00 – 22:00</td>
+              <td><span class="status wait">出勤前</span></td>
+            </tr>
+            <tr>
+              <th scope="row">渡辺 蓮</th>
+              <td>キッチン</td>
+              <td>17:00 – 23:00</td>
+              <td><span class="status wait">出勤前</span></td>
+            </tr>
+            <tr>
+              <th scope="row">小林 結衣</th>
+              <td>ホール</td>
+              <td>17:00 – 22:00</td>
+              <td><span class="status wait">出勤前</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+    </main>
+  </body>
+</html>
