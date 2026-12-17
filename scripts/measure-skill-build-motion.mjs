@@ -22,6 +22,10 @@ const VIEWPORT = Object.freeze({ width: viewportOf(WINDOW).width, height: viewpo
 const PLAIN_PAUSE_MS = 200
 /** How long the page is sampled once the trigger is set off, in milliseconds. */
 const SAMPLE_MS = 2000
+/** The time between the two snapshots that are held against each other to see that a page is at rest. */
+const REST_PAUSE_MS = 100
+/** How long a page is given to come to rest before its trigger is set off, in milliseconds. */
+const REST_MOST_MS = 3000
 /** The time between two snapshots, in milliseconds: one frame at 60 Hz. */
 const SNAPSHOT_MS = 16
 /** The most elements of a section that are watched. */
@@ -109,6 +113,25 @@ async function snapshotOf(page, elements, previous) {
   return taken.map((now, at) => now ?? { ...previous[at], shown: false })
 }
 
+/**
+ * The snapshot of the watched elements once they are at rest: two snapshots `REST_PAUSE_MS` apart that hold the same
+ * states, or the last one taken when `REST_MOST_MS` have passed. A page may still be on its way to the state its
+ * motion starts from when it has loaded, such as cards a script hides with a transition, and a trigger set off then
+ * shows none of the motion a visitor gets.
+ */
+async function atRest(page, elements) {
+  const start = performance.now()
+  let last = await snapshotOf(page, elements)
+  for (;;) {
+    await delay(REST_PAUSE_MS)
+    const taken = await snapshotOf(page, elements, last)
+    const now = taken.map((element, at) => ({ ...element, name: last[at].name }))
+    const same = now.every((element, at) => stateOf(element) === stateOf(last[at]))
+    if (same || performance.now() - start >= REST_MOST_MS) return now
+    last = now
+  }
+}
+
 /** Takes a snapshot about every `SNAPSHOT_MS` for `SAMPLE_MS` and gives them all, the first one included. */
 async function sampling(page, elements, first, trigger) {
   const snapshots = [first]
@@ -161,7 +184,7 @@ async function probeMode(browser, address, url, mode, { within, trigger, control
     const scrollTo = (element) =>
       element.evaluate((one) => one.scrollIntoView({ block: "center", behavior: "instant" }))
     if (trigger === "enter") {
-      const first = await snapshotOf(page, elements)
+      const first = await atRest(page, elements)
       return modeOf(await sampling(page, elements, first, () => scrollTo(section)))
     }
     const pressed = elementOf(
@@ -171,7 +194,7 @@ async function probeMode(browser, address, url, mode, { within, trigger, control
     await scrollTo(pressed)
     const box = await pressed.boundingBox()
     if (box === null) return { notRun: `the control in ${within} has no box to press` }
-    const first = await snapshotOf(page, elements)
+    const first = await atRest(page, elements)
     const press = () => page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
     return modeOf(await sampling(page, elements, first, press))
   } catch (error) {
@@ -190,7 +213,7 @@ async function probeMode(browser, address, url, mode, { within, trigger, control
  * CSS selector of one section; `trigger` is `"enter"`, the section scrolled into the middle of the window, or
  * `"press"`, a control inside it pressed with the page's mouse, `control` being the selector of the control, by
  * default the first `summary`, `button` or `[role="button"]` in the section. The elements of the section, at most 400,
- * are looked at about every 16 ms for 2 seconds after the trigger. The directory is served for the call only, and
+ * are looked at about every 16 ms for 2 seconds after the trigger, which is set off once they are at rest. The directory is served for the call only, and
  * nothing in it is written or removed.
  */
 export async function motionOf(browser, directory, page, probe) {
