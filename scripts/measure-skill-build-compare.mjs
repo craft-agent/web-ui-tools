@@ -2,7 +2,7 @@ import { existsSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { listen } from "./check-shared.mjs"
-import { PROJECTS } from "./fixtures/measure/skill-build/index.mjs"
+import { PROJECTS, TASKS } from "./fixtures/measure/skill-build/index.mjs"
 import { blindOf, chosenOf } from "./measure-skill-build-blind.mjs"
 import { BLIND_FILE, FACTS_FILE, KEY_FILE, readKept, writeKept } from "./measure-skill-build-collect.mjs"
 import { JUDGE_FILE } from "./measure-skill-build-judge.mjs"
@@ -42,6 +42,9 @@ export async function runServe(flags) {
     pageFile: PAGE_FILE,
     blind,
     buildsOrigin: `http://${HOST}:${await listen(builds)}`,
+    translations: Object.fromEntries(
+      TASKS.filter((task) => task.translations).map((task) => [task.id, task.translations]),
+    ),
   })
   const address = `http://${HOST}:${await listen(compare)}/`
   const ids = new Set(blind.pairs.map((pair) => pair.id))

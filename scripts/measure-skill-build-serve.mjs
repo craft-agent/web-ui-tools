@@ -165,9 +165,14 @@ function choiceOf(text, pairIds) {
 /**
  * The server of the page a person compares on. Not yet listening. `GET /` gives the file `pageFile`, `GET /blind.json`
  * the pairs and the origin of the server of the results, `GET /choices.json` the choices so far, and `POST /choice`
- * records one in `dir/choices.json`. Nothing else of `dir` is reachable.
+ * records one in `dir/choices.json`. Nothing else of `dir` is reachable. `translations` maps a task's id to its
+ * translations of the request, and each pair is given those of its task (`{}` when it has none).
  */
-export function compareServer({ dir, pageFile, blind, buildsOrigin }) {
+export function compareServer({ dir, pageFile, blind, buildsOrigin, translations = {} }) {
+  const pairs = blind.pairs.map((pair) => ({
+    ...pair,
+    translations: Object.hasOwn(translations, pair.task) ? translations[pair.task] : {},
+  }))
   const pairIds = new Set(blind.pairs.map((pair) => pair.id))
   const routes = {
     "/": (response) => {
@@ -177,7 +182,7 @@ export function compareServer({ dir, pageFile, blind, buildsOrigin }) {
       response.setHeader("content-length", page.length)
       response.end(page)
     },
-    "/blind.json": (response) => sendJson(response, { pairs: blind.pairs, origin: buildsOrigin }),
+    "/blind.json": (response) => sendJson(response, { pairs, origin: buildsOrigin }),
     "/choices.json": (response) => sendJson(response, readChoices(dir)),
   }
 

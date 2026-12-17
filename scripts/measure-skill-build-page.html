@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Compare</title>
+    <title data-t="title"></title>
     <style>
       :root {
         --ink: #222;
@@ -95,16 +95,25 @@
         outline: 2px solid var(--ink);
         outline-offset: 1px;
       }
-      details {
+      .guide {
+        margin: 0;
+        padding: 6px 12px;
+        color: var(--quiet);
+      }
+      #request {
         padding: 8px 12px;
         background: var(--paper);
         border-bottom: 1px solid var(--line);
         max-height: 25vh;
         overflow: auto;
       }
-      details p {
+      #request p {
         margin: 6px 0 0;
         white-space: pre-wrap;
+      }
+      #original {
+        margin-top: 6px;
+        color: var(--quiet);
       }
       .controls {
         display: flex;
@@ -193,43 +202,123 @@
       <span class="kind" id="kind"></span>
       <div class="squares" id="squares"></div>
     </header>
+    <p class="guide" id="guide" data-t="guide"></p>
     <p class="done" id="done" hidden></p>
     <details id="request" open>
-      <summary>Request</summary>
+      <summary data-t="request"></summary>
       <p id="request-text"></p>
-      <p><a id="start" target="_blank" rel="noopener">the starting page</a></p>
+      <details id="original" hidden>
+        <summary data-t="original"></summary>
+        <p id="original-text"></p>
+      </details>
+      <p><a id="start" target="_blank" rel="noopener" data-t="start"></a></p>
     </details>
     <div class="controls" id="controls">
-      <button type="button" id="mode" aria-pressed="false">Window (1440 wide)</button>
-      <button type="button" id="reload">Reload both</button>
+      <button type="button" id="mode" aria-pressed="false"></button>
+      <button type="button" id="reload" data-t="reload"></button>
     </div>
     <main class="frames" id="frames">
       <section class="cell">
-        <div class="label"><strong>A</strong><a id="open-a" target="_blank" rel="noopener">open in a new tab</a></div>
+        <div class="label">
+          <strong data-t="sideA"></strong><a id="open-a" target="_blank" rel="noopener" data-t="openTab"></a>
+        </div>
         <div class="viewport" id="viewport-a"></div>
       </section>
       <section class="cell">
-        <div class="label"><strong>B</strong><a id="open-b" target="_blank" rel="noopener">open in a new tab</a></div>
+        <div class="label">
+          <strong data-t="sideB"></strong><a id="open-b" target="_blank" rel="noopener" data-t="openTab"></a>
+        </div>
         <div class="viewport" id="viewport-b"></div>
       </section>
     </main>
     <footer class="choice" id="choice-bar">
-      <button type="button" class="pick" data-choice="a" aria-pressed="false">A</button>
-      <button type="button" class="pick" data-choice="b" aria-pressed="false">B</button>
-      <button type="button" class="pick" data-choice="none" aria-pressed="false">No difference to me</button>
-      <input type="text" id="note" placeholder="Why (optional)" aria-label="Why (optional)" maxlength="2000" />
-      <button type="button" id="save" disabled>Save and next</button>
+      <button type="button" class="pick" data-choice="a" data-t="sideA" aria-pressed="false"></button>
+      <button type="button" class="pick" data-choice="b" data-t="sideB" aria-pressed="false"></button>
+      <button type="button" class="pick" data-choice="none" data-t="none" aria-pressed="false"></button>
+      <input type="text" id="note" maxlength="2000" />
+      <button type="button" id="save" data-t="save" disabled></button>
       <span class="status" id="status" role="status"></span>
     </footer>
     <script>
       "use strict"
       const WINDOW_WIDTH = 1440
       const PHONE_WIDTH = 375
-      const WINDOW_LABEL = "Window (1440 wide)"
-      const PHONE_LABEL = "Phone (375 wide)"
+      const DEFAULT_LANGUAGE = "en"
+      const LANGUAGES = ["ja", "en"]
+      const LANGUAGE_PARAMETER = "lang"
       const $ = (id) => document.getElementById(id)
 
+      /** The texts of the page in each language. A function takes what the text holds that varies. */
+      const TEXTS = {
+        en: {
+          title: "Compare",
+          guide: "Which of the two better does what the request asks? Choose as the person who wrote it would.",
+          request: "Request",
+          original: "Original",
+          start: "the starting page",
+          windowMode: "Window (1440 wide)",
+          phoneMode: "Phone (375 wide)",
+          reload: "Reload both",
+          openTab: "open in a new tab",
+          sideA: "A",
+          sideB: "B",
+          none: "No difference to me",
+          note: "Why (optional)",
+          save: "Save and next",
+          result: "Result",
+          done: "Done",
+          position: (at, total) => `Pair ${at} of ${total}`,
+          square: (at, saved) => `Pair ${at}${saved ? ", saved" : ", not saved"}`,
+          finished: (total) => `All ${total} pairs are saved. You can close this page.`,
+          notSaved: (message) => `Not saved: ${message}`,
+          notLoaded: (message) => `Could not load: ${message}`,
+          kind: (kind) => kind,
+        },
+        ja: {
+          title: "比較",
+          guide: "依頼文を書いた本人のつもりで、依頼に合っているほうを選んでください。",
+          request: "依頼文",
+          original: "原文",
+          start: "元のページ",
+          windowMode: "パソコン幅(1440)",
+          phoneMode: "スマホ幅(375)",
+          reload: "両方を読み込み直す",
+          openTab: "新しいタブで開く",
+          sideA: "A",
+          sideB: "B",
+          none: "差がない",
+          note: "理由(任意)",
+          save: "保存して次へ",
+          result: "結果",
+          done: "完了",
+          position: (at, total) => `${total} 組中 ${at} 組目`,
+          square: (at, saved) => `${at} 組目、${saved ? "保存済み" : "未保存"}`,
+          finished: (total) => `${total} 組すべてを保存しました。このページは閉じてかまいません。`,
+          notSaved: () => "保存できませんでした。もう一度お試しください。",
+          notLoaded: (message) => `読み込めませんでした: ${message}`,
+          kind: (kind) => ({ direction: "見た目をつける", redesign: "作り直す", motion: "動きをつける" })[kind] ?? kind,
+        },
+      }
+
+      /** The reader's language: the address's `lang` when it is one of ours, else that of the browser's first language. */
+      const readerLanguage = () => {
+        const asked = new URLSearchParams(location.search).get(LANGUAGE_PARAMETER)
+        if (LANGUAGES.includes(asked)) return asked
+        const first = navigator.languages?.[0] ?? navigator.language ?? ""
+        return first.toLowerCase().startsWith("ja") ? "ja" : DEFAULT_LANGUAGE
+      }
+
+      const language = readerLanguage()
+      const T = TEXTS[language]
+
       const state = { pairs: [], origin: "", choices: {}, at: 0, picked: undefined, phone: false }
+
+      const applyTexts = () => {
+        document.documentElement.lang = language
+        for (const element of document.querySelectorAll("[data-t]")) element.textContent = T[element.dataset.t]
+        $("note").placeholder = T.note
+        $("note").setAttribute("aria-label", T.note)
+      }
 
       const fetchJson = async (path, options) => {
         const response = await fetch(path, options)
@@ -245,7 +334,7 @@
         const viewport = $(viewportId)
         viewport.replaceChildren()
         const frame = document.createElement("iframe")
-        frame.title = "Result"
+        frame.title = T.result
         frame.src = urlOf(id, pair)
         viewport.append(frame)
       }
@@ -282,7 +371,7 @@
           square.type = "button"
           square.disabled = !saved
           square.dataset.saved = String(saved)
-          square.setAttribute("aria-label", `Pair ${at + 1}${saved ? ", saved" : ", not saved"}`)
+          square.setAttribute("aria-label", T.square(at + 1, saved))
           if (at === state.at) square.setAttribute("aria-current", "true")
           square.addEventListener("click", () => show(at))
           squares.append(square)
@@ -302,13 +391,13 @@
         state.at = at
         const done = finished()
         $("done").hidden = !done
-        for (const id of ["request", "controls", "frames", "choice-bar"]) $(id).hidden = done
-        $("position").textContent = done ? "Done" : `Pair ${at + 1} of ${state.pairs.length}`
-        $("kind").textContent = done ? "" : state.pairs[at].kind
+        for (const id of ["guide", "request", "controls", "frames", "choice-bar"]) $(id).hidden = done
+        $("position").textContent = done ? T.done : T.position(at + 1, state.pairs.length)
+        $("kind").textContent = done ? "" : T.kind(state.pairs[at].kind)
         $("status").textContent = ""
         renderSquares()
         if (done) {
-          $("done").textContent = `All ${state.pairs.length} pairs are saved. You can close this page.`
+          $("done").textContent = T.finished(state.pairs.length)
           document.documentElement.style.setProperty("--bar", "0px")
           return
         }
@@ -316,8 +405,14 @@
         const saved = state.choices[pair.id]
         state.picked = saved?.choice
         $("note").value = saved?.note ?? ""
-        $("request-text").textContent = pair.request
-        $("request-text").lang = pair.language
+        const translation = pair.language === language ? undefined : pair.translations?.[language]
+        const translated = translation !== undefined
+        $("request-text").textContent = translated ? translation : pair.request
+        $("request-text").lang = translated ? language : pair.language
+        $("original").hidden = !translated
+        $("original").open = false
+        $("original-text").textContent = translated ? pair.request : ""
+        $("original-text").lang = pair.language
         $("start").href = urlOf(pair.start, pair)
         $("open-a").href = urlOf(pair.a, pair)
         $("open-b").href = urlOf(pair.b, pair)
@@ -337,7 +432,7 @@
             body: JSON.stringify({ pair: pair.id, choice: state.picked, note: $("note").value }),
           })
         } catch (error) {
-          $("status").textContent = `Not saved: ${error.message}`
+          $("status").textContent = T.notSaved(error.message)
           renderPick()
           return
         }
@@ -347,7 +442,7 @@
 
       const setMode = (phone) => {
         state.phone = phone
-        $("mode").textContent = phone ? PHONE_LABEL : WINDOW_LABEL
+        $("mode").textContent = phone ? T.phoneMode : T.windowMode
         $("mode").setAttribute("aria-pressed", String(phone))
         layout()
       }
@@ -361,6 +456,7 @@
       }
 
       const start = async () => {
+        applyTexts()
         const [blind, choices] = await Promise.all([fetchJson("/blind.json"), fetchJson("/choices.json")])
         state.pairs = blind.pairs
         state.origin = blind.origin
@@ -383,7 +479,7 @@
 
       start().catch((error) => {
         $("done").hidden = false
-        $("done").textContent = `Could not load: ${error.message}`
+        $("done").textContent = T.notLoaded(error.message)
       })
     </script>
   </body>

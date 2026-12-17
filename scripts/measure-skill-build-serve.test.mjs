@@ -12,6 +12,8 @@ const BUILD_B = "bbbbbbbbbbbbbbbb"
 const UNUSED = "cccccccccccccccc"
 const SECRET = "the key must stay here"
 
+const TRANSLATIONS = { ja: "作ってください。" }
+
 const BLIND = {
   pairs: [
     {
@@ -72,6 +74,8 @@ describe("the servers of a comparison", () => {
   let compare
   let buildsPort
   let comparePort
+  let bare
+  let barePort
   const servers = []
 
   const choicesFile = () => join(dir, "choices.json")
@@ -106,9 +110,17 @@ describe("the servers of a comparison", () => {
       pageFile: join(root, "page.html"),
       blind: BLIND,
       buildsOrigin: `http://127.0.0.1:${buildsPort}`,
+      translations: { school: TRANSLATIONS },
     })
+    bare = compareServer({
+      dir,
+      pageFile: join(root, "page.html"),
+      blind: BLIND,
+      buildsOrigin: `http://127.0.0.1:${buildsPort}`,
+    })
+    barePort = await listen(bare)
     comparePort = await listen(compare)
-    servers.push(builds, compare)
+    servers.push(builds, compare, bare)
   })
 
   afterAll(() => {
@@ -182,9 +194,16 @@ describe("the servers of a comparison", () => {
       expect(page.headers["content-type"]).toContain("text/html")
       expect(page.body).toBe("<p>page</p>")
       const blind = JSON.parse((await send(comparePort, "/blind.json")).body)
-      expect(blind).toEqual({ pairs: BLIND.pairs, origin: `http://127.0.0.1:${buildsPort}` })
+      const pairs = BLIND.pairs.map((pair) => ({ ...pair, translations: TRANSLATIONS }))
+      expect(blind).toEqual({ pairs, origin: `http://127.0.0.1:${buildsPort}` })
       expect(JSON.parse((await send(comparePort, "/choices.json")).body)).toEqual({})
       expect(existsSync(choicesFile())).toBe(false)
+    })
+
+    test("gives each pair an empty translations when no translation is given for its task", async () => {
+      const blind = JSON.parse((await send(barePort, "/blind.json")).body)
+      expect(blind.pairs.map((pair) => pair.translations)).toEqual([{}, {}])
+      expect(BLIND.pairs[0].translations).toBeUndefined()
     })
 
     test("saves a choice, reads it back and replaces it by a second one", async () => {
