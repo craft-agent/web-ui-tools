@@ -4,7 +4,17 @@ import { check } from "./check-shared.mjs"
 
 /** Prints the lines for the accessibility pages. */
 export async function checkAccessibility(dir, origin) {
-  const pages = ["a11y-faults", "undecided", "shadow-faults", "own-axe", "module-loader", "policy-faults", "video"]
+  const pages = [
+    "a11y-faults",
+    "undecided",
+    "shadow-faults",
+    "own-axe",
+    "module-loader",
+    "policy-faults",
+    "video",
+    "a11y-fade",
+    "a11y-long-fade",
+  ]
   const report = await reportOf(dir, origin, pages, [DESKTOP, TOUCH])
   const broken = findingsOf(report, "a11y-faults")
   const byRule = (rule) => broken.find((finding) => finding.rule === rule)
@@ -43,6 +53,37 @@ export async function checkAccessibility(dir, origin) {
       report.findings.every(({ page, rule }) => page !== "undecided" || rule !== "color-contrast"),
     JSON.stringify(undecided),
   )
+  /** Whether the page has one contrast finding at the viewport: `#real`, a fail, with no count. */
+  const onlyReal = (page, viewport) => {
+    const seen = findingsOf(report, page, viewport)
+    return (
+      only(rulesOf(seen), ["color-contrast"]) &&
+      seen[0].selector === "#real" &&
+      seen[0].severity === "fail" &&
+      seen[0].count === undefined
+    )
+  }
+  for (const viewport of [DESKTOP, TOUCH]) {
+    check(
+      `after a fade, only the faint text is a finding (${viewport})`,
+      onlyReal("a11y-fade", viewport) &&
+        !report.not_run.some((entry) => entry.page === "a11y-fade" && entry.viewport === viewport),
+      JSON.stringify({ fade: findingsOf(report, "a11y-fade", viewport), not_run: report.not_run }),
+    )
+    const longUndecided = report.not_run.filter(
+      (entry) => entry.page === "a11y-long-fade" && entry.viewport === viewport,
+    )
+    check(
+      `a fade that outlasts the wait is undecided, and the static faint text is still a finding (${viewport})`,
+      onlyReal("a11y-long-fade", viewport) &&
+        longUndecided.length === 1 &&
+        longUndecided[0].check === "accessibility" &&
+        longUndecided[0].reason === "undecided" &&
+        longUndecided[0].rule === "color-contrast" &&
+        String(longUndecided[0].detail).includes("transition"),
+      JSON.stringify({ long: findingsOf(report, "a11y-long-fade", viewport), not_run: longUndecided }),
+    )
+  }
   const shadow = findingsOf(report, "shadow-faults")
   check(
     "a fault inside an open shadow tree is found, and its selector goes through the host",

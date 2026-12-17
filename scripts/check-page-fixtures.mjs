@@ -35,6 +35,23 @@ window.module = {
 }`
 /** A shadow tree with a button that has no name. */
 const SHADOW_BUTTON_SCRIPT = `document.querySelector("#shadow-host").attachShadow({ mode: "open" }).innerHTML = "<button></button>"`
+/** A shadow tree whose text turns from faint to readable over 2 seconds from load. */
+const SHADOW_FADE_SCRIPT = `const root = document.querySelector("#fade-host").attachShadow({ mode: "open" })
+root.innerHTML = '<style>p{color:#ddd;transition:color 2s linear}</style><p>Readable soon</p>'
+const text = root.querySelector("p")
+getComputedStyle(text).color
+text.style.color = "#222"`
+/** A wrapper below the fold that fades in over 1.2 seconds from the first scroll. */
+const SCROLL_FADE_SCRIPT = `addEventListener("scroll", () => document.querySelector("#fader").classList.add("go"), { once: true })`
+/** A parent whose opacity transition runs for a minute from load. */
+const LONG_FADE_SCRIPT = `const fader = document.querySelector("#long-fader")
+getComputedStyle(fader).opacity
+fader.classList.add("go")`
+/** The styles of the fade pages. */
+const FADE_CSS = `#fader{margin-top:110vh;opacity:.12}
+#fader.go{opacity:1;transition:opacity 1.2s linear}
+#long-fader{opacity:.15}
+#long-fader.go{opacity:1;transition:opacity 60s linear}`
 /** A shadow tree with a button whose outline is off and that shows nothing for focus. */
 const FOCUS_SHADOW_SCRIPT = `document.querySelector("#focus-shadow").attachShadow({ mode: "open" }).innerHTML = '<button id="deep" style="outline:none">Deep</button>'`
 /** The stylesheet the focus pages use, which a page under a strict policy can load. */
@@ -130,6 +147,13 @@ export function serve(lazyRequests) {
       { root: MISMATCHED_LANGUAGES },
     ),
     "/undecided": html(`<p id="over-image" style="background-image:url(/ok.png);color:#777">Text over an image</p>`),
+    "/a11y-fade": html(`<style>${FADE_CSS}</style><div id="fade-host"></div>
+<div id="fader"><p style="color:#222">Legible</p><p id="real" style="color:#aaa">Too faint</p></div>
+<script>${SHADOW_FADE_SCRIPT}
+${SCROLL_FADE_SCRIPT}</script>`),
+    "/a11y-long-fade": html(`<style>${FADE_CSS}</style>
+<div id="long-fader"><p style="color:#222">Dark</p></div><p id="real" style="color:#aaa">Too faint</p>
+<script>${LONG_FADE_SCRIPT}</script>`),
     "/shadow-faults": html(`<div id="shadow-host"></div><script>${SHADOW_BUTTON_SCRIPT}</script>`),
     "/own-axe": html(`<button></button><script>${OWN_AXE_SCRIPT}</script>`),
     "/module-loader": html(`<script>${MODULE_LOADER_SCRIPT}</script><button></button>`),
