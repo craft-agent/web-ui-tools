@@ -117,7 +117,7 @@ function close(server) {
 }
 
 /** Serves `directory`, runs `use(origin)` and stops the server, also when `use` throws. */
-async function serving(directory, use) {
+export async function serving(directory, use) {
   const server = serveFiles(directory)
   try {
     return await use(`http://${HOST}:${await listen(server)}/`)
