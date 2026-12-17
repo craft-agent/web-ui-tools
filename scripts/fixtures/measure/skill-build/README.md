@@ -29,7 +29,8 @@ is what they chose.
 
 ## Form of a task
 
-`id`, `kind`, `skill`, `language`, `source`, `project`, `page`, `start` and `request`; the motion tasks have `probe`.
+`id`, `kind`, `skill`, `language`, `source`, `project`, `page`, `start` and `request`; the motion tasks have `probe`, and a task may have
+`translations`.
 
 - `kind`: `direction` (a page with no style gets a look), `redesign` (a page a model made is redesigned) or
   `motion` (a motion the request names is added to a designed page).
@@ -39,6 +40,9 @@ is what they chose.
 - `probe`: for a motion, the section whose elements are watched and what sets the motion off: `enter`, the section
   is scrolled into view, or `press`, a control in it is pressed. The measurement watches the section with motion,
   with reduced motion asked for and with scripts off.
+- `translations`: an object from a language code to the request in that language, for a person who compares and does
+  not read the request's own language. No session and no judge sees it: `request` stays the one message of a session.
+  It says what the request says and adds nothing.
 
 ## Changing a task
 

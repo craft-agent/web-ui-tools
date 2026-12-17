@@ -57,6 +57,15 @@ describe("tasks for the build measurement", () => {
       expect(KANA.test(task.request)).toBe(task.language === "ja")
     })
 
+    test(`${task.id} has translations only into other languages, each a text and a Japanese one with kana`, () => {
+      for (const [language, text] of Object.entries(task.translations ?? {})) {
+        expect(language).not.toBe(task.language)
+        expect(typeof text).toBe("string")
+        expect(text.trim().length).toBeGreaterThan(0)
+        if (language === "ja") expect(KANA.test(text)).toBe(true)
+      }
+    })
+
     test(`${task.id} has a probe when it is a motion task, and only then`, () => {
       if (task.kind !== "motion") return expect(task.probe).toBeUndefined()
       expect(TRIGGERS).toContain(task.probe.trigger)

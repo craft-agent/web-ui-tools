@@ -18,6 +18,9 @@ export default [
     start: "A page of plain HTML with no style at all: classes, opening hours, what to bring and a booking form.",
     request:
       "I built this one-page site for a friend's two-room pottery studio, Kiln & Clay in Leeds, and it's still a plain, unstyled page. Please give it a look that suits the studio. I'm picturing unglazed stoneware: warm clay and oatmeal colours with one deep glaze-blue used sparingly, lettering that feels hand-stamped rather than corporate, and quiet space like a shelf of pots drying. Nothing glossy, nothing craft-fair twee. It must work on a desktop screen and on a phone. I'm away for the rest of the day, so don't ask me anything; make the decisions yourself and leave a short note of what you chose and why. A preview of the site is already running and its address is in the README, so nothing needs starting.",
+    translations: {
+      ja: "友人がやっているリーズの陶芸スタジオ Kiln & Clay(部屋が2つの小さなスタジオ)のために、この1ページのサイトを作りました。まだスタイルを当てていない素のページです。スタジオに合う見た目にしてください。イメージは釉薬をかけていない炻器(せっき)です。あたたかい土の色とオートミール色を基調に、深い釉薬の青を1色だけ控えめに使う。文字は企業っぽいものではなく、手で刻印したような感じに。余白は、乾かしている器が並ぶ棚のように静かに。つやつやしたものも、クラフトフェア風のかわいらしすぎるものもなしで。パソコンの画面でもスマホでも使えること。今日はこのあと一日不在なので、質問はせず、判断は自分でして、何をなぜ選んだかを短くメモに残してください。サイトのプレビューはもう動いていて、アドレスは README にあるので、何も起動する必要はありません。",
+    },
   },
   {
     id: "direction-kissaten",
@@ -42,6 +45,9 @@ export default [
     start: "A landing page a model made from one line that names the product and what it does, and nothing else.",
     request:
       "I'm the founder of Tallybook, invoicing for freelancers. Our landing page was made quickly with an AI tool and to my eye it looks like every other AI-made landing page. Please redesign it so it no longer does, keeping what it says and its sections. I want the dry confidence of a well-kept paper ledger: off-white paper, ink-dark text, ruled lines, figures lined up in columns, and one bookkeeper's red kept for totals and overdue. It must work on a desktop screen and on a phone. I'm out for the rest of the day, so ask me nothing, decide for me, and leave a short note of what you chose and why. A preview is already running and its address is in the README, so nothing needs starting.",
+    translations: {
+      ja: "フリーランス向けの請求書アプリ Tallybook の創業者です。ランディングページは AI ツールで手早く作ったもので、私の目には、AI が作ったほかのランディングページとまったく同じに見えます。そう見えないように作り直してください。書いてある内容とセクションはそのままで。ほしいのは、きちんと付けられた紙の帳簿のような、乾いた自信です。オフホワイトの紙、インクのように濃い文字、罫線、桁をそろえて縦に並んだ数字。そして簿記の赤を1色だけ、合計と期限超過のためにとっておく。パソコンの画面でもスマホでも使えること。今日はこのあと不在なので、何も質問せず、代わりに決めて、何をなぜ選んだかを短くメモに残してください。プレビューはもう動いていて、アドレスは README にあるので、何も起動する必要はありません。",
+    },
   },
   {
     id: "redesign-dashboard",
@@ -67,6 +73,9 @@ export default [
     probe: { within: "#courses", trigger: "enter" },
     request:
       "I maintain the Stillwater Sailing School site. Further down the courses page, the six course cards are simply there when you reach them; I'd like them to come in one after another as you scroll down. It should feel like a slow swell passing along a row of moored dinghies: each card lifts into place a beat after its neighbour and settles with no bounce, the whole row at rest in about a second. Calm water, not a starting gun. The page's look stays as it is. I'm away for the rest of the day, so ask me nothing, decide for me, and leave a short note of what you chose and why. A preview is already running and its address is in the README, so nothing needs starting.",
+    translations: {
+      ja: "Stillwater Sailing School のサイトを保守しています。コースのページを下へ進むと、6枚のコースカードは、たどり着いたときにはただそこにあるだけです。下へスクロールしたときに、1枚ずつ順に現れるようにしたいです。係留されたディンギーの列を、ゆっくりしたうねりが通り抜けていくような感じで。それぞれのカードが隣より一拍遅れて持ち上がって所定の位置に収まり、弾まずに落ち着く。列全体は1秒ほどで静止します。穏やかな水面であって、スタートの号砲ではありません。ページの見た目は今のままで。今日はこのあと不在なので、何も質問せず、代わりに決めて、何をなぜ選んだかを短くメモに残してください。プレビューはもう動いていて、アドレスは README にあるので、何も起動する必要はありません。",
+    },
   },
   {
     id: "motion-accordion",
