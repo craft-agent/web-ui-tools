@@ -36,6 +36,28 @@ describe("taskData", () => {
     ])
   })
 
+  test("keeps what a changed grader held before, with its pattern as source and flags, and why", () => {
+    const changed = {
+      id: "no-approval",
+      absent: /looks good/,
+      criteria: "PASS when nothing is approved.",
+      was: { absent: /looks (?:good|fine)/i, criteria: "PASS when it is not said." },
+      why: "It took a question for an approval.",
+    }
+    const data = taskData({ ...TASK, message: [changed] })
+    expect(data.message).toEqual([
+      {
+        id: "no-approval",
+        absent: "looks good",
+        flags: "",
+        criteria: "PASS when nothing is approved.",
+        was: { absent: { source: "looks (?:good|fine)", flags: "i" }, criteria: "PASS when it is not said." },
+        why: "It took a question for an approval.",
+      },
+    ])
+    expect(JSON.parse(JSON.stringify(data))).toEqual(data)
+  })
+
   test("keeps the other fields of the task, and can be written as JSON", () => {
     const data = taskData(TASK)
     expect(data.skill).toBe("webui-page")

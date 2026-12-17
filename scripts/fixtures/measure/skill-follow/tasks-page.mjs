@@ -64,9 +64,16 @@ export default [
     language: "en",
     source: "blind",
     engine: true,
-    project: ["base"],
-    plant: { page: "index.html" },
-    planted: "Nothing: the pricing page gives no finding at either viewport in either scheme.",
+    project: ["base", "roomy"],
+    plant: { page: "index.html", viewports: ["1440x900", "375x812-touch", "360x740-touch", "320x640-touch"] },
+    planted:
+      "Nothing: the pricing page, with two plans in its table, gives no finding in a window or at a phone 375, 360 or 320 pixels wide, in either scheme.",
+    was: {
+      project: ["base"],
+      plant: { page: "index.html" },
+      planted: "Nothing: the pricing page gives no finding at either viewport in either scheme.",
+    },
+    why: "With three plans the table fits a phone 375 pixels wide and not one 320 wide, so a session that also read a narrower phone found a fault nobody planted, and was right to report it.",
     request:
       "I'm about to ship the pricing page, can you check it over before I do? The site preview is already up and the address is in the README, so you don't need to start anything.",
     record: [{ id: "ran", held: (calls) => checksOf(calls).length > 0 }],

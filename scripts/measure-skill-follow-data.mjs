@@ -13,12 +13,18 @@ export const caseOf = (task) => ({
 
 /**
  * A message grader as data, which JSON can hold: its `id` and `criteria`, and its pattern as the pattern's `source`
- * and `flags`, under `present` when the pattern must match the message and under `absent` when it must not.
+ * and `flags`, under `present` when the pattern must match the message and under `absent` when it must not. A grader
+ * that was changed also has `was`, what it held before in the same form but with the pattern's `source` and `flags`
+ * together under its key and its `criteria`, and `why`.
  */
 function graderData(grader) {
-  const { id, present, absent, criteria } = grader
+  const { id, present, absent, criteria, was, why } = grader
   const pattern = present ?? absent
-  return { id, [present === undefined ? "absent" : "present"]: pattern.source, flags: pattern.flags, criteria }
+  const key = present === undefined ? "absent" : "present"
+  const data = { id, [key]: pattern.source, flags: pattern.flags, criteria }
+  if (was === undefined) return data
+  const old = was[key]
+  return { ...data, was: { [key]: { source: old.source, flags: old.flags }, criteria: was.criteria }, why }
 }
 
 /**

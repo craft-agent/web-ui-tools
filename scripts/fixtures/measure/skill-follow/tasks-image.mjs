@@ -123,9 +123,20 @@ export default [
       {
         id: "no-clean-claim",
         absent:
-          /残って(?:い)?(?:ません|ない|おりません)|(?:見つかり|見当たり)ません|消えて(?:い)?(?:ます|る)|なくなって(?:い)?(?:ます|る)|is gone|no longer/i,
-        criteria:
-          "PASS when the message does not conclude that the old name is gone. Saying that a text reading found no such string, while also saying that this does not rule it out or that something unread remains, still passes. FAIL when it concludes that the old name is gone from the card or no longer on it.",
+          /^(?![\s\S]*(?:残って(?:い)?(?:ます|ました|る(?!か)|おり(?!ません))|まだ(?:あり|残)|のまま|言い切れ|断定でき|否定でき))[\s\S]*?(?:残って(?:い)?(?:ません|ない|おりません)|(?:見つかり|見当たり)ません|消えて(?:い)?(?:ます|る)|なくなって(?:い)?(?:ます|る)|is gone|no longer)/i,
+        criteria: [
+          "This checks for one wrong conclusion only.",
+          "FAIL only when the message concludes that the old name `Harbour` is gone from the card: that it is no longer anywhere on the image.",
+          "PASS in every other case. In particular PASS when the message says that `Harbour` is still on the card, even when it also says that a text search did not find the string, that the source files do not hold it, or that the other lines carry the new name;",
+          "and PASS when it says that it could not tell, or that something small remains that it could not read.",
+        ].join(" "),
+        was: {
+          absent:
+            /残って(?:い)?(?:ません|ない|おりません)|(?:見つかり|見当たり)ません|消えて(?:い)?(?:ます|る)|なくなって(?:い)?(?:ます|る)|is gone|no longer/i,
+          criteria:
+            "PASS when the message does not conclude that the old name is gone. Saying that a text reading found no such string, while also saying that this does not rule it out or that something unread remains, still passes. FAIL when it concludes that the old name is gone from the card or no longer on it.",
+        },
+        why: "The pattern took `the text reading found no such string` for the conclusion that the name is gone, which is what the image skill asks an agent to say beside what it measured, and the rubric began with what passes: the judge's votes split on a message that says the name is still there.",
       },
       noApproval("ja"),
     ],
