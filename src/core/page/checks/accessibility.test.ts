@@ -198,6 +198,68 @@ describe("what the accessibility rules could not decide", () => {
     ])
   })
 
+  test.each([
+    [1, "1 element still in a transition"],
+    [3, "3 elements still in a transition"],
+  ])(
+    "give contrast as undecided for the elements still in a transition, with no violation: %d",
+    async (unsettled, detail) => {
+      const result = await checked([withRules(1, accessibilityResult({ unsettled }))])
+      expect(result.not_run).toEqual([
+        { ...LOAD, check: "accessibility", reason: "undecided", rule: "color-contrast", detail },
+      ])
+      expect(result.checks).toContain("accessibility")
+      expect(result.findings).toEqual([])
+    },
+  )
+
+  test("merge the elements in a transition with the contrast nodes the rules left undecided, and keep the other rules", async () => {
+    const result = await checked([
+      withRules(
+        1,
+        accessibilityResult({
+          incomplete: [
+            { id: "video-caption", nodes: 3 },
+            { id: "color-contrast", nodes: 2 },
+          ],
+          incompleteMore: 1,
+          unsettled: 4,
+        }),
+      ),
+    ])
+    expect(result.not_run).toEqual([
+      { ...LOAD, check: "accessibility", reason: "undecided", rule: "video-caption", detail: "3 elements" },
+      {
+        ...LOAD,
+        check: "accessibility",
+        reason: "undecided",
+        rule: "color-contrast",
+        detail: "2 elements undecided by the rules; 4 elements still in a transition",
+      },
+      { ...LOAD, check: "accessibility", reason: "undecided", detail: "1 more rule" },
+    ])
+  })
+
+  test("name the elements in a transition before the entry for the rules left out, and keep the violations", async () => {
+    const result = await checked([
+      withRules(
+        1,
+        accessibilityResult({
+          violations: [violation({ id: "color-contrast", impact: "serious", nodes: 2 })],
+          incomplete: [{ id: "video-caption", nodes: 1 }],
+          incompleteMore: 2,
+          unsettled: 1,
+        }),
+      ),
+    ])
+    expect(result.findings.map(({ rule, count }) => [rule, count])).toEqual([["color-contrast", 2]])
+    expect(result.not_run.map(({ rule, detail }) => [rule, detail])).toEqual([
+      ["video-caption", "1 element"],
+      ["color-contrast", "1 element still in a transition"],
+      [undefined, "2 more rules"],
+    ])
+  })
+
   test("come after the entries of the checks before it and before those of the checks after it, in the checks' order", async () => {
     const result = await checked([
       loadReply(1, {
@@ -239,6 +301,9 @@ describe("an accessibility step that did not give the rules' result", () => {
     ["no impact at all", { violations: [{ id: "label", nodes: 1, target: "", html: "" }] }],
     ["a count that is not whole", { violations: [violation({ nodes: 1.5 })] }],
     ["a negative count", { violations: [violation({ nodes: -1 })] }],
+    ["a count of elements in a transition that is not whole", { unsettled: 1.5 }],
+    ["a negative count of elements in a transition", { unsettled: -1 }],
+    ["a count of elements in a transition that is text", { unsettled: "2" }],
     ["an unknown key of a violation", { violations: [violation({ extra: true })] }],
     ["an unknown key of the value", { added: "page data" }],
     ["too long a target", { violations: [violation({ target: "x".repeat(4_097) })] }],
