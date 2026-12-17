@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>喫茶 こもれび – 西荻窪の喫茶店</title>
+  </head>
+  <body>
+    <header>
+      <h1>喫茶 こもれび</h1>
+      <nav aria-label="メインメニュー">
+        <a href="#menu">メニュー</a>
+        <a href="#hours">営業時間</a>
+        <a href="#access">アクセス</a>
+        <a href="#reserve">ご予約</a>
+      </nav>
+    </header>
+    <main>
+      <p>
+        西荻窪の駅近くで、1978年から続く小さな喫茶店です。一杯ずつ丁寧にネルドリップで淹れるコーヒーと、自家製プリンをご用意しています。席は18席、ゆっくりお過ごしください。
+      </p>
+      <section id="menu">
+        <h2>メニュー</h2>
+        <table>
+          <caption>
+            お品書き
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">品名</th>
+              <th scope="col">価格</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">ブレンドコーヒー</th>
+              <td>550円</td>
+            </tr>
+            <tr>
+              <th scope="row">アイスコーヒー</th>
+              <td>600円</td>
+            </tr>
+            <tr>
+              <th scope="row">クリームソーダ</th>
+              <td>750円</td>
+            </tr>
+            <tr>
+              <th scope="row">自家製プリン</th>
+              <td>500円</td>
+            </tr>
+            <tr>
+              <th scope="row">ナポリタン</th>
+              <td>950円</td>
+            </tr>
+            <tr>
+              <th scope="row">厚切りトースト</th>
+              <td>450円</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+      <section id="hours">
+        <h2>営業時間</h2>
+        <dl>
+          <dt>営業日</dt>
+          <dd>火〜日 10:00–19:00</dd>
+          <dt>ラストオーダー</dt>
+          <dd>18:30</dd>
+          <dt>定休日</dt>
+          <dd>月曜日</dd>
+        </dl>
+      </section>
+      <section id="access">
+        <h2>アクセス</h2>
+        <address>〒167-0094 東京都杉並区西荻北3丁目12−5</address>
+        <p>JR西荻窪駅 北口から徒歩4分</p>
+      </section>
+      <section id="reserve">
+        <h2>ご予約</h2>
+        <form action="#" method="post">
+          <p>
+            <label for="name">お名前</label>
+            <input id="name" name="name" type="text" required />
+          </p>
+          <p>
+            <label for="party">人数</label>
+            <select id="party" name="party">
+              <option>1名</option>
+              <option>2名</option>
+              <option>3名</option>
+              <option>4名</option>
+            </select>
+          </p>
+          <p>
+            <label for="when">ご希望の日時</label>
+            <input id="when" name="when" type="datetime-local" required />
+          </p>
+          <p>
+            <label for="note">ご要望（任意）</label>
+            <textarea id="note" name="note" rows="4"></textarea>
+          </p>
+          <p><button type="submit">予約を申し込む</button></p>
+        </form>
+      </section>
+    </main>
+    <footer>
+      <p>電話：03-5555-0178</p>
+      <p>© 喫茶 こもれび</p>
+    </footer>
+  </body>
+</html>
