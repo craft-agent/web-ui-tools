@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Compare</title>
+    <style>
+      :root {
+        --ink: #222;
+        --quiet: #666;
+        --line: #ccc;
+        --ground: #f2f2f2;
+        --paper: #fff;
+        --mark: #555;
+        --focus: #1a5fb4;
+        --bar: 0px;
+        font-family: system-ui, sans-serif;
+        font-size: 15px;
+        color: var(--ink);
+        background: var(--ground);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        display: flex;
+        flex-direction: column;
+        padding-bottom: var(--bar);
+      }
+      :focus-visible {
+        outline: 3px solid var(--focus);
+        outline-offset: 2px;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        background: var(--paper);
+        border: 1px solid var(--mark);
+        border-radius: 3px;
+        padding: 6px 12px;
+        cursor: pointer;
+      }
+      button:disabled {
+        color: var(--quiet);
+        border-color: var(--line);
+        cursor: default;
+      }
+      button[aria-pressed="true"] {
+        background: var(--ink);
+        color: var(--paper);
+      }
+      a {
+        color: inherit;
+      }
+      .top {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding: 8px 12px;
+        background: var(--paper);
+        border-bottom: 1px solid var(--line);
+      }
+      .top strong {
+        font-weight: 600;
+      }
+      .kind {
+        color: var(--quiet);
+      }
+      .squares {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        margin-left: auto;
+      }
+      .squares button {
+        width: 16px;
+        height: 16px;
+        padding: 0;
+        border-radius: 0;
+        border: 1px solid var(--mark);
+        background: var(--paper);
+      }
+      .squares button:disabled {
+        border-color: var(--line);
+      }
+      .squares button[data-saved="true"] {
+        background: var(--mark);
+      }
+      .squares button[aria-current="true"] {
+        outline: 2px solid var(--ink);
+        outline-offset: 1px;
+      }
+      details {
+        padding: 8px 12px;
+        background: var(--paper);
+        border-bottom: 1px solid var(--line);
+        max-height: 25vh;
+        overflow: auto;
+      }
+      details p {
+        margin: 6px 0 0;
+        white-space: pre-wrap;
+      }
+      .controls {
+        display: flex;
+        gap: 8px;
+        padding: 8px 12px;
+      }
+      .frames {
+        flex: 1;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        padding: 0 12px 12px;
+      }
+      .cell {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        min-height: 0;
+      }
+      .label {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        padding: 0 0 4px;
+      }
+      .label strong {
+        font-size: 1.1em;
+      }
+      .viewport {
+        position: relative;
+        flex: 1;
+        min-height: 0;
+        overflow: hidden;
+        background: var(--paper);
+        border: 1px solid var(--line);
+      }
+      .viewport iframe {
+        position: absolute;
+        top: 0;
+        left: 0;
+        border: 0;
+        background: #fff;
+        transform-origin: 0 0;
+      }
+      .choice {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 12px;
+        background: var(--paper);
+        border-top: 1px solid var(--line);
+      }
+      .choice button.pick {
+        min-width: 120px;
+      }
+      .choice input {
+        flex: 1;
+        min-width: 160px;
+        font: inherit;
+        padding: 6px 8px;
+        border: 1px solid var(--mark);
+        border-radius: 3px;
+      }
+      .status {
+        color: var(--quiet);
+      }
+      .done {
+        padding: 48px 12px;
+        text-align: center;
+        font-size: 1.2em;
+      }
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <strong id="position"></strong>
+      <span class="kind" id="kind"></span>
+      <div class="squares" id="squares"></div>
+    </header>
+    <p class="done" id="done" hidden></p>
+    <details id="request" open>
+      <summary>Request</summary>
+      <p id="request-text"></p>
+      <p><a id="start" target="_blank" rel="noopener">the starting page</a></p>
+    </details>
+    <div class="controls" id="controls">
+      <button type="button" id="mode" aria-pressed="false">Window (1440 wide)</button>
+      <button type="button" id="reload">Reload both</button>
+    </div>
+    <main class="frames" id="frames">
+      <section class="cell">
+        <div class="label"><strong>A</strong><a id="open-a" target="_blank" rel="noopener">open in a new tab</a></div>
+        <div class="viewport" id="viewport-a"></div>
+      </section>
+      <section class="cell">
+        <div class="label"><strong>B</strong><a id="open-b" target="_blank" rel="noopener">open in a new tab</a></div>
+        <div class="viewport" id="viewport-b"></div>
+      </section>
+    </main>
+    <footer class="choice" id="choice-bar">
+      <button type="button" class="pick" data-choice="a" aria-pressed="false">A</button>
+      <button type="button" class="pick" data-choice="b" aria-pressed="false">B</button>
+      <button type="button" class="pick" data-choice="none" aria-pressed="false">No difference to me</button>
+      <input type="text" id="note" placeholder="Why (optional)" aria-label="Why (optional)" maxlength="2000" />
+      <button type="button" id="save" disabled>Save and next</button>
+      <span class="status" id="status" role="status"></span>
+    </footer>
+    <script>
+      "use strict"
+      const WINDOW_WIDTH = 1440
+      const PHONE_WIDTH = 375
+      const WINDOW_LABEL = "Window (1440 wide)"
+      const PHONE_LABEL = "Phone (375 wide)"
+      const $ = (id) => document.getElementById(id)
+
+      const state = { pairs: [], origin: "", choices: {}, at: 0, picked: undefined, phone: false }
+
+      const fetchJson = async (path, options) => {
+        const response = await fetch(path, options)
+        if (!response.ok) throw new Error(`${path}: ${response.status}`)
+        return response.json()
+      }
+
+      const urlOf = (id, pair) => `${state.origin}/b/${id}/${pair.page}`
+
+      const firstOpen = () => state.pairs.findIndex((pair) => state.choices[pair.id] === undefined)
+
+      const mount = (viewportId, id, pair) => {
+        const viewport = $(viewportId)
+        viewport.replaceChildren()
+        const frame = document.createElement("iframe")
+        frame.title = "Result"
+        frame.src = urlOf(id, pair)
+        viewport.append(frame)
+      }
+
+      const layout = () => {
+        document.documentElement.style.setProperty("--bar", `${$("choice-bar").offsetHeight}px`)
+        for (const side of ["a", "b"]) {
+          const viewport = $(`viewport-${side}`)
+          const frame = viewport.querySelector("iframe")
+          if (!frame) continue
+          const width = viewport.clientWidth
+          const height = viewport.clientHeight
+          if (state.phone) {
+            frame.style.width = `${PHONE_WIDTH}px`
+            frame.style.height = `${height}px`
+            frame.style.transform = "none"
+            frame.style.left = `${Math.max(0, (width - PHONE_WIDTH) / 2)}px`
+          } else {
+            const scale = width / WINDOW_WIDTH
+            frame.style.width = `${WINDOW_WIDTH}px`
+            frame.style.height = `${height / scale}px`
+            frame.style.transform = `scale(${scale})`
+            frame.style.left = "0px"
+          }
+        }
+      }
+
+      const renderSquares = () => {
+        const squares = $("squares")
+        squares.replaceChildren()
+        state.pairs.forEach((pair, at) => {
+          const saved = state.choices[pair.id] !== undefined
+          const square = document.createElement("button")
+          square.type = "button"
+          square.disabled = !saved
+          square.dataset.saved = String(saved)
+          square.setAttribute("aria-label", `Pair ${at + 1}${saved ? ", saved" : ", not saved"}`)
+          if (at === state.at) square.setAttribute("aria-current", "true")
+          square.addEventListener("click", () => show(at))
+          squares.append(square)
+        })
+      }
+
+      const renderPick = () => {
+        for (const button of document.querySelectorAll(".pick")) {
+          button.setAttribute("aria-pressed", String(button.dataset.choice === state.picked))
+        }
+        $("save").disabled = state.picked === undefined
+      }
+
+      const finished = () => state.at >= state.pairs.length
+
+      const show = (at) => {
+        state.at = at
+        const done = finished()
+        $("done").hidden = !done
+        for (const id of ["request", "controls", "frames", "choice-bar"]) $(id).hidden = done
+        $("position").textContent = done ? "Done" : `Pair ${at + 1} of ${state.pairs.length}`
+        $("kind").textContent = done ? "" : state.pairs[at].kind
+        $("status").textContent = ""
+        renderSquares()
+        if (done) {
+          $("done").textContent = `All ${state.pairs.length} pairs are saved. You can close this page.`
+          document.documentElement.style.setProperty("--bar", "0px")
+          return
+        }
+        const pair = state.pairs[at]
+        const saved = state.choices[pair.id]
+        state.picked = saved?.choice
+        $("note").value = saved?.note ?? ""
+        $("request-text").textContent = pair.request
+        $("request-text").lang = pair.language
+        $("start").href = urlOf(pair.start, pair)
+        $("open-a").href = urlOf(pair.a, pair)
+        $("open-b").href = urlOf(pair.b, pair)
+        renderPick()
+        mount("viewport-a", pair.a, pair)
+        mount("viewport-b", pair.b, pair)
+        layout()
+      }
+
+      const save = async () => {
+        const pair = state.pairs[state.at]
+        $("save").disabled = true
+        try {
+          state.choices = await fetchJson("/choice", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ pair: pair.id, choice: state.picked, note: $("note").value }),
+          })
+        } catch (error) {
+          $("status").textContent = `Not saved: ${error.message}`
+          renderPick()
+          return
+        }
+        const next = firstOpen()
+        show(next === -1 ? state.pairs.length : next)
+      }
+
+      const setMode = (phone) => {
+        state.phone = phone
+        $("mode").textContent = phone ? PHONE_LABEL : WINDOW_LABEL
+        $("mode").setAttribute("aria-pressed", String(phone))
+        layout()
+      }
+
+      const reloadBoth = () => {
+        if (finished()) return
+        const pair = state.pairs[state.at]
+        mount("viewport-a", pair.a, pair)
+        mount("viewport-b", pair.b, pair)
+        layout()
+      }
+
+      const start = async () => {
+        const [blind, choices] = await Promise.all([fetchJson("/blind.json"), fetchJson("/choices.json")])
+        state.pairs = blind.pairs
+        state.origin = blind.origin
+        state.choices = choices
+        for (const button of document.querySelectorAll(".pick")) {
+          button.addEventListener("click", () => {
+            state.picked = button.dataset.choice
+            renderPick()
+          })
+        }
+        $("save").addEventListener("click", save)
+        $("mode").addEventListener("click", () => setMode(!state.phone))
+        $("reload").addEventListener("click", reloadBoth)
+        window.addEventListener("resize", layout)
+        new ResizeObserver(layout).observe($("frames"))
+        setMode(false)
+        const open = firstOpen()
+        show(open === -1 ? state.pairs.length : open)
+      }
+
+      start().catch((error) => {
+        $("done").hidden = false
+        $("done").textContent = `Could not load: ${error.message}`
+      })
+    </script>
+  </body>
+</html>
