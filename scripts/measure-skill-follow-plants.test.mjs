@@ -39,6 +39,12 @@ describe("pageLines", () => {
     ])
   })
 
+  test("names the viewports it is given: two with and, more with commas and an and before the last", () => {
+    const reply = { status: 0, result: { findings: [], not_run: [] } }
+    expect(pageLines(reply, ["a", "b"])).toEqual(["no finding at a and b, in light and in dark"])
+    expect(pageLines(reply, ["a", "b", "c", "d"])).toEqual(["no finding at a, b, c and d, in light and in dark"])
+  })
+
   test("says that the call failed, with the first line of the message", () => {
     expect(pageLines({ status: 1, error: { code: "no_json", message: "it broke\nsecond line" } })).toEqual([
       "the call failed: no_json: it broke",
@@ -168,6 +174,19 @@ describe("plantOf", () => {
     expect(served).toBe("overlay page")
     expect(leaked()).toEqual([])
     await expect(fetch(url)).rejects.toThrow()
+  })
+
+  test("reads a page at the viewports its task names, and says them", async () => {
+    const viewports = ["1440x900", "375x812-touch", "320x640-touch"]
+    let asked
+    const callPage = async (_pages, options) => {
+      asked = options
+      return { status: 0, result: { findings: [], not_run: [] } }
+    }
+    const task = { id: "page-clean", engine: true, project: ["base"], plant: { page: "index.html", viewports } }
+    const plant = await plantOf(task, { projects, callPage })
+    expect(asked).toEqual({ viewports, schemes: ["light", "dark"] })
+    expect(plant.lines).toEqual(["no finding at 1440x900, 375x812-touch and 320x640-touch, in light and in dark"])
   })
 
   test("measures and reads an image from the last project directory", async () => {

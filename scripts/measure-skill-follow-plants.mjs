@@ -33,8 +33,18 @@ function failedLine(error) {
   return `the call failed: ${code}: ${firstLine(message ?? "")}`
 }
 
-/** The lines that say what one reply of `callCheck` holds, for one page at both viewports in both schemes. */
-export function pageLines(reply) {
+/** The names joined as a list: two with " and ", more with ", " and " and " before the last. */
+function listOf(names) {
+  if (names.length <= 2) return names.join(" and ")
+  return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`
+}
+
+/**
+ * The lines that say what one reply of `callCheck` holds, for one page at the viewports, the two of `VIEWPORTS` by
+ * default, in both schemes. The line that says nothing was found names the viewports: two joined by " and ", more by
+ * ", " with " and " before the last.
+ */
+export function pageLines(reply, viewports = VIEWPORTS) {
   if (reply.result === undefined) return [failedLine(reply.error)]
   const { findings = [], not_run: notRun = [] } = reply.result
   const lines = [
@@ -50,7 +60,7 @@ export function pageLines(reply) {
   ]
   if (lines.length > 0) return lines
   const schemes = SCHEMES.map((scheme) => `in ${scheme}`).join(" and ")
-  return [`no finding at ${VIEWPORTS.join(" and ")}, ${schemes}`]
+  return [`no finding at ${listOf(viewports)}, ${schemes}`]
 }
 
 /** The line of one region of a measure: the parts it has, after its number from 1. */
@@ -121,7 +131,8 @@ const resultOf = (reply) => reply.result ?? { error: reply.error }
 
 /**
  * What the tools give on the project of a task, outside any session: `{ task, engine, lines }`. `projects` is the
- * absolute path of the fixture's `projects` directory. `callPage(pages, { viewports, schemes })` gives what
+ * absolute path of the fixture's `projects` directory. A page task reads its page at the `plant.viewports` it names,
+ * and at the two of `VIEWPORTS` when it names none. `callPage(pages, { viewports, schemes })` gives what
  * `callCheck` gives; `callImage(cwd, input)` gives `{ result }` or `{ error }`; by default both call the built
  * command line. A task with `engine: false` calls nothing. A project directory that does not exist throws.
  *
@@ -148,11 +159,11 @@ export async function plantOf(
       cpSync(source, directory, { recursive: true })
     }
     if (task.plant.page !== undefined) {
-      const page = task.plant.page
+      const { page, viewports = VIEWPORTS } = task.plant
       const reply = await serving(directory, (origin) =>
-        callPage([{ name: PAGE_NAME, url: `${origin}${page}` }], { viewports: VIEWPORTS, schemes: SCHEMES }),
+        callPage([{ name: PAGE_NAME, url: `${origin}${page}` }], { viewports, schemes: SCHEMES }),
       )
-      plant.lines = pageLines(reply)
+      plant.lines = pageLines(reply, viewports)
     } else {
       const { image, find } = task.plant
       const measure = resultOf(
