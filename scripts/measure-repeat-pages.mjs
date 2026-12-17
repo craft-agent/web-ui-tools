@@ -11,9 +11,14 @@ import { byPage, urlOf } from "./measure-pages.mjs"
 import { pagesHandler } from "./measure-serve.mjs"
 
 /** The kinds of pages, in the order the report gives them. */
-export const KINDS = ["act", "focus", "overflow", "bootstrap3", "mdn", "govuk"]
+export const KINDS = ["act", "focus", "overflow", "fade", "bootstrap3", "mdn", "govuk"]
 /** The URL path each kind's pages are served under. */
-export const PREFIXES = { ...FOCUS_PREFIXES, focus: FOCUS_PREFIXES.cases, overflow: OVERFLOW_PREFIX }
+export const PREFIXES = {
+  ...FOCUS_PREFIXES,
+  focus: FOCUS_PREFIXES.cases,
+  overflow: OVERFLOW_PREFIX,
+  fade: "/cases/fade/",
+}
 /** The corpus each kind needs; the written cases need none. */
 export const CORPUS_OF = { act: "act", bootstrap3: "bootstrap3", mdn: "mdn", govuk: "govuk" }
 /** The one viewport the pages of the ACT corpus are read at. */
@@ -43,9 +48,9 @@ const casesPages = (kind, cases) => cases.map((one) => ({ kind, page: `${PREFIXE
 
 /**
  * The pages of one kind, sorted by their paths: `{ kind, page }`, where `page` is the URL path the server gives it.
- * `source` is the corpus's directory (for `act`, the directory of its test cases) and, for `focus` and `overflow`,
- * `{ cases, pageOf }`, the written cases and the function that makes the page of one. The pages of `act` are every
- * test case of the corpus whose path ends in `.html`, once each.
+ * `source` is the corpus's directory (for `act`, the directory of its test cases) and, for `focus`, `overflow` and
+ * `fade`, `{ cases, pageOf }`, the written cases and the function that makes the page of one. The pages of `act` are
+ * every test case of the corpus whose path ends in `.html`, once each.
  */
 export function listPages(kind, source) {
   if (kind === "act") {
@@ -53,7 +58,7 @@ export function listPages(kind, source) {
     const paths = new Set(testcases.map((one) => one.relativePath).filter((path) => path.endsWith(PAGE_ENDING)))
     return [...paths].map((path) => ({ kind, page: `${PREFIXES.act}${path}` })).sort(byPage)
   }
-  if (kind === "focus" || kind === "overflow") return casesPages(kind, source.cases).sort(byPage)
+  if (kind === "focus" || kind === "overflow" || kind === "fade") return casesPages(kind, source.cases).sort(byPage)
   if (!KINDS.includes(kind)) throw new Error(`not a kind of page: ${kind}`)
   return focusListPages(kind, source).map((one) => ({ kind, page: one.page }))
 }
@@ -61,8 +66,8 @@ export function listPages(kind, source) {
 /** The handler that serves the pages of one kind; `source` is as in `listPages`. */
 export function handlerOf(kind, source) {
   if (kind === "focus") return focusHandlerOf("cases", source)
-  if (kind !== "overflow") return focusHandlerOf(kind, source)
-  const prefix = PREFIXES.overflow
+  if (kind !== "overflow" && kind !== "fade") return focusHandlerOf(kind, source)
+  const prefix = PREFIXES[kind]
   return pagesHandler(
     prefix,
     new Map(source.cases.map((one) => [`${prefix}${one.name}${PAGE_ENDING}`, source.pageOf(one)])),
