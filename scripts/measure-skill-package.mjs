@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
-import { NOT_FOUND_CODE } from "./measure-skill-eval.mjs"
+import { LINE_BREAK, NOT_FOUND_CODE, readJson } from "./measure-skill-eval.mjs"
 
 /** The manifest of a plugin, relative to a copy. */
 const PLUGIN_MANIFEST = join(".claude-plugin", "plugin.json")
@@ -9,6 +9,8 @@ const PLUGIN_MANIFEST = join(".claude-plugin", "plugin.json")
 const SERVER_MANIFESTS = [PLUGIN_MANIFEST, ".mcp.json"]
 /** The flag that gives a server the state directory. */
 const STATE_DIR_FLAG = "--state-dir"
+/** The file of a copy that gives its version, relative to the copy. */
+const PACKAGE_FILE = "package.json"
 /** The directory of a copy that holds its skills. */
 const SKILLS_DIR = "skills"
 /** The file that makes a directory of the skills directory a skill. */
@@ -29,7 +31,7 @@ const QUIET_STDIO = ["ignore", "ignore", "pipe"]
 const LISTING_STDIO = ["ignore", "pipe", "pipe"]
 
 /** The first line of a text, ended by a line break of either kind; unlike the shared one it keeps no `\r`. */
-const firstLine = (text) => String(text).split(/\r?\n/, 1)[0]
+const firstLine = (text) => String(text).split(LINE_BREAK, 1)[0]
 
 /** Runs a program, and gives a failure a message that names the program and says why. */
 function runProgram(run, program, args, options) {
@@ -59,15 +61,6 @@ export function unpackPackage(root, directory, run = execFileSync) {
     runProgram(run, "tar", ["-xzf", packed, "-C", directory, "--strip-components=1"], { stdio: QUIET_STDIO })
   } finally {
     rmSync(packed, { force: true })
-  }
-}
-
-/** The JSON a file holds, or nothing when it is missing or is no JSON. */
-function readJson(path) {
-  try {
-    return JSON.parse(readFileSync(path, "utf8"))
-  } catch {
-    return undefined
   }
 }
 
@@ -105,7 +98,7 @@ export function giveStateDir(copy, stateDir) {
   return changed
 }
 
-/** The plugin's name and the names of its servers. */
+/** The plugin's name and the names of its servers, from the manifest of a copy; a copy with no manifest throws. */
 export function pluginOf(copy) {
   const path = resolve(copy, PLUGIN_MANIFEST)
   const data = readJson(path)
@@ -115,7 +108,12 @@ export function pluginOf(copy) {
   return { name: data.name, servers: Object.keys(data.mcpServers ?? {}) }
 }
 
-/** The names of a copy's skills. */
+/** The version a copy's `package.json` gives. A copy with no readable `package.json` throws. */
+export function versionOf(copy) {
+  return JSON.parse(readFileSync(join(copy, PACKAGE_FILE), "utf8")).version
+}
+
+/** The names of a copy's skills, sorted: the directories of its skills directory that hold a skill file. */
 export function skillsOf(copy) {
   const root = join(copy, SKILLS_DIR)
   if (!existsSync(root)) return []
@@ -123,6 +121,17 @@ export function skillsOf(copy) {
     .filter((entry) => entry.isDirectory() && existsSync(join(root, entry.name, SKILL_FILE)))
     .map((entry) => entry.name)
     .sort()
+}
+
+/**
+ * Removes the directory of a copy that holds its skills, every skill in it, and gives whether the copy had one. Nothing
+ * else of the copy changes: its tools, its manifests and its state directory stay as they are.
+ */
+export function dropSkills(copy) {
+  const root = join(copy, SKILLS_DIR)
+  if (!existsSync(root)) return false
+  rmSync(root, { recursive: true, force: true })
+  return true
 }
 
 /** The ids of the tools a copy's server registers. */

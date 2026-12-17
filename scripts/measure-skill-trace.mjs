@@ -1,5 +1,6 @@
-import { chmodSync, existsSync, readdirSync, rmSync } from "node:fs"
+import { chmodSync, existsSync, readdirSync, rmSync, statSync } from "node:fs"
 import { basename, dirname, join } from "node:path"
+import { TOOL } from "./measure-skill-cases.mjs"
 import { LINE_BREAK } from "./measure-skill-eval.mjs"
 
 /** The separator between the name of a plugin and the name of its skill. */
@@ -20,14 +21,20 @@ const KEPT_ENTRIES = ["config", "out", "sealed", "home", "tmp"]
 const KEPT_REQUIRED = "out"
 /** The mode that lets the owner read, write and search a directory. */
 const OWNER_ALL = 0o700
+/** The directory of a kept run that the command seals, and that holds the run's home when it does. */
+const SEALED_DIR = "sealed"
+/** The directory of a kept run that is its home, under the kept directory or under `SEALED_DIR`. */
+const HOME_DIR = "home"
+/** The directory of a run's home that was its working directory. */
+const WORKING_DIR = "cwd"
 /** The types of the messages of a trace that are read. */
 const TYPE = Object.freeze({ system: "system", assistant: "assistant", user: "user", result: "result" })
 /** The subtype of the message that opens a trace. */
 const SUBTYPE_INIT = "init"
 /** The types of the parts of a message that are read. */
-const PART = Object.freeze({ toolUse: "tool_use", toolResult: "tool_result" })
-/** The name of the tool that loads a skill. */
-const TOOL_SKILL = "Skill"
+const PART = Object.freeze({ toolUse: "tool_use", toolResult: "tool_result", text: "text" })
+/** What joins the text parts of one message. */
+const TEXT_JOINER = "\n"
 
 /** The parsed line of a trace when it is a JSON object, or nothing. */
 function parseLine(line) {
@@ -41,14 +48,18 @@ function parseLine(line) {
 
 /**
  * What the trace of a run holds: the `model` of its first `init` line, its `calls` (every tool use of the model, as
- * `{ turn, tool, skill }`, where a turn is one message of the model, told by its `message.id`, and `skill` is the
- * name a `Skill` call asks for), and `ended`, the subtype of its last `result` line. A call whose result is an error
- * has `failed: true`: a skill that was asked for and refused was not loaded. Lines that are blank or no JSON object are
- * skipped.
+ * `{ turn, tool, skill, input }`, where a turn is one message of the model, told by its `message.id`, `skill` is the
+ * name a `Skill` call asks for and `input` is the call's input object, empty when it has none), `ended`, the subtype
+ * of its last `result` line, and `said`, the final message of the session: the `result` of the last `result` line when
+ * that is a string that is not blank, else the text of the last message of the model that holds any text (its text
+ * parts joined with a line break), else an empty string. A call whose result is an error has `failed: true`: a skill
+ * that was asked for and refused was not loaded. Lines that are blank or no JSON object are skipped.
  */
 export function readTrace(text) {
   let model
   let ended
+  let finalResult
+  let lastText = ""
   const calls = []
   const turns = new Map()
   /** The calls by the id their results name. */
@@ -62,13 +73,17 @@ export function readTrace(text) {
       if (model === undefined) model = line.model
     } else if (line.type === TYPE.result) {
       ended = line.subtype
+      finalResult = line.result
     } else if (line.type === TYPE.assistant) {
       const id = line.message?.id ?? `anonymous-${anonymous++}`
       if (!turns.has(id)) turns.set(id, turns.size + 1)
+      const texts = content.filter((part) => part?.type === PART.text && typeof part.text === "string")
+      if (texts.length > 0) lastText = texts.map((part) => part.text).join(TEXT_JOINER)
       for (const part of content) {
         if (part?.type !== PART.toolUse) continue
-        const skill = part.name === TOOL_SKILL && typeof part.input?.skill === "string" ? part.input.skill : undefined
-        const call = { turn: turns.get(id), tool: part.name, skill }
+        const skill = part.name === TOOL.skill && typeof part.input?.skill === "string" ? part.input.skill : undefined
+        const input = part.input !== null && typeof part.input === "object" ? part.input : {}
+        const call = { turn: turns.get(id), tool: part.name, skill, input }
         calls.push(call)
         if (typeof part.id === "string") byId.set(part.id, call)
       }
@@ -80,7 +95,8 @@ export function readTrace(text) {
       }
     }
   }
-  return { model, calls, ended }
+  const result = typeof finalResult === "string" && finalResult.trim() !== "" ? finalResult : undefined
+  return { model, calls, ended, said: result ?? lastText }
 }
 
 /** The name of a skill without the name of the plugin it comes from; a name under another plugin stays whole. */
@@ -123,6 +139,25 @@ function openUp(directory) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     if (entry.isDirectory()) openUp(join(directory, entry.name))
   }
+}
+
+/** Whether the path is an existing directory. */
+function isDirectory(path) {
+  return statSync(path, { throwIfNoEntry: false })?.isDirectory() === true
+}
+
+/**
+ * The path of what a kept run left in its working directory, from the path of its trace: `sealed/home/cwd` of the
+ * kept directory when that is a directory, else `home/cwd`, else nothing. It changes the disk: the directory the run
+ * was kept in, and every directory under it, is made readable, writable and searchable by its owner (mode 0700), since
+ * the command seals part of it; no file is changed or removed. A path that is not a trace's, or whose directory is not
+ * one a run was kept in, gives nothing and changes nothing.
+ */
+export function openKept(tracePath) {
+  const directory = keptDirOf(tracePath)
+  if (directory === undefined || !isKept(directory)) return undefined
+  openUp(directory)
+  return [join(directory, SEALED_DIR, HOME_DIR, WORKING_DIR), join(directory, HOME_DIR, WORKING_DIR)].find(isDirectory)
 }
 
 /**

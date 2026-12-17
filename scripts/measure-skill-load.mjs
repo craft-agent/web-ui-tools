@@ -25,95 +25,71 @@
  * there. Exit 0: counted. 1: broke, or a flag is wrong. 2: not run, since the build, the engine or Claude Code is
  * missing, or `--yes` is.
  */
-import { execFileSync } from "node:child_process"
 import { randomBytes } from "node:crypto"
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { copyFileSync, mkdirSync, rmSync } from "node:fs"
 import http from "node:http"
-import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { EXIT_FAILED, ROOT, listen, notRun, stateDir } from "./check-shared.mjs"
 import { PROJECT, REQUESTS } from "./fixtures/measure/skill-load/index.mjs"
 import { EVAL_DIR, toolsOf, writeCases } from "./measure-skill-cases.mjs"
 import { evalArgs, runEval, runsOf } from "./measure-skill-eval.mjs"
 import { NEEDS_NONE, countLoads } from "./measure-skill-load-count.mjs"
-import { COST_DIGITS, reportText } from "./measure-skill-load-print.mjs"
+import { reportText } from "./measure-skill-load-print.mjs"
 import { sessionOf } from "./measure-skill-load-session.mjs"
-import { giveStateDir, pluginOf, skillsOf, toolIdsOf, unpackPackage } from "./measure-skill-package.mjs"
+import { giveStateDir, pluginOf, skillsOf, toolIdsOf, unpackPackage, versionOf } from "./measure-skill-package.mjs"
 import { HOST, workspaces } from "./measure-skill-serve.mjs"
-import { keptTraceOf, readTrace, removeKept } from "./measure-skill-trace.mjs"
+import {
+  COMMON_FLAG,
+  DEFAULT_CLAUDE,
+  DEFAULT_JOBS,
+  MOST_JOBS,
+  PACKAGE_DIR,
+  TOKEN_BYTES,
+  agreementText,
+  costLimit,
+  makeRunDir,
+  notStartedLine,
+  progress,
+  ranLine,
+  removeRun,
+  requireBuild,
+  requireEngine,
+  stopCalls,
+  traceOf,
+  usage,
+  wholeNumber,
+} from "./measure-skill-run.mjs"
+import { removeKept } from "./measure-skill-trace.mjs"
 import { broke, option, writeOut } from "./measure-shared.mjs"
 
 /** How many times each request runs unless `--runs` says. */
 const DEFAULT_RUNS = 3
 /** How many turns a session may take unless `--turns` says. */
 const DEFAULT_TURNS = 3
-/** How many sessions run at once unless `--jobs` says, and the most the command runs at once. */
-const DEFAULT_JOBS = 4
-const MOST_JOBS = 8
 /** How long a session may take, in seconds. */
 const SESSION_SECONDS = 300
-/** The command that runs the sessions unless `--claude` names another. */
-const DEFAULT_CLAUDE = "claude"
-/** The start of the name of the directory made for the run. */
-const RUN_DIR_PREFIX = "web-ui-skill-load-"
-/** The directory of the run that holds the copy of the package. */
-const COPY_DIR = "package"
-/** How many bytes of chance the secret of the working directories' server has. */
-const TOKEN_BYTES = 16
-/** How long a run that is ended waits for its command to stop, in milliseconds. */
-const STOP_WAIT_MS = 10_000
-/** How often a run that is ended looks whether its command has stopped, in milliseconds. */
-const STOP_POLL_MS = 100
-/** The built file whose absence says the package is not built. */
-const SERVER_FILE = join(ROOT, "dist", "mcp.js")
-/** The engine's own record, relative to the state directory. */
-const ENGINE_RECORD = join("engine", "engine.json")
-/** The name the measurement is written under in the file `--out` names. */
+/** The name the measurement is written under in the file `--out` names, and the run's directory is named by. */
 const MEASUREMENT = "skill-load"
 /** The flags that take a value, and the flag that says a person agreed to the batch. */
 const FLAG = Object.freeze({
-  runs: "--runs",
-  turns: "--turns",
-  jobs: "--jobs",
-  model: "--model",
-  maxCost: "--max-cost",
-  claude: "--claude",
-  keep: "--keep",
+  ...COMMON_FLAG,
   skill: "--skill",
   request: "--request",
-  yes: "--yes",
 })
 
 /** The flags the run was given. */
 const argv = process.argv.slice(2)
-/** Tells how far the run is, on standard error, so that standard output holds the report alone. */
-const progress = (text) => console.error(text)
-/** Ends the run before it starts, for a flag that is wrong. */
-function usage(message) {
-  console.error(message)
-  process.exit(EXIT_FAILED)
-}
-/** The whole number a flag gives, or `usage` when it is not one from `least` to `most`. */
-function count(flag, fallback, least, most, what) {
-  const given = option(argv, flag)
-  const value = given === undefined ? fallback : Number(given)
-  if (!Number.isInteger(value) || value < least || value > most) {
-    usage(`${flag} takes a whole number from ${least}${most === Infinity ? "" : ` to ${most}`}, ${what}`)
-  }
-  return value
-}
 
 /** How many times each request runs. */
-const runs = count(FLAG.runs, DEFAULT_RUNS, 1, Infinity, "how many times each request runs")
+const runs = wholeNumber(argv, FLAG.runs, DEFAULT_RUNS, 1, Infinity, "how many times each request runs")
 /** How many turns a session may take. */
-const turns = count(FLAG.turns, DEFAULT_TURNS, 1, Infinity, "how many turns a session may take")
+const turns = wholeNumber(argv, FLAG.turns, DEFAULT_TURNS, 1, Infinity, "how many turns a session may take")
 /** How many sessions run at once. */
-const jobs = count(FLAG.jobs, DEFAULT_JOBS, 1, MOST_JOBS, "how many sessions run at once")
+const jobs = wholeNumber(argv, FLAG.jobs, DEFAULT_JOBS, 1, MOST_JOBS, "how many sessions run at once")
 /** The model of the sessions, or none for a session's default. */
 const model = option(argv, FLAG.model)
 /** The cost at list price after which no session starts, or none. */
-const maxCost = option(argv, FLAG.maxCost) === undefined ? undefined : Number(option(argv, FLAG.maxCost))
-if (maxCost !== undefined && !(maxCost > 0)) usage(`${FLAG.maxCost} takes a cost in dollars above 0`)
+const maxCost = costLimit(argv)
 /** The command that runs the sessions. */
 const claude = option(argv, FLAG.claude) ?? DEFAULT_CLAUDE
 /** The directory the traces are copied to, or none. */
@@ -138,17 +114,13 @@ if (unknown.length > 0) {
 }
 if (requests.length === 0) usage(`no request matches ${FLAG.skill} and ${FLAG.request}`)
 
-if (!existsSync(SERVER_FILE)) notRun("dist/mcp.js is missing; run pnpm run build.")
+requireBuild()
 /** The state directory the copy's server is given. */
 const state = stateDir(argv, process.env)
-if (!existsSync(join(state, ENGINE_RECORD))) notRun("the engine is not installed; run: web-ui-tools-cli engine install")
+requireEngine(state)
 if (!argv.includes(FLAG.yes)) {
   const size = `${requests.length} requests, ${runs} runs each, capped at ${turns} turns, ${jobs} at once`
-  const limit = maxCost === undefined ? "" : `, up to $${maxCost} at list price`
-  notRun(
-    `${requests.length * runs} sessions of a model would run on the account ${claude} is signed in to: ${size}${limit}. ` +
-      `Pass ${FLAG.yes} once the person they are billed to has agreed.`,
-  )
+  notRun(agreementText({ sessions: requests.length * runs, claude, size, maxCost }))
 }
 
 /** What broke the run, when something did. */
@@ -161,27 +133,7 @@ let runDir
 /** The traces of the runs the command kept, whose directories are removed at the end. */
 const kept = []
 /** Removes what the run made: the directories the command kept its runs in, and the run's own directory. */
-function removeAll() {
-  const started = (work?.made ?? []).map((one) => keptTraceOf(one.directory))
-  const { left } = removeKept([...kept, ...started])
-  for (const directory of left) if (existsSync(directory)) progress(`left as it is: ${directory}`)
-  if (runDir !== undefined) rmSync(runDir, { recursive: true, force: true })
-}
-/** Stops the command still running, which is a child of this process, and waits for it to end. */
-function stopCalls() {
-  const own = String(process.pid)
-  try {
-    execFileSync("pkill", ["-TERM", "-P", own], { stdio: "ignore" })
-  } catch {}
-  for (let waited = 0; waited < STOP_WAIT_MS; waited += STOP_POLL_MS) {
-    try {
-      execFileSync("pgrep", ["-P", own], { stdio: "ignore" })
-    } catch {
-      return
-    }
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT)), 0, 0, STOP_POLL_MS)
-  }
-}
+const removeAll = () => removeRun({ kept, work, runDir })
 /** Ends the run on a signal, after its command is stopped and what it made is gone. */
 const interrupted = (signal) => () => {
   stopCalls()
@@ -194,8 +146,8 @@ process.once("SIGTERM", interrupted("SIGTERM"))
 
 try {
   if (keepDirectory !== undefined) mkdirSync(keepDirectory, { recursive: true })
-  runDir = mkdtempSync(join(tmpdir(), RUN_DIR_PREFIX))
-  const copy = join(runDir, COPY_DIR)
+  runDir = makeRunDir(MEASUREMENT)
+  const copy = join(runDir, PACKAGE_DIR)
   unpackPackage(ROOT, copy)
   giveStateDir(copy, state)
   const plugin = pluginOf(copy)
@@ -205,7 +157,7 @@ try {
   )
   if (missing.length > 0) throw new Error(`the package has no skill ${missing.join(", ")}, which a request names`)
   const tools = toolsOf(plugin, toolIdsOf(copy))
-  const version = JSON.parse(readFileSync(join(copy, "package.json"), "utf8")).version
+  const version = versionOf(copy)
 
   const token = randomBytes(TOKEN_BYTES).toString("hex")
   work = workspaces(PROJECT, token)
@@ -226,7 +178,7 @@ try {
   })
   for (const skill of chosen) {
     if (maxCost !== undefined && spent >= maxCost) {
-      progress(`${skill}: not started, the batch has cost $${spent.toFixed(COST_DIGITS)}`)
+      progress(notStartedLine(skill, spent))
       continue
     }
     const batch = requests.filter((one) => one.skill === skill)
@@ -251,10 +203,9 @@ try {
     const ended = runsOf(result)
     kept.push(...ended.map((run) => run.trace).filter((trace) => trace !== undefined))
     for (const run of ended) {
-      const there = run.trace !== undefined && existsSync(run.trace)
-      const trace = there ? readTrace(readFileSync(run.trace, "utf8")) : undefined
+      const trace = traceOf(run)
       sessions.push(sessionOf(run, trace, { plugin: plugin.name, skills }))
-      if (there && keepDirectory !== undefined) {
+      if (trace !== undefined && keepDirectory !== undefined) {
         copyFileSync(run.trace, join(keepDirectory, `${run.case}-${run.index + 1}.jsonl`))
       }
     }
@@ -264,9 +215,7 @@ try {
     spent += result.costUsd ?? 0
     const mine = sessions.filter((session) => batch.some((one) => one.id === session.request))
     const ranCount = mine.filter((session) => session.ran).length
-    const batchCost = (result.costUsd ?? 0).toFixed(COST_DIGITS)
-    const stopped = result.partial ? `, stopped early: ${result.partialReason}` : ""
-    progress(`${skill}: ${ranCount} of ${mine.length} sessions ran, $${batchCost} at list price${stopped}`)
+    progress(ranLine(skill, ranCount, mine.length, result))
     const file = writeOut(argv, { measurement: MEASUREMENT, ...data(), model, jobs, requests, sessions })
     if (file) progress(`wrote ${file}`)
     if (result.partial) break

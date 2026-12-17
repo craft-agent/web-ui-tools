@@ -90,12 +90,14 @@ function failureText(error) {
 }
 
 /**
- * The working directories of a batch's runs. `project` is the absolute path of the directory every run starts from;
- * `token` is the secret that a request's path begins with. It gives `{ handler, made, close }`: `handler` is a handler
- * for `http.createServer` that answers `GET /<token>/<case>?dir=<directory>` by copying the project into the empty
- * directory, serving the directory on a port of its own, putting that address in the directory's README in place of
- * `PREVIEW_PLACEHOLDER`, and answering with the address; `made` holds `{ case, directory, address }` of each directory
- * made, in order; `close` closes every server the handler started.
+ * The working directories of a batch's runs. `project` is the absolute path of the directory every run starts from, or
+ * a function that gives, for the name of a case, the absolute paths of the directories to copy in order (a later one
+ * overwrites the files of an earlier one); when it gives nothing or an empty list, the case is answered as an unknown
+ * path. `token` is the secret that a request's path begins with. It gives `{ handler, made, close }`: `handler` is a
+ * handler for `http.createServer` that answers `GET /<token>/<case>?dir=<directory>` by copying the project into the
+ * empty directory, serving the directory on a port of its own, putting that address in the directory's README in
+ * place of `PREVIEW_PLACEHOLDER` once every directory is copied, and answering with the address; `made` holds
+ * `{ case, directory, address }` of each directory made, in order; `close` closes every server the handler started.
  */
 export function workspaces(project, token) {
   const made = []
@@ -108,6 +110,8 @@ export function workspaces(project, token) {
     const url = urlOf(request)
     const name = url === undefined ? undefined : caseOf(url.pathname, token)
     if (name === undefined) return reply(response, STATUS.notFound, REFUSAL.notFound)
+    const sources = typeof project === "function" ? project(name) : [project]
+    if (!Array.isArray(sources) || sources.length === 0) return reply(response, STATUS.notFound, REFUSAL.notFound)
     const directory = url.searchParams.get(DIRECTORY_PARAMETER)
     if (directory === null || !isAbsolute(directory) || !isDirectory(directory)) {
       return reply(response, STATUS.badRequest, REFUSAL.noDirectory)
@@ -115,7 +119,7 @@ export function workspaces(project, token) {
     if (readdirSync(directory).length > 0) return reply(response, STATUS.conflict, REFUSAL.notEmpty)
     let server
     try {
-      cpSync(project, directory, { recursive: true })
+      for (const source of sources) cpSync(source, directory, { recursive: true })
       server = serveFiles(directory)
       const address = `http://${HOST}:${await start(server)}/`
       servers.push(server)

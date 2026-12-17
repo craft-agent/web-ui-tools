@@ -1,21 +1,20 @@
-import { firstLine, share, table } from "./measure-shared.mjs"
-import { END_CAP, END_DONE } from "./measure-skill-eval.mjs"
+import { firstLine, table } from "./measure-shared.mjs"
 import { FOR, NEEDS_NONE, NOTHING, NO_TURN, SOURCES } from "./measure-skill-load-count.mjs"
+import {
+  byCount,
+  dollars,
+  endedSection,
+  notRunSection,
+  packageLines,
+  ratio,
+  section,
+  shareOrNone,
+} from "./measure-skill-print.mjs"
 
 /** The title of the report. */
 const TITLE = "# Whether each skill loads for the requests it is for"
-/** What a cell or a line says when there is nothing to count. */
-const NONE_CELL = "none"
-/** What a section says when it has nothing to list. */
-const NOTHING_TO_LIST = "None."
-/** What the Claude Code line says when the version is not known. */
-const CLAUDE_UNKNOWN = "not read"
-/** What the model line says when no session names a model. */
-const NO_MODEL = "not read from any trace"
 /** The text of a row of the sessions that loaded no skill. */
 const NO_TURN_LABEL = "none was loaded"
-/** How many decimals the cost has. */
-export const COST_DIGITS = 2
 
 /** The heads of the table of requests a skill is for. */
 const FOR_HEADERS = ["Skill", "Requests", "Sessions", "The skill was loaded", "In English", "In Japanese"]
@@ -30,8 +29,6 @@ const NEAR_HEADERS = [
 const OTHER_HEADERS = ["Skill", "Sessions"]
 /** The heads of the table of the turns of the first load. */
 const TURN_HEADERS = ["Turn of the first load", "Sessions"]
-/** The heads of the table of the ends of the sessions. */
-const END_HEADERS = ["Ended", "Sessions"]
 
 /** The sentence under the heading of the requests a skill is for. */
 const FOR_NOTE = "How often the skill was loaded, of the sessions that ran."
@@ -53,29 +50,7 @@ const HEADING = {
   wrong: "## Requests that went the wrong way in most of their runs",
   others: "## What else was loaded",
   turns: "## When a skill was loaded",
-  ended: "## How the sessions ended",
-  notRun: "## Not run",
 }
-
-/** The rows of the table of ends: the label of each way a session ended, and the key in the counts. */
-const END_ROWS = [
-  ["At the cap of turns", END_CAP],
-  ["By finishing", END_DONE],
-]
-
-/** A count out of a whole, or `none` when the whole is 0. */
-const ratio = (part, whole) => (whole === 0 ? NONE_CELL : `${part} of ${whole}`)
-
-/** A share, or `none` when the whole is 0. */
-const shareOrNone = (part, whole) => (whole === 0 ? NONE_CELL : share(part, whole))
-
-/** A section: its heading, its note if any, and its body, or `None.` when the body is empty. */
-function section(heading, note, body) {
-  return [heading, ...(note === undefined ? [] : ["", note]), "", body.length === 0 ? NOTHING_TO_LIST : body].join("\n")
-}
-
-/** The entries of an object by count, most first, the ties in their order. */
-const byCount = (counts) => Object.entries(counts).sort((one, other) => other[1] - one[1])
 
 /** The `instead` of a request as a phrase: skills by count, most first, then nothing. */
 function insteadText(instead) {
@@ -107,27 +82,18 @@ function wrongEntries(requests) {
   return [...wrong.filter((entry) => entry.kind === FOR), ...wrong.filter((entry) => entry.kind !== FOR)]
 }
 
-/** The models as the line of the header gives them: each with its sessions, most first. */
-function modelsText(models) {
-  const entries = byCount(models)
-  if (entries.length === 0) return NO_MODEL
-  return entries.map(([name, count]) => `${name} (${count} sessions)`).join(", ")
-}
-
 /** The header: what was measured, with what, and how much was run. */
 function headerOf(data) {
-  const { counts, plugin } = data
+  const { counts } = data
   const sessions = counts.sessions
   const forCount = counts.requests.filter((entry) => entry.kind === FOR).length
   const nearCount = counts.requests.length - forCount
   return [
     TITLE,
     "",
-    `- Claude Code: ${data.claude ?? CLAUDE_UNKNOWN}`,
-    `- The package: ${plugin.name} ${plugin.version}, with ${data.skills.length} skills: ${data.skills.join(", ")}`,
-    `- Model: ${modelsText(sessions.models)}`,
+    ...packageLines(data, sessions.models),
     `- Requests: ${counts.requests.length}, of which a skill is for ${forCount} and ${nearCount} are near misses; ${data.runs} runs each, capped at ${data.turns} turns`,
-    `- Sessions: ${sessions.all}, of which ${sessions.ran} ran and ${sessions.notRun.length} did not; $${sessions.cost.toFixed(COST_DIGITS)} at list price; ${Math.round(sessions.seconds)} seconds in all`,
+    `- Sessions: ${sessions.all}, of which ${sessions.ran} ran and ${sessions.notRun.length} did not; ${dollars(sessions.cost)} at list price; ${Math.round(sessions.seconds)} seconds in all`,
   ].join("\n")
 }
 
@@ -202,14 +168,7 @@ export function reportText(data) {
     section(HEADING.wrong, WRONG_NOTE, wrong),
     section(HEADING.others, OTHERS_NOTE, others.length === 0 ? "" : table(OTHER_HEADERS, others)),
     [HEADING.turns, "", table(TURN_HEADERS, turns)].join("\n"),
-    [
-      HEADING.ended,
-      "",
-      table(
-        END_HEADERS,
-        END_ROWS.map(([label, key]) => [label, sessions.ended[key]]),
-      ),
-    ].join("\n"),
-    section(HEADING.notRun, undefined, notRun.join("\n")),
+    endedSection(sessions.ended),
+    notRunSection(notRun),
   ].join("\n\n")
 }

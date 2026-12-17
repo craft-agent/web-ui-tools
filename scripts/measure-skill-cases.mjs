@@ -3,10 +3,20 @@ import { dirname, join, resolve } from "node:path"
 
 /** The directory of a copy that holds its eval cases. */
 export const EVAL_DIR = "evals"
+/** The built-in tools a session is given, by what each does, in the order a session is given them. */
+export const TOOL = Object.freeze({
+  read: "Read",
+  glob: "Glob",
+  grep: "Grep",
+  skill: "Skill",
+  bash: "Bash",
+  write: "Write",
+  edit: "Edit",
+})
 /** The built-in tools a session is given, in order. */
-const BUILT_IN_TOOLS = ["Read", "Glob", "Grep", "Skill", "Bash", "Write", "Edit"]
+const BUILT_IN_TOOLS = Object.values(TOOL)
 /** The built-in tools the command withholds until they are granted. */
-const WITHHELD_TOOLS = ["Bash", "Write", "Edit"]
+const WITHHELD_TOOLS = [TOOL.bash, TOOL.write, TOOL.edit]
 /** The file of a case that holds its prompt, relative to the case's directory. */
 const PROMPT_FILE = "prompt.md"
 /** The file of a case that describes it, relative to the case's directory. */
@@ -30,11 +40,22 @@ const WORKSPACE_URL = /^http:\/\/127\.0\.0\.1:\d+\/[0-9a-f]+$/
 /** The line that opens and closes front matter, and that a request must not start with, as it would close it early. */
 const FRONT_MATTER_MARK = "---"
 
+/** What the name of a judged grader must look like. */
+const GRADER_NAME = /^[a-z0-9][a-z0-9-]*$/
+/** The line of a judged grader that says its criteria are voted on by a model. */
+const JUDGED_TYPE_LINE = "type: llm"
+
 /** The name of the grader that says whether a skill was loaded. */
 export const loadGrader = (skill) => `loads-${skill}`
 
+/** What separates the server from the tool in the name a session gives a tool of a plugin. */
+export const TOOL_SEPARATOR = "__"
+
+/** The prefix of the name a session gives a tool of a plugin, up to the name of the plugin and a `_`. */
+export const pluginToolPrefix = (pluginName) => `mcp__plugin_${pluginName}_`
+
 /** The prefix of the name a session gives a tool of a plugin's server. */
-const serverPrefix = (plugin, server) => `mcp__plugin_${plugin.name}_${server}__`
+const serverPrefix = (plugin, server) => `${pluginToolPrefix(plugin.name)}${server}${TOOL_SEPARATOR}`
 
 /**
  * The tools a session is given, as two lists that mean different things: `allowed` is every tool the session may call
@@ -69,11 +90,35 @@ function expectCount(label, value) {
 }
 
 /**
+ * The judged graders of a request, checked: each name must match `GRADER_NAME` and must not be in `taken` (which gains
+ * the names it passes), and each criteria must be a string that is not blank and does not start with front matter.
+ * Anything else throws, naming the value. A request without `judged` has none.
+ */
+function judgedOf(one, taken) {
+  const judged = one.judged ?? []
+  for (const grader of judged) {
+    expectMatch("the judged grader name", grader?.name, GRADER_NAME)
+    if (taken.has(grader.name)) throw new Error(`the judged grader name is taken: ${JSON.stringify(grader.name)}`)
+    taken.add(grader.name)
+    if (
+      typeof grader.criteria !== "string" ||
+      grader.criteria.trim() === "" ||
+      grader.criteria.trim().startsWith(FRONT_MATTER_MARK)
+    ) {
+      throw new Error(`the criteria of ${grader.name} are blank or start with ${FRONT_MATTER_MARK}`)
+    }
+  }
+  return judged
+}
+
+/**
  * The files of the case of one request, as a map of paths relative to the case's directory to their text: the prompt,
- * the description, the scaffold script and a grader for each skill. What goes into the files is checked first, since
- * the scaffold script is run by a shell and the rest is read by the command: the request's id, the skill and tool
- * names and the workspace address must match their patterns, `turns` and `seconds` must be whole numbers of 1 or more,
- * and the request must not be blank or start with front matter. Anything else throws, naming the value.
+ * the description, the scaffold script, a grader for each skill and a grader for each of the request's `judged` list
+ * (`{ name, criteria }`, a model's vote on the criteria). What goes into the files is checked first, since the
+ * scaffold script is run by a shell and the rest is read by the command: the request's id, the skill and tool names,
+ * the judged names and the workspace address must match their patterns, a judged name must not be one the case
+ * already has, `turns` and `seconds` must be whole numbers of 1 or more, and the request and each criteria must not be
+ * blank or start with front matter. Anything else throws, naming the value.
  */
 export function caseFiles(one, { skills, tools, turns, seconds, workspaceUrl }) {
   expectMatch("the case id", one.id, CASE_NAME)
@@ -129,11 +174,18 @@ export function caseFiles(one, { skills, tools, turns, seconds, workspaceUrl }) 
       [
         FRONT_MATTER_MARK,
         "type: tool_used",
-        "tool: Skill",
+        `tool: ${TOOL.skill}`,
         `input_match: '"skill"\\s*:\\s*"(?:[\\w-]+:)?${skill}"'`,
         FRONT_MATTER_MARK,
         "",
       ].join("\n"),
+    )
+  }
+  const taken = new Set(skills.map(loadGrader))
+  for (const grader of judgedOf(one, taken)) {
+    files.set(
+      `${GRADERS_DIR}/${grader.name}.md`,
+      [FRONT_MATTER_MARK, JUDGED_TYPE_LINE, FRONT_MATTER_MARK, "", grader.criteria.trim(), ""].join("\n"),
     )
   }
   return files

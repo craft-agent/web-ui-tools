@@ -69,6 +69,35 @@ describe("caseFiles", () => {
     expect(files.get("prompt.md")).toEndWith("---\n\nこのページを確認して\n")
   })
 
+  test("writes each judged grader as a file of type llm whose body is the criteria", () => {
+    const judged = [{ name: "polite-2", criteria: "\n  The answer is polite.\n" }]
+    const files = caseFiles({ ...ONE, judged }, OPTIONS)
+    expect([...files.keys()].slice(-1)).toEqual(["graders/polite-2.md"])
+    expect(files.get("graders/polite-2.md")).toBe("---\ntype: llm\n---\n\nThe answer is polite.\n")
+  })
+
+  test("gives the same files without judged graders as with an empty list", () => {
+    expect(caseFiles({ ...ONE, judged: [] }, OPTIONS)).toEqual(caseFiles(ONE, OPTIONS))
+    expect(caseFiles(ONE, OPTIONS).size).toBe(5)
+  })
+
+  test("throws for each invalid judged grader", () => {
+    const ok = { name: "good", criteria: "Fine." }
+    const bad = [
+      [[{ ...ok, name: "Bad" }], "Bad"],
+      [[{ ...ok, name: "-x" }], "-x"],
+      [[{ ...ok, name: 5 }], "5"],
+      [[{ ...ok, name: "loads-alpha" }], "loads-alpha"],
+      [[ok, { ...ok }], "good"],
+      [[{ ...ok, criteria: "  " }], "good"],
+      [[{ ...ok, criteria: 5 }], "good"],
+      [[{ ...ok, criteria: "--- x" }], "---"],
+    ]
+    for (const [judged, text] of bad) {
+      expect(() => caseFiles({ ...ONE, judged }, OPTIONS)).toThrow(text)
+    }
+  })
+
   test("throws for each invalid value", () => {
     const bad = [
       [{ ...ONE, id: "-x" }, OPTIONS, "-x"],

@@ -247,6 +247,7 @@ pnpm run measure:overflow         # the overflow check against what scrolling sh
 pnpm run measure:image            # the image tool against an independent reader
 pnpm run measure:repeat           # whether a check and its screenshots repeat
 pnpm run measure:skill-load       # whether each skill loads for the requests it is for; runs sessions of a model
+pnpm run measure:skill-follow     # whether a loaded skill is followed and reported; runs sessions of a model
 ```
 
 `measure:fetch` is the one script of the measurements that reaches the
@@ -403,6 +404,41 @@ each skill's sessions, so a run that is stopped keeps the skills that ended.
 A skill none of whose sessions ran ends the batch, since sessions that all
 fail the same way are not worth what they cost. An interrupt may leave a
 directory of the command behind, in the system's temporary directory.
+
+`pnpm run measure:skill-follow` asks what `measure:skill-load` does not: of a
+skill that is loaded, whether the session follows it and reports what it
+found. It runs the same command and has the same limits, and its tasks are
+the fixture `scripts/fixtures/measure/skill-follow/`. A task is a project, made
+of the directory `base` and, for most tasks, one more with something planted in
+it (or nothing, for a task that asks about a project that is right); a
+request that names no tool; graders read from the session's record, the calls
+it made; and graders read from its final message twice, by a pattern and by
+the command's judge model, which `--judge-model` names (`haiku` unless it is
+given). A message grader holds when both readings say so, and a session whose
+two readings differ is listed in the report for a person to read. Each task
+runs in two arms: the package as it is published, and a copy of it without its
+skills, which keeps the tools, so that what the skills add is the difference
+between the two. A task without an engine runs on copies whose state
+directory is empty, so that every check comes back as not run; its group runs
+after the others, and its progress line says `no engine`.
+
+The report first says what the tools give on each task's project, read
+outside any session, so that a reader sees that what is planted is there.
+`--plants` prints that section alone, runs no session of a model and needs no
+`--yes`. The sessions of the arm with the skills are also counted by whether
+the task's skill was loaded in them, since a skill that was not loaded can
+not have been followed. After a session that was asked to change a page, the
+script serves the page the session left and checks it at a phone's width in
+the light scheme, with the same tool: the count `left no overflow` is how many
+of those pages the check found clean, and a page it could not check is counted
+as not run, never as clean.
+
+`--task` keeps the tasks whose id holds the text and `--arm` runs one arm;
+`--runs` (default 5), `--turns` (default 20) and `--jobs` say how many runs,
+turns and sessions at once; `--model`, `--max-cost`, `--claude`, `--out` and
+`--keep <dir>` are as for `measure:skill-load`, and the traces are kept as
+`<arm>-<task>-<run>.jsonl`. It runs no session of a model without `--yes`, and
+says how many it would run: with ten tasks, two arms and five runs, a hundred.
 
 A new measurement keeps to the same parts:
 
