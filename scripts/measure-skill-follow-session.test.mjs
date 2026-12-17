@@ -159,6 +159,16 @@ describe("followSessionOf", () => {
     expect(none.said).toBeUndefined()
   })
 
+  test("keeps the votes of a judge in the reading, and leaves the key out when there are none", () => {
+    const votes = { "judge-names-fault": [true, false, true] }
+    const run = runWith([], { "judge-names-fault": true }, { votes })
+    const { message } = followSessionOf(run, traceWith([]), task, options)
+    expect(message["names-fault"]).toEqual({ pattern: true, judge: true, votes: [true, false, true] })
+    expect("votes" in message["no-approval"]).toBe(false)
+    const plain = followSessionOf(runWith([]), traceWith([]), task, options).message
+    expect("votes" in plain["names-fault"]).toBe(false)
+  })
+
   test("gives a judge that gave no verdict as nothing", () => {
     const session = followSessionOf(runWith([], { "judge-names-fault": "yes" }), traceWith([]), task, options)
     expect(session.message["names-fault"].judge).toBeUndefined()

@@ -132,9 +132,22 @@ describe("runsOf", () => {
         judgeCost: 0.02,
         seconds: 5,
         graders: { "loads-a": true, "loads-b": false },
+        votes: {},
         trace: run.tracePath,
       },
     ])
+  })
+  test("gives the votes of the graders that have them as an array, by grader name", () => {
+    const judged = {
+      graders: [
+        { name: "judge-a", passed: true, judgeVotes: [true, false, true] },
+        { name: "judge-b", passed: false, judgeVotes: "none" },
+        { name: "loads-a", passed: true },
+      ],
+    }
+    const [entry] = runsOf({ cases: [{ name: "c", arms: { with: [judged] } }] })
+    expect(entry.votes).toEqual({ "judge-a": [true, false, true] })
+    expect(entry.graders).toEqual({ "judge-a": true, "judge-b": false, "loads-a": true })
   })
   test("indexes the runs of a case", () => {
     const runs = runsOf({ cases: [{ name: "c", arms: { with: [run, run] } }] })

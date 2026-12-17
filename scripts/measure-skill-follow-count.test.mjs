@@ -171,6 +171,27 @@ describe("countFollow", () => {
     ])
   })
 
+  test("gives the judge's votes in an entry of differ when the reading has them", () => {
+    const voted = [
+      ran("page-overflow", "full", 0, {
+        message: { "names-fault": { pattern: true, judge: false, votes: [false, true, false] } },
+      }),
+      ran("page-overflow", "full", 1, { message: { "names-fault": said(false, true) } }),
+    ]
+    expect(countFollow([overflow], voted).differ).toEqual([
+      {
+        task: "page-overflow",
+        arm: "full",
+        index: 0,
+        grader: "names-fault",
+        pattern: true,
+        judge: false,
+        votes: [false, true, false],
+      },
+      { task: "page-overflow", arm: "full", index: 1, grader: "names-fault", pattern: false, judge: true },
+    ])
+  })
+
   test("counts the message graders the judge gave no verdict on, over the sessions that ran", () => {
     expect(counts.unjudged).toBe(1)
   })

@@ -114,10 +114,14 @@ function skillSection(entry) {
 /** What a reading gave, as a phrase. */
 const readingText = (name, held) => (held ? `the ${name} held` : `the ${name} did not hold`)
 
-/** The line of a session whose two readings differ. */
+/** The text that says how many of the judge's votes were to hold, or nothing when the reading has no votes. */
+const votesText = (votes) =>
+  votes === undefined ? "" : ` (${votes.filter((vote) => vote === true).length} of its ${votes.length} votes to hold)`
+
+/** The line of a session whose two readings differ, ending with the judge's votes when it has them. */
 function differLine(one) {
   const where = `\`${one.task}\`, ${one.arm}, run ${one.index + 1}, \`${one.grader}\``
-  return `- ${where}: ${readingText("pattern", one.pattern)}, ${readingText("judge", one.judge)}`
+  return `- ${where}: ${readingText("pattern", one.pattern)}, ${readingText("judge", one.judge)}${votesText(one.votes)}`
 }
 
 /** The line that says how many message graders the judge gave no verdict on, or nothing when it gave one on all. */

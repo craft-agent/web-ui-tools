@@ -50,7 +50,8 @@ const verdictOf = (value) => (typeof value === "boolean" ? value : undefined)
  * the counts list it as not run. A session that ran also has `skill` (whether the task's skill was loaded); `record`, what each record
  * grader of the task gave over the calls that did not fail, with a tool of the plugin under its bare id; `message`,
  * for each message grader whether its `pattern` holds over the final message and what the command's `judge` gave
- * (`true`, `false`, or nothing when it gave no verdict); and `said` and `judgeCost`.
+ * (`true`, `false`, or nothing when it gave no verdict), and the judge's `votes` (one boolean for each vote, from
+ * `run.votes`), a key a reading leaves out when the run has none; and `said` and `judgeCost`.
  */
 export function followSessionOf(run, trace, task, { plugin, skills, arm }) {
   const { request, ...session } = sessionOf(run, trace, { plugin, skills })
@@ -63,10 +64,17 @@ export function followSessionOf(run, trace, task, { plugin, skills, arm }) {
     skill: own.loaded.includes(task.skill),
     record: Object.fromEntries(task.record.map((grader) => [grader.id, recordHeld(grader, calls)])),
     message: Object.fromEntries(
-      task.message.map((grader) => [
-        grader.id,
-        { pattern: patternHeld(grader, said), judge: verdictOf(run.graders[judgeGrader(grader.id)]) },
-      ]),
+      task.message.map((grader) => {
+        const votes = run.votes?.[judgeGrader(grader.id)]
+        return [
+          grader.id,
+          {
+            pattern: patternHeld(grader, said),
+            judge: verdictOf(run.graders[judgeGrader(grader.id)]),
+            ...(votes === undefined ? {} : { votes }),
+          },
+        ]
+      }),
     ),
     said: trace.said,
     judgeCost: run.judgeCost,

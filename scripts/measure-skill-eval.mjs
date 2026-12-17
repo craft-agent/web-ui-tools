@@ -98,7 +98,18 @@ export function runEval(command, args, { env = process.env, resultFile, onLine }
   })
 }
 
-/** The runs of a result: one object for each run of each case, in the result's order. */
+/** The votes of a run's judged graders: the `judgeVotes` of each grader that has them as an array, by grader name. */
+const votesOf = (run) =>
+  Object.fromEntries(
+    (run.graders ?? [])
+      .filter((grader) => Array.isArray(grader.judgeVotes))
+      .map((grader) => [grader.name, grader.judgeVotes]),
+  )
+
+/**
+ * The runs of a result: one object for each run of each case, in the result's order. A run's `votes` maps the name of
+ * each judged grader to its `judgeVotes`, one boolean for each vote; graders without them are left out.
+ */
 export function runsOf(result) {
   return (result?.cases ?? []).flatMap((entry) =>
     Object.values(entry.arms ?? {})
@@ -112,6 +123,7 @@ export function runsOf(result) {
         judgeCost: run.judgeCostUsd,
         seconds: run.durationSeconds,
         graders: Object.fromEntries((run.graders ?? []).map((grader) => [grader.name, grader.passed])),
+        votes: votesOf(run),
         trace: run.tracePath,
       })),
   )

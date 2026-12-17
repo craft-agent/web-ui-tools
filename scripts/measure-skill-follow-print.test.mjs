@@ -145,6 +145,16 @@ describe("followText", () => {
     expect(followText(dataOf())).toContain(DIFFER)
   })
 
+  test("ends the line of a reading that has votes with how many of them were to hold", () => {
+    const votes = [true, false, true]
+    const differ = [{ task: "page-focus", arm: "tools", index: 0, grader: "no-approval", pattern: false, judge: true }]
+    const text = followText(dataOf({ differ: [{ ...differ[0], votes }] }))
+    expect(text).toContain(
+      "- `page-focus`, tools, run 1, `no-approval`: the pattern did not hold, the judge held (2 of its 3 votes to hold)",
+    )
+    expect(followText(dataOf({ differ }))).toContain("the judge held\n")
+  })
+
   test("says None. when no reading differs, and says nothing of the judge when it gave a verdict on all", () => {
     const text = followText(dataOf({ differ: [] }))
     expect(text).toContain("A person reads each of them.\n\nNone.\n\n## How the sessions ended")

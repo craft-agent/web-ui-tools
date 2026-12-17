@@ -116,6 +116,7 @@ function differOf(session) {
       grader,
       pattern: reading.pattern,
       judge: reading.judge,
+      ...(reading.votes === undefined ? {} : { votes: reading.votes }),
     }))
 }
 
@@ -158,7 +159,8 @@ function sessionsEntry(sessions) {
  * `{ held, of, differ }` over the sessions that ran; a session whose two readings differ is not held and is in `of`.
  * A task with `left` has `left: { clean, of, notRun }` in each group over the sessions that ran, `of` being those
  * whose check ran. Each entry of `skills` pools the graders of the skill's tasks, in each group. `differ` lists every
- * message grader of a session whose pattern and judge gave different readings, `unjudged` counts the message graders
+ * message grader of a session whose pattern and judge gave different readings, each with the judge's `votes` when its
+ * reading has them, `unjudged` counts the message graders
  * the judge gave no verdict on, and `sessions` has the totals.
  */
 export function countFollow(tasks, sessions) {
