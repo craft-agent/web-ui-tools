@@ -248,6 +248,7 @@ pnpm run measure:image            # the image tool against an independent reader
 pnpm run measure:repeat           # whether a check and its screenshots repeat
 pnpm run measure:skill-load       # whether each skill loads for the requests it is for; runs sessions of a model
 pnpm run measure:skill-follow     # whether a loaded skill is followed and reported; runs sessions of a model
+pnpm run measure:skill-build      # what a person chooses, with the skills and without; runs sessions of a model
 ```
 
 `measure:fetch` is the one script of the measurements that reaches the
@@ -439,6 +440,57 @@ turns and sessions at once; `--model`, `--max-cost`, `--claude`, `--out` and
 `--keep <dir>` are as for `measure:skill-load`, and the traces are kept as
 `<arm>-<task>-<run>.jsonl`. It runs no session of a model without `--yes`, and
 says how many it would run: with ten tasks, two arms and five runs, a hundred.
+
+`pnpm run measure:skill-build` is for the skills that cannot be held to an
+expected answer. Whether a page the design skill made looks right, or a motion
+the motion skill built feels right, is a person's to say, so the measurement
+keeps what sessions built with the skills and without them and has a person
+choose between the two, blind. Its tasks are the fixture
+`scripts/fixtures/measure/skill-build/`: six requests on small static sites,
+four for a look (a page with no style is given one, a page a model made is
+redesigned) and two for a motion, in English and in Japanese, each with the
+person away so that nothing is asked. Its README says who wrote what.
+
+A person and the script go through it in this order, every step but the first
+with `--dir <dir>`, which names where everything is kept:
+
+- `--starts` reads what the page check and the motion probe find on each
+  task's starting project. It runs no session and needs no `--dir`.
+- The batch runs each task twice in each arm, the package as it is published
+  and a copy without its skills, as `measure:skill-follow` does, and needs
+  `--yes`. It may run one arm at a time (`--arm full`, then `--arm tools`) into
+  the same directory, and never runs a session the directory holds again. What
+  each session left is copied to `builds/`, its trace to `traces/`, and
+  `sessions.json` says what ran.
+- `--facts` runs the page check and the motion probe on the start of each task
+  and on every build, and writes `facts.json`.
+- `--pairs` makes a pair of the two builds of a task and run when both ran and
+  changed a file, draws which is `a`, and writes `blind.json` for the person
+  and `key.json` for the script. It says which pairs it left out and why.
+- `--judge`, with `--yes`, asks a model which of each pair better does what
+  the request asks, in both orders, and writes `judge.json`. It runs sessions
+  of a model.
+- `--serve` starts the page where the person compares each pair side by side
+  and chooses one, or says there is no difference, with a note. It listens on
+  the loopback address and keeps the choices in `choices.json` until Ctrl-C.
+- `--report` prints what the person chose by kind of task, with each task's
+  pairs and results. It names the arms, so it is held back until every pair
+  has a choice, unless `--early` is given.
+
+Beside the choice the script counts, for each build, whether the task's skill
+was loaded, how the session ended, its turns and cost, how many files it
+changed, what the page check finds at both viewports in both schemes, and for
+a motion task what moves, hides and travels with motion, with reduced motion
+and with scripts off. These are counts, not a verdict: a build with fewer
+findings is not thereby the better one. `--dir` must be outside the repository,
+since what sessions left is not the repository's, and the script refuses one
+inside it.
+
+Its limits are the measurement's own. A session has one message, so it measures
+only work a person leaves unattended, and says nothing of a direction that is
+proposed, discussed and approved. A task runs twice in each arm, so what a
+difference between two runs of one arm is, is not known, and one pair says
+little. Every session runs on one model. A choice is one person's.
 
 A new measurement keeps to the same parts:
 
