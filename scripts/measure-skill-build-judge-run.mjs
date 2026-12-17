@@ -27,8 +27,11 @@ import { NO_TRACE } from "./measure-skill-load-session.mjs"
 import { agreementText, progress, ranLine, requireBuild, requireEngine, traceOf, usage } from "./measure-skill-run.mjs"
 import { removeKept } from "./measure-skill-trace.mjs"
 
-/** How many turns a judge's session may take: it reads pictures or files and answers. */
-const JUDGE_TURNS = 15
+/**
+ * How many turns a judge's session may take: it reads pictures or files and answers. A case holds up to eighteen
+ * pictures, and a trial judge took fifteen turns over fifteen of them.
+ */
+const JUDGE_TURNS = 30
 /** How long a judge's session may take, in seconds. */
 const JUDGE_SECONDS = 600
 /** The tools a judge is given: it reads what a case holds and nothing else, and no tool of the package. */
