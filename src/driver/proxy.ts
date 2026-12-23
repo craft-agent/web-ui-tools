@@ -20,6 +20,8 @@ export type FilterProxy = {
   readonly port: number
   /** What was refused since the last call, summed by host and port in order of first refusal; the sums start again. */
   takeRefused(): Refused[]
+  /** What `takeRefused` would give now, as copies; the sums go on. */
+  refusedSoFar(): Refused[]
   /** Stops listening and destroys every connection that is open. */
   close(): Promise<void>
 }
@@ -166,6 +168,13 @@ export function startFilterProxy(rule: HostRule, options: ProxyOptions = {}): Pr
     else beyondBound += 1
   }
 
+  /** The refusals summed since the sums last started, as copies. */
+  function refusedSums(): Refused[] {
+    const sums = [...refused.values()].map((entry) => ({ ...entry }))
+    if (beyondBound > 0) sums.push({ ...MORE_REFUSED, count: beyondBound })
+    return sums
+  }
+
   /** A socket to the host, or `undefined` when no address of it connects. */
   async function connectTo(host: string, port: number): Promise<Socket | undefined> {
     let addresses: string[]
@@ -290,12 +299,12 @@ export function startFilterProxy(rule: HostRule, options: ProxyOptions = {}): Pr
       resolve({
         port: (server.address() as AddressInfo).port,
         takeRefused() {
-          const sums = [...refused.values()]
-          if (beyondBound > 0) sums.push({ ...MORE_REFUSED, count: beyondBound })
+          const sums = refusedSums()
           refused.clear()
           beyondBound = 0
           return sums
         },
+        refusedSoFar: refusedSums,
         close() {
           closing ??= new Promise((done) => {
             server.close(() => done())

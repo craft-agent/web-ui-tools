@@ -96,6 +96,8 @@ export type FakeOptions = {
   scripts?: Record<string, PageScript>
   /** What each `takeRefused` returns, one entry per call; none left means nothing was refused. */
   refusals?: Refused[][]
+  /** What `refusedSoFar` gives: what had been refused when a navigation started; nothing when left out. */
+  refusedSoFar?: Refused[]
   launchError?: Error
   version?: string
 }
@@ -228,7 +230,7 @@ function fakeContext(options: ContextOptions, scripts: Record<string, PageScript
 }
 
 /** A proxy on a fixed port; `takeRefused` gives the queued refusals one call at a time. */
-export function fakeProxy(log: string[], refusals: Refused[][] = []): FakeProxy {
+export function fakeProxy(log: string[], refusals: Refused[][] = [], soFar: Refused[] = []): FakeProxy {
   const queue = [...refusals]
   const proxy: FakeProxy = {
     port: 4_321,
@@ -237,6 +239,7 @@ export function fakeProxy(log: string[], refusals: Refused[][] = []): FakeProxy 
       log.push("refused taken")
       return queue.shift() ?? []
     },
+    refusedSoFar: () => soFar.map((entry) => ({ ...entry })),
     async close() {
       proxy.closed = true
       log.push("proxy closed")
@@ -246,7 +249,8 @@ export function fakeProxy(log: string[], refusals: Refused[][] = []): FakeProxy 
 }
 
 /** A library whose browser starts at once and whose pages do what their URL's script says. */
-export function fakeLibrary({ scripts = {}, refusals, launchError, version = "Fake/1.0" }: FakeOptions = {}): Fakes {
+export function fakeLibrary(options: FakeOptions = {}): Fakes {
+  const { scripts = {}, refusals, refusedSoFar, launchError, version = "Fake/1.0" } = options
   const log: string[] = []
   const launches: LaunchOptions[] = []
   const browser: FakeBrowser = {
@@ -272,7 +276,7 @@ export function fakeLibrary({ scripts = {}, refusals, launchError, version = "Fa
       },
     },
   }
-  return { library, browser, proxy: fakeProxy(log, refusals), launches, log }
+  return { library, browser, proxy: fakeProxy(log, refusals, refusedSoFar), launches, log }
 }
 
 /** The dependencies of a run that use the fakes; the clock stands still unless given. */

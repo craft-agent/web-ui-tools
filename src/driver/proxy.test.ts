@@ -138,6 +138,16 @@ describe("a plain request the rule does not hold", () => {
     expect(proxy.takeRefused()).toEqual([{ host: "outside.test", port: 80, count: 1 }])
   })
 
+  test("is given so far as copies, which neither later refusals nor the taking change", async () => {
+    const proxy = await startProxy()
+    await rawGet(proxy.port, "http://outside.test/")
+    const soFar = proxy.refusedSoFar()
+    await rawGet(proxy.port, "http://outside.test/")
+    expect(soFar).toEqual([{ host: "outside.test", port: 80, count: 1 }])
+    expect(proxy.takeRefused()).toEqual([{ host: "outside.test", port: 80, count: 2 }])
+    expect(proxy.refusedSoFar()).toEqual([])
+  })
+
   test("keeps a bounded number of hosts and sums the rest", async () => {
     const proxy = await startProxy()
     const hosts = Array.from({ length: 1_040 }, (_, i) => `h${i}.test`)
