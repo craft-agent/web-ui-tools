@@ -1,8 +1,10 @@
+import { sameAddress } from "../core/page/address"
 import { endpointOf, type Endpoint } from "../core/page/endpoint"
 import { ruleHolds, type HostRule } from "../core/page/hosts"
 import { replyText, type DriverLoadReply } from "../core/page/protocol"
 import { attempt, errorLine } from "./failure"
 import type { BrowserContext, Page, PageRequest } from "./library"
+import type { Refused } from "./proxy"
 
 /** The kind a WebSocket is remembered under, since the page's events give no resource type for one. */
 const WEBSOCKET_KIND = "websocket"
@@ -12,6 +14,44 @@ const UNKNOWN_FAILURE = "failed"
 const ABORTED_FAILURE = "net::ERR_ABORTED"
 /** The only console message type the reply keeps. */
 const CONSOLE_ERROR = "error"
+
+/** A navigation of the main frame to another document. */
+export type Navigation = {
+  /** The address of its first request, before any redirect; of a document that came with no request, the address it has. */
+  url: string
+  /** Whether that is the address the page was at when the navigation started: the page loads its address again. */
+  again: boolean
+  /** How many entries of each kind the watch held when the navigation started, and the hosts refused by then. */
+  held: {
+    console: number
+    pageErrors: number
+    httpFailures: number
+    failedRequests: number
+    /** In the proxy's order, each with the kinds of request seen until then. */
+    blocked: (Refused & { kinds: string[] })[]
+  }
+}
+
+/** What the watch keeps of a listed navigation, to tell how far it has come. */
+type Course = {
+  navigation: Navigation
+  /** Its first request, or the one its latest redirect made; none for a document that came with no request. */
+  lastRequest: PageRequest | undefined
+  /** Whether that request has been answered, so a change of the page's address may be its document's arrival. */
+  answered: boolean
+  /** Whether its document has arrived, or the error page, so that an abort of the request takes nothing back. */
+  arrived: boolean
+  /** Whether that request has ended, so a `load` may be of the document it brought, or of the error page. */
+  ended: boolean
+  /** Whether its document has loaded, or that of a later one has, which took its place so that it never will. */
+  loaded: boolean
+}
+
+/** Whether two addresses are one without regard to their fragments. */
+function sameBeforeFragment(one: string, other: string): boolean {
+  const cut = (address: string) => address.replace(/#.*/s, "")
+  return sameAddress(cut(one), cut(other))
+}
 
 /** What a page showed while it loaded, kept as the reply will carry it, before the entries are bounded. */
 export type Watch = {
@@ -26,6 +66,15 @@ export type Watch = {
    * the page took that navigation back.
    */
   outsideNavigation: string | undefined
+  /**
+   * The navigations of the main frame to another document, in the order they started, without those the page took
+   * back: aborted before their document arrived, since a later abort only cuts its body. A document that came with no
+   * request is listed before those whose request has not ended, since they are still on their way and the last of them
+   * stays under way.
+   */
+  navigations: Navigation[]
+  /** The one of them that is under way: the last, until the document it goes to has loaded. */
+  underWay: Navigation | undefined
   /** The kinds of request that were made to a host and port outside the rule, sorted and without repeats. */
   kindsOf(host: string, port: number): string[]
 }
@@ -34,8 +83,18 @@ function keyOf({ host, port }: Endpoint): string {
   return `${port} ${host}`
 }
 
+/** The refused hosts, each with the kinds of request the watch has seen for it so far. */
+export function withKinds(watch: Pick<Watch, "kindsOf">, refused: readonly Refused[]): Navigation["held"]["blocked"] {
+  return refused.map((entry) => ({ ...entry, kinds: watch.kindsOf(entry.host, entry.port) }))
+}
+
 /** Starts listening to the page and its context; call it before the page is navigated. */
-export function watchPage(page: Page, context: BrowserContext, rule: HostRule): Watch {
+export function watchPage(
+  page: Page,
+  context: BrowserContext,
+  rule: HostRule,
+  refusedSoFar: () => readonly Refused[],
+): Watch {
   const outside = new Map<string, Set<string>>()
   const watch: Watch = {
     console: [],
@@ -44,6 +103,8 @@ export function watchPage(page: Page, context: BrowserContext, rule: HostRule): 
     failedRequests: [],
     dismissed: { dialogs: 0, downloads: 0, popups: 0 },
     outsideNavigation: undefined,
+    navigations: [],
+    underWay: undefined,
     kindsOf: (host, port) => [...(outside.get(keyOf({ host, port })) ?? [])].sort(),
   }
 
@@ -78,6 +139,46 @@ export function watchPage(page: Page, context: BrowserContext, rule: HostRule): 
     }
     return true
   }
+  /** The listed navigations with how far each has come, in the order of `watch.navigations`. */
+  const courses: Course[] = []
+  /** Gives the watch the list and the one under way; call it after the list or a `loaded` changed. */
+  const publish = () => {
+    watch.navigations = courses.map(({ navigation }) => navigation)
+    const last = courses.at(-1)
+    watch.underWay = last?.loaded === false ? last.navigation : undefined
+  }
+  const courseOf = (request: PageRequest) => courses.find(({ lastRequest }) => lastRequest === request)
+  /** How many entries of each kind the watch holds now, and the hosts refused until now. */
+  const heldNow = (): Navigation["held"] => ({
+    console: watch.console.length,
+    pageErrors: watch.pageErrors.length,
+    httpFailures: watch.httpFailures.length,
+    failedRequests: watch.failedRequests.length,
+    blocked: withKinds(watch, refusedSoFar()),
+  })
+  /** Takes a request of a navigation of the main frame: a redirect of a listed one, or the start of another. */
+  const goesOn = (request: PageRequest) => {
+    const from = request.redirectedFrom()
+    const redirected = from === null ? undefined : courseOf(from)
+    if (redirected !== undefined) {
+      redirected.lastRequest = request
+      redirected.answered = false
+      redirected.ended = false
+      return
+    }
+    const navigation = { url: request.url(), again: sameBeforeFragment(page.url(), request.url()), held: heldNow() }
+    courses.push({ navigation, lastRequest: request, answered: false, arrived: false, ended: false, loaded: false })
+    publish()
+  }
+  /** Lists a document that came with no request, before the navigations still on their way, which it does not end. */
+  const listUnrequested = (): Course => {
+    let at = courses.length
+    while (courses[at - 1]?.ended === false) at -= 1
+    const navigation = { url: page.url(), again: false, held: heldNow() }
+    const course = { navigation, lastRequest: undefined, answered: false, arrived: true, ended: true, loaded: false }
+    courses.splice(at, 0, course)
+    return course
+  }
 
   page.on("console", (message) => {
     if (message.type() !== CONSOLE_ERROR) return
@@ -92,9 +193,42 @@ export function watchPage(page: Page, context: BrowserContext, rule: HostRule): 
   })
   page.on("request", (request) => {
     note(request)
+    if (isMainNavigation(request)) goesOn(request)
+  })
+  page.on("requestfinished", (request) => {
+    const course = courseOf(request)
+    if (course !== undefined) course.ended = true
+  })
+  page.on("load", () => {
+    const brought = [...courses].reverse().find(({ ended, loaded }) => ended && !loaded) ?? listUnrequested()
+    // The documents of the navigations before it are gone, since a later one took their place.
+    for (const course of courses.slice(0, courses.indexOf(brought) + 1)) course.loaded = true
+    publish()
+  })
+  page.on("framenavigated", (frame) => {
+    if (frame !== page.mainFrame()) return
+    // The address tells which answered one arrived; the old document may have changed its own, which is no arrival.
+    const course = [...courses]
+      .reverse()
+      .find(
+        ({ answered, arrived, lastRequest }) =>
+          answered && !arrived && lastRequest !== undefined && sameBeforeFragment(page.url(), lastRequest.url()),
+      )
+    if (course !== undefined) course.arrived = true
   })
   page.on("requestfailed", (request) => {
     const error = request.failure()?.errorText ?? UNKNOWN_FAILURE
+    const course = courseOf(request)
+    if (course !== undefined) {
+      if (error === ABORTED_FAILURE && !course.arrived) {
+        courses.splice(courses.indexOf(course), 1)
+        publish()
+      } else {
+        // The document is there with its body cut, or the browser's error page takes its place.
+        course.arrived = true
+        course.ended = true
+      }
+    }
     if (note(request, error === ABORTED_FAILURE)) return
     if (error === ABORTED_FAILURE) return
     watch.failedRequests.push({
@@ -105,6 +239,8 @@ export function watchPage(page: Page, context: BrowserContext, rule: HostRule): 
   })
   page.on("response", (response) => {
     const request = response.request()
+    const course = courseOf(request)
+    if (course !== undefined) course.answered = true
     // The status of the page's own document is the load's status.
     if (response.status() < 400 || isMainNavigation(request)) return
     watch.httpFailures.push({

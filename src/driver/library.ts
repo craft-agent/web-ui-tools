@@ -60,6 +60,12 @@ export type PageEvents = {
   pageerror: Error
   request: PageRequest
   requestfailed: PageRequest
+  /** A request whose response has arrived in full. */
+  requestfinished: PageRequest
+  /** The main frame's document has loaded; the page itself is passed, and nothing of it is used. */
+  load: object
+  /** A frame went to another address: another document arrived in it, or its document changed its own address. */
+  framenavigated: Frame
   response: PageResponse
   websocket: PageWebSocket
   dialog: Dialog

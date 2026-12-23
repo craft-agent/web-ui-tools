@@ -235,7 +235,7 @@ export async function runLoad(env: LoadEnv, load: DriverLoad): Promise<DriverLoa
   let refused: Refused[]
   try {
     const page = await context.newPage()
-    watch = watchPage(page, context, env.rule)
+    watch = watchPage(page, context, env.rule, () => env.proxy.refusedSoFar())
     progress = await drive(env, load, page, watch)
   } finally {
     await attempt(() => context.close())
