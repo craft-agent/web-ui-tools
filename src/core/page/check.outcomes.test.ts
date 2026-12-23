@@ -1,6 +1,16 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { removeTempDirs } from "../engine/engine.testing"
-import { DESKTOP, HOME_URL, PHONE, checkArgs, checked, loadReplies, loadReply, pointsOf } from "./check.testing"
+import {
+  DESKTOP,
+  HOME_URL,
+  PHONE,
+  checkArgs,
+  checkStepResults,
+  checked,
+  loadReplies,
+  loadReply,
+  pointsOf,
+} from "./check.testing"
 import { MAX_EXCERPT } from "./limits"
 import { PAGE_CHECKS } from "./schemas"
 
@@ -49,25 +59,42 @@ describe("a load that did not get ready", () => {
   })
 })
 
-describe("a redirect the rule stopped", () => {
-  const redirected = {
+describe("a page that went outside the rule", () => {
+  const DETAIL = "The page went to example.com, which is outside the allowed hosts."
+  const left = {
     outcome: "redirect_blocked" as const,
-    detail: "The page redirected to example.com",
+    detail: DETAIL,
     status: null,
     final_url: null,
-    console: [{ type: "error", text: "left unread", url: null }],
+    console: [{ type: "error", text: "said before it left", url: null }],
     blocked: [BLOCKED],
   }
 
-  test("is a not_run, runs no check and reports no finding, but lists what was blocked", async () => {
-    const result = await checked([loadReply(1, redirected)])
-    expect(result.not_run).toEqual([
-      { reason: "redirect_blocked", ...LOAD, detail: "The page redirected to example.com" },
+  test("is a whole-load not_run that says where it went, and still reports its errors and its requests", async () => {
+    const result = await checked([loadReply(1, left)])
+    expect(result.not_run).toEqual([{ reason: "redirect_blocked", ...LOAD, detail: DETAIL }])
+    expect(result.checks).toEqual(["errors", "requests"])
+    expect(result.findings).toEqual([
+      { check: "errors", rule: "console_error", severity: "fail", ...LOAD, excerpt: "said before it left" },
     ])
-    expect(result.checks).toEqual([])
-    expect(result.findings).toEqual([])
-    expect(result.counts).toEqual({})
+    expect(result.counts).toEqual({ errors: { fail: 1, warn: 0 }, requests: { fail: 0, warn: 0 } })
     expect(result.blocked).toEqual([BLOCKED])
+  })
+
+  test("is no failed page: a subresource that failed before it left is a finding, and `page_failed` is not", async () => {
+    const reply = {
+      ...left,
+      status: 200,
+      final_url: HOME_URL,
+      http_failures: [{ url: `${HOME_URL}missing.png`, status: 404, kind: "image" }],
+    }
+    const result = await checked([loadReply(1, reply)])
+    expect(result.findings.map((finding) => finding.rule)).toEqual(["console_error", "subresource_status"])
+  })
+
+  test("reads no result of a step, even when the reply holds some", async () => {
+    const result = await checked([loadReply(1, { ...left, steps: checkStepResults() })])
+    expect(result.checks).toEqual(["errors", "requests"])
   })
 })
 

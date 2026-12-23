@@ -1242,9 +1242,10 @@ is not there under its rule.
   check that could neither pass nor fail some elements, with the `rule` and
   how many; `stop_limit` for a focus walk that ended at its limit of stops
   with stops left unvisited; and `frames_not_checked` for a load whose page
-  shows frames, with how many. A load that did not get ready still reports what it showed
-  until then, its errors and its requests; the checks that read the ready
-  page are the ones that did not run.
+  shows frames, with how many. A load that did not get ready, and one whose
+  page went outside the rule, still report what they showed until then, their
+  errors and their requests; the checks that read the ready page are the ones
+  that did not run.
 - `findings`: `check`, `rule`, `severity` (`fail` or `warn`), `page`,
   `viewport` and `color_scheme`, and where a finding has them a `selector`,
   an `excerpt` and a `count`. They come by page, viewport and color scheme,
