@@ -28,6 +28,12 @@ export type Emission = { [E in keyof PageEvents]: { event: E; payload: PageEvent
 export type PageScript = {
   /** Emitted in order before `goto` settles. */
   events?: Emission[]
+  /** Emitted in order when the page is first asked whether its network went quiet, as a loaded page does. */
+  afterLoad?: Emission[]
+  /** Emitted in order as an evaluation starts; `call` counts the page's evaluations from 0. */
+  evaluating?: (call: number) => Emission[]
+  /** Emitted in order as the page's context closes, which is what a page does after its last step. */
+  atClose?: Emission[]
   /** What `goto` resolves with; a response of status 200 for the URL when left out. */
   response?: PageResponse | null
   /** What `goto` rejects with, instead of a response. */
@@ -56,6 +62,8 @@ export type FakePage = Page & {
   selectors: { selector: string; timeout: number }[]
   idles: number[]
   screenshots: ScreenshotOptions[]
+  /** Emits what the page's script says it does as its context closes. */
+  closing(): void
 }
 
 export type FakeContext = BrowserContext & {
@@ -155,6 +163,7 @@ function fakePage(context: FakeContext, scripts: Record<string, PageScript>): Fa
     mainFrame: () => MAIN_FRAME,
     async waitForLoadState(_state, options) {
       page.idles.push(options.timeout)
+      if (page.idles.length === 1) script.afterLoad?.forEach(emit)
       if (script.idle === false) throw timeoutError()
     },
     async waitForSelector(selector, options) {
@@ -162,6 +171,7 @@ function fakePage(context: FakeContext, scripts: Record<string, PageScript>): Fa
       if (script.selector === false) throw timeoutError()
     },
     async evaluate(expression) {
+      script.evaluating?.(page.evaluated.length).forEach(emit)
       page.evaluated.push(expression)
       return script.evaluate?.(expression, page.evaluated.length - 1)
     },
@@ -177,6 +187,9 @@ function fakePage(context: FakeContext, scripts: Record<string, PageScript>): Fa
     },
     async close() {
       page.closed = true
+    },
+    closing() {
+      script.atClose?.forEach(emit)
     },
   }
   return page
@@ -198,6 +211,7 @@ function fakeContext(options: ContextOptions, scripts: Record<string, PageScript
       return page
     },
     async close() {
+      context.pages.forEach((page) => page.closing())
       context.closed = true
       log.push("context closed")
     },

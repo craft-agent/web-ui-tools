@@ -38,7 +38,10 @@ export type CheckOutcome =
 /** One check of `check`: a module and an entry in the list of checks. */
 export type PageCheckSpec = {
   name: PageCheck
-  /** Whether the check reads the ready page; one that does not still runs on a load that did not get ready. */
+  /**
+   * Whether the check reads the ready page; one that does not still runs on a load that did not get ready, and on one
+   * whose page went outside the allowed hosts.
+   */
   needsReadyPage: boolean
   /** The steps a check asks the loader to run in the ready page, in order. A check that reads only the reply omits this. */
   steps?(load: PlannedLoad): readonly DriverStep[]

@@ -4,6 +4,13 @@ import { ONE_PIXEL, OUTSIDE } from "./check-shared.mjs"
 
 /** A marker for the console line the call asks to ignore. */
 export const IGNORED = "ignored by the call"
+/** The console line a page that leaves prints first. */
+export const SAID_BEFORE_LEAVING = "said before leaving"
+/** Where the pages that leave go: an address of the host no rule of these checks holds. */
+const LEAVE_TO = `https://${OUTSIDE}/landed`
+/** What a page that leaves shows before it goes: an image with no text alternative, a missing image and an error. */
+const BEFORE_LEAVING = `<img id="leaving-bare" src="/ok.png"><img src="/missing.png" alt="missing">
+<script>console.error(${JSON.stringify(SAID_BEFORE_LEAVING)})</script>`
 /** A data URL longer than the budget that cannot decode as an image. */
 export const BROKEN_DATA = `data:image/png;base64,${"A".repeat(100)}`
 
@@ -172,6 +179,13 @@ ${SCROLL_FADE_SCRIPT}</script>`),
     ),
     "/scheme": html(`<style>${SCHEME_CSS}</style><p>Follows the color scheme</p>`),
     "/tall": html(`<div style="height:${TALL_HEIGHT}px;background:linear-gradient(#fff,#06c)">tall</div>`),
+    "/leave-meta": html(`<meta http-equiv="refresh" content="0; URL=${LEAVE_TO}">${BEFORE_LEAVING}`),
+    "/leave-script": html(
+      `${BEFORE_LEAVING}<script>addEventListener("load", () => { location.href = "${LEAVE_TO}" })</script>`,
+    ),
+    "/leave-back": html(
+      `${BEFORE_LEAVING}<script>addEventListener("load", () => { location.href = "${LEAVE_TO}"; window.stop() })</script>`,
+    ),
   }
   return http.createServer((request, response) => {
     const path = request.url

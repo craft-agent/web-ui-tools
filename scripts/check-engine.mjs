@@ -75,6 +75,11 @@ function serve(outside) {
       response.statusCode = 302
       response.setHeader("location", `http://${outside}/landed`)
       response.end()
+    } else if (request.url === "/leaves") {
+      response.setHeader("content-type", "text/html")
+      response.end(
+        `<!doctype html><title>leaves</title><meta http-equiv="refresh" content="0; URL=http://${outside}/landed"><p>leaves</p>`,
+      )
     } else if (request.url === "/ok.png" || request.url === "/lazy.png") {
       response.setHeader("content-type", "image/png")
       response.end(ONE_PIXEL)
@@ -155,13 +160,20 @@ try {
       ],
     },
     { id: "redirect", url: `${origin}/redirect`, viewport, colorScheme: "light" },
+    {
+      id: "leaves",
+      url: `${origin}/leaves`,
+      viewport,
+      colorScheme: "light",
+      steps: [{ kind: "evaluate", script: "() => document.title" }],
+    },
   ]
 
   let scratch
   await loadPages(context, { loads }, (pages) => {
     if (!pages.available) notRun(`the engine is ${pages.status}; run: ${pages.command}`)
     console.log(`browser ${pages.browserVersion}`)
-    const [main, redirect] = pages.loads
+    const [main, redirect, leaves] = pages.loads
     const blocked = (host, port) => main.blocked.find((entry) => entry.host === host && entry.port === port)
     const outside = blocked(OUTSIDE, outsidePort)
     const [facts, candidates, walk, shot] = main.steps
@@ -222,6 +234,14 @@ try {
       "a page that redirects outside the rule is not loaded",
       redirect.outcome === "redirect_blocked" && redirect.blocked.some((entry) => entry.host === OUTSIDE),
       JSON.stringify(redirect).slice(0, DETAIL_LIMIT),
+    )
+    check(
+      "a page that leaves for a host outside the rule once it has loaded is not loaded, and no step of it is answered",
+      leaves.outcome === "redirect_blocked" &&
+        leaves.status === 200 &&
+        leaves.steps.length === 0 &&
+        leaves.blocked.some((entry) => entry.host === OUTSIDE),
+      JSON.stringify(leaves).slice(0, DETAIL_LIMIT),
     )
   })
 

@@ -21,7 +21,10 @@ export type Watch = {
   httpFailures: DriverLoadReply["http_failures"]
   failedRequests: DriverLoadReply["failed_requests"]
   dismissed: DriverLoadReply["dismissed"]
-  /** The host of the last navigation of the main frame that went outside the rule, failed or still pending. */
+  /**
+   * The host of the last navigation of the main frame that went outside the rule, failed or still pending; none once
+   * the page took that navigation back.
+   */
   outsideNavigation: string | undefined
   /** The kinds of request that were made to a host and port outside the rule, sorted and without repeats. */
   kindsOf(host: string, port: number): string[]
@@ -56,11 +59,24 @@ export function watchPage(page: Page, context: BrowserContext, rule: HostRule): 
   }
   const isMainNavigation = (request: PageRequest) =>
     request.isNavigationRequest() && request.frame() === page.mainFrame()
-  /** Whether the request went outside the rule; a navigation of the main frame that did is kept for the load's outcome. */
-  const note = (request: PageRequest): boolean => {
+  /** The navigation `outsideNavigation` names, kept to tell when the page takes that one back. */
+  let leaving: PageRequest | undefined
+  /**
+   * Whether the request went outside the rule; a navigation of the main frame that did is kept for the load's outcome.
+   * One the page took back or replaced with another (`cancelled`) went nowhere: it is not kept, and it no longer
+   * counts when it is the one that was.
+   */
+  const note = (request: PageRequest, cancelled = false): boolean => {
     const target = remember(request.url(), request.resourceType())
-    if (target !== undefined && isMainNavigation(request)) watch.outsideNavigation = target.host
-    return target !== undefined
+    if (target === undefined || !isMainNavigation(request)) return target !== undefined
+    if (!cancelled) {
+      leaving = request
+      watch.outsideNavigation = target.host
+    } else if (request === leaving) {
+      leaving = undefined
+      watch.outsideNavigation = undefined
+    }
+    return true
   }
 
   page.on("console", (message) => {
@@ -78,8 +94,8 @@ export function watchPage(page: Page, context: BrowserContext, rule: HostRule): 
     note(request)
   })
   page.on("requestfailed", (request) => {
-    if (note(request)) return
     const error = request.failure()?.errorText ?? UNKNOWN_FAILURE
+    if (note(request, error === ABORTED_FAILURE)) return
     if (error === ABORTED_FAILURE) return
     watch.failedRequests.push({
       url: replyText(request.url()),

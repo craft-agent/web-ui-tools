@@ -6,13 +6,16 @@ import type { LoadChecked, PageCheckSpec } from "./checks/spec"
 import { DEFAULT_LIMIT, MAX_EXCERPT } from "./limits"
 import { loadPages, type EngineUnavailable, type LoadedPages, type PageLoad, type PagesRequest } from "./load"
 import { pageLoadsOf, planLoads, type LoadPlan, type PlannedLoad } from "./plan"
-import type { DriverStep, DriverStepResult } from "./protocol"
+import type { DriverLoadReply, DriverStep, DriverStepResult } from "./protocol"
 import { buildReport, type LoadResult } from "./report"
 import { isEngineSource, type EngineSource } from "./sources"
 import { PAGE_CHECKS, type NotRun, type PageCheck, type PageReadInput, type PageReadOutput } from "./schemas"
 
 /** A check and the steps it asks for on one load. */
 type PlannedCheck = { spec: PageCheckSpec; steps: readonly DriverStep[] }
+
+/** The outcomes of a load that showed something before it stopped: what it printed and asked for is still reported. */
+const SHOWED_SOMETHING: ReadonlySet<DriverLoadReply["outcome"]> = new Set(["load_failed", "redirect_blocked"])
 
 type CheckPlan = { plan: LoadPlan; request: PagesRequest }
 
@@ -91,7 +94,7 @@ function checkLoad(input: Omit<LoadChecked, "steps">, planned: readonly PlannedC
   const checked: LoadResult["checked"][number][] = []
   const unfinished = new Map<PageCheck, NotRun[]>()
   for (const { spec, steps } of planned) {
-    if (outcome !== "loaded" && (outcome !== "load_failed" || spec.needsReadyPage)) continue
+    if (outcome !== "loaded" && (spec.needsReadyPage || !SHOWED_SOMETHING.has(outcome))) continue
     const result = spec.run({ ...input, steps: outcome === "loaded" ? steps.map(takeStepResult) : [] })
     if (result.ran) checked.push({ check: spec.name, outcome: result })
     const parts = result.ran ? (result.notRun ?? []) : [result.notRun]

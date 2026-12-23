@@ -1,8 +1,8 @@
-/** The lines of `check-page.mjs` for overflow, errors, requests, images, frames and the checks under a strict policy. */
+/** The lines of `check-page.mjs` for overflow, errors, requests, images, frames, pages that leave and strict policies. */
 import { mkdtemp, readdir, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { BROKEN_DATA } from "./check-page-fixtures.mjs"
+import { BROKEN_DATA, SAID_BEFORE_LEAVING } from "./check-page-fixtures.mjs"
 import { DESKTOP, PHONE, TOUCH, call, findingsOf, has, only, ranAll, reportOf } from "./check-page-call.mjs"
 import { OUTSIDE, check } from "./check-shared.mjs"
 
@@ -125,6 +125,52 @@ export async function checkPages(dir, origin, lazyRequests) {
     "a page that answers 404 fails with page_status",
     has(missing, "page_status", ({ excerpt, severity }) => severity === "fail" && excerpt.startsWith("HTTP 404 ")),
     JSON.stringify(missing),
+  )
+  const leaving = await reportOf(dir, origin, ["redirect", "leave-meta", "leave-script"], [DESKTOP])
+  const redirected = leaving.not_run.filter((entry) => entry.page === "redirect")
+  check(
+    "a page that redirects to a host outside the rule is redirect_blocked with the host, and has no finding",
+    redirected.length === 1 &&
+      redirected[0].reason === "redirect_blocked" &&
+      redirected[0].detail?.includes(OUTSIDE) === true &&
+      findingsOf(leaving, "redirect").length === 0,
+    JSON.stringify({ redirected, findings: findingsOf(leaving, "redirect") }),
+  )
+  for (const [page, how] of [
+    ["leave-meta", "a meta refresh"],
+    ["leave-script", "a script"],
+  ]) {
+    const entries = leaving.not_run.filter((entry) => entry.page === page)
+    const findings = findingsOf(leaving, page)
+    check(
+      `a page that leaves by ${how} for a host outside the rule is redirect_blocked with the host, and reports only what it showed until then`,
+      entries.length === 1 &&
+        entries[0].reason === "redirect_blocked" &&
+        entries[0].detail?.includes(OUTSIDE) === true &&
+        only(
+          findings.map(({ rule }) => rule),
+          ["console_error", "subresource_status"],
+        ) &&
+        has(findings, "console_error", ({ excerpt }) => excerpt === SAID_BEFORE_LEAVING) &&
+        has(findings, "subresource_status", ({ excerpt }) => excerpt.endsWith("/missing.png")),
+      JSON.stringify({ entries, findings }),
+    )
+  }
+  check(
+    "the checks that read the ready page run on none of the three, and the host they went to is among the blocked",
+    only(leaving.checks, ["errors", "requests"]) &&
+      leaving.blocked.some(({ host, port, kinds }) => host === OUTSIDE && port === 443 && kinds.includes("document")),
+    JSON.stringify({ checks: leaving.checks, blocked: leaving.blocked }),
+  )
+  const back = await reportOf(dir, origin, ["leave-back"], [DESKTOP])
+  const stayed = findingsOf(back, "leave-back")
+  check(
+    "a page that starts for a host outside the rule and takes that back is read as it was served",
+    ranAll(back) &&
+      back.not_run.length === 0 &&
+      has(stayed, "image-alt", ({ selector }) => selector === "#leaving-bare") &&
+      has(stayed, "console_error", ({ excerpt }) => excerpt === SAID_BEFORE_LEAVING),
+    JSON.stringify({ not_run: back.not_run, findings: stayed }),
   )
   const refusal = await call(dir, [{ name: "outside", url: `http://${OUTSIDE}/` }], [DESKTOP])
   check(

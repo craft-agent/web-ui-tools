@@ -118,14 +118,20 @@ export async function checkScreenshots(dir, origin) {
       JSON.stringify({ first: first.folder, second: tall.folder }),
     )
 
-    const redirected = await shoot(flags, [pageOf("clean"), pageOf("redirect")], [DESKTOP], ["light"])
+    const redirected = await shoot(
+      flags,
+      [pageOf("clean"), pageOf("redirect"), pageOf("leave-meta"), pageOf("leave-script")],
+      [DESKTOP],
+      ["light"],
+    )
     check(
-      "a page that redirects to a host outside the rule is not_run as redirect_blocked, and the other page is saved",
+      "a page that redirects to a host outside the rule, and one that goes there by a meta refresh or by a script, are not_run as redirect_blocked, and the other page is saved",
       redirected.files.length === 1 &&
         redirected.files[0].page === "clean" &&
-        redirected.not_run.length === 1 &&
-        redirected.not_run[0].reason === "redirect_blocked" &&
-        redirected.not_run[0].page === "redirect",
+        only(
+          redirected.not_run.map(({ page, reason }) => `${page} ${reason}`),
+          ["redirect redirect_blocked", "leave-meta redirect_blocked", "leave-script redirect_blocked"],
+        ),
       JSON.stringify({ files: redirected.files, not_run: redirected.not_run }),
     )
 
