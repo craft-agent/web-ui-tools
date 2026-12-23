@@ -94,7 +94,11 @@ function serve(outside) {
     } else if (request.url === "/pushes") {
       html(`<!doctype html><title>pushes</title><script>history.replaceState(null, "", "/pushed?tab=2")</script>`)
     } else if (request.url === "/spelled%7Cso") html(`<!doctype html><title>spelled</title><p>spelled</p>`)
-    else if (request.url === "/ok.png" || request.url === "/lazy.png") {
+    else if (request.url === "/goes-while-read") {
+      html(
+        `<!doctype html><title>goes while read</title><p>goes while it is read</p><div style="height:3000px"></div><script>addEventListener("scroll", () => { location.href = "/landed" }, { once: true })</script>`,
+      )
+    } else if (request.url === "/ok.png" || request.url === "/lazy.png") {
       response.setHeader("content-type", "image/png")
       response.end(ONE_PIXEL)
     } else {
@@ -197,13 +201,20 @@ try {
     },
     { id: "pushes", url: `${origin}/pushes`, viewport, colorScheme: "light" },
     { id: "spelled", url: `${origin}/spelled|so`, viewport, colorScheme: "light" },
+    {
+      id: "goes-while-read",
+      url: `${origin}/goes-while-read`,
+      viewport,
+      colorScheme: "light",
+      steps: [{ kind: "evaluate", script: "() => document.title" }],
+    },
   ]
 
   let scratch
   await loadPages(context, { loads }, (pages) => {
     if (!pages.available) notRun(`the engine is ${pages.status}; run: ${pages.command}`)
     console.log(`browser ${pages.browserVersion}`)
-    const [main, redirect, leaves, moved, goesOn, pushes, spelled] = pages.loads
+    const [main, redirect, leaves, moved, goesOn, pushes, spelled, goesWhileRead] = pages.loads
     const blocked = (host, port) => main.blocked.find((entry) => entry.host === host && entry.port === port)
     const outside = blocked(OUTSIDE, outsidePort)
     const [facts, candidates, walk, shot] = main.steps
@@ -304,6 +315,15 @@ try {
         spelled.redirected_to === null &&
         spelled.final_url?.endsWith("/spelled%7Cso") === true,
       JSON.stringify(spelled).slice(0, DETAIL_LIMIT),
+    )
+    check(
+      "a page that goes on to another page while it is read is not read: its detail names the address, and no step of it is answered",
+      goesWhileRead.outcome === "navigated" &&
+        goesWhileRead.detail === `The page went on to ${origin}/landed while it was read.` &&
+        goesWhileRead.status === 200 &&
+        goesWhileRead.steps.length === 0 &&
+        goesWhileRead.redirected_to === null,
+      JSON.stringify(goesWhileRead).slice(0, DETAIL_LIMIT),
     )
   })
 

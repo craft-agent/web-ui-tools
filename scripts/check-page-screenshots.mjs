@@ -3,7 +3,7 @@ import { createHash } from "node:crypto"
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { basename, dirname, join } from "node:path"
-import { MOVED_TO, SHOWN_ADDRESS, TALL_HEIGHT } from "./check-page-fixtures.mjs"
+import { MOVED_TO, SHOWN_ADDRESS, TALL_HEIGHT, WENT_TO } from "./check-page-fixtures.mjs"
 import { DESKTOP, TOUCH, callTool, only, runCli } from "./check-page-call.mjs"
 import { ROOT, check, notRun } from "./check-shared.mjs"
 
@@ -173,6 +173,20 @@ export async function checkScreenshots(dir, origin) {
         shotOf("moved-redirect") === shotOf("moved-meta") &&
         shotOf("moved-redirect") !== shotOf("clean"),
       JSON.stringify(["clean", "moved-redirect", "moved-meta"].map((name) => [name, shotOf(name)])),
+    )
+
+    const went = await shoot(flags, [pageOf("clean"), pageOf("went-scroll")], [DESKTOP], ["light"])
+    check(
+      "a page that goes on to another page while it is read is not_run as navigated with the address, no file of it is saved, it is not in redirected, and the other page is saved",
+      went.files.length === 1 &&
+        went.files[0].page === "clean" &&
+        went.not_run.length === 1 &&
+        went.not_run[0].page === "went-scroll" &&
+        went.not_run[0].reason === "navigated" &&
+        went.not_run[0].detail === `The page went on to ${origin}${WENT_TO} while it was read.` &&
+        went.redirected.length === 0 &&
+        JSON.stringify(manifestOf(went).not_run) === JSON.stringify(went.not_run),
+      JSON.stringify({ files: went.files, not_run: went.not_run, redirected: went.redirected }),
     )
 
     const refusedFlags = ["--state-dir", dir, "--output-dir", refusedDir]
