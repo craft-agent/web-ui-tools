@@ -66,6 +66,10 @@ function serve(outside) {
       response.setHeader("content-type", "text/javascript")
       response.end(source)
     }
+    const html = (source) => {
+      response.setHeader("content-type", "text/html")
+      response.end(source)
+    }
     if (request.url === "/") {
       response.setHeader("content-type", "text/html")
       response.end(page(outside))
@@ -80,7 +84,17 @@ function serve(outside) {
       response.end(
         `<!doctype html><title>leaves</title><meta http-equiv="refresh" content="0; URL=http://${outside}/landed"><p>leaves</p>`,
       )
-    } else if (request.url === "/ok.png" || request.url === "/lazy.png") {
+    } else if (request.url === "/moved") {
+      response.statusCode = 302
+      response.setHeader("location", "/landed")
+      response.end()
+    } else if (request.url === "/landed") html(`<!doctype html><title>landed</title><p>landed</p>`)
+    else if (request.url === "/goes-on") {
+      html(`<!doctype html><title>goes on</title><meta http-equiv="refresh" content="0; URL=/landed"><p>goes on</p>`)
+    } else if (request.url === "/pushes") {
+      html(`<!doctype html><title>pushes</title><script>history.replaceState(null, "", "/pushed?tab=2")</script>`)
+    } else if (request.url === "/spelled%7Cso") html(`<!doctype html><title>spelled</title><p>spelled</p>`)
+    else if (request.url === "/ok.png" || request.url === "/lazy.png") {
       response.setHeader("content-type", "image/png")
       response.end(ONE_PIXEL)
     } else {
@@ -167,13 +181,29 @@ try {
       colorScheme: "light",
       steps: [{ kind: "evaluate", script: "() => document.title" }],
     },
+    {
+      id: "moved",
+      url: `${origin}/moved`,
+      viewport,
+      colorScheme: "light",
+      steps: [{ kind: "evaluate", script: "() => document.title" }],
+    },
+    {
+      id: "goes-on",
+      url: `${origin}/goes-on`,
+      viewport,
+      colorScheme: "light",
+      steps: [{ kind: "evaluate", script: "() => document.title" }],
+    },
+    { id: "pushes", url: `${origin}/pushes`, viewport, colorScheme: "light" },
+    { id: "spelled", url: `${origin}/spelled|so`, viewport, colorScheme: "light" },
   ]
 
   let scratch
   await loadPages(context, { loads }, (pages) => {
     if (!pages.available) notRun(`the engine is ${pages.status}; run: ${pages.command}`)
     console.log(`browser ${pages.browserVersion}`)
-    const [main, redirect, leaves] = pages.loads
+    const [main, redirect, leaves, moved, goesOn, pushes, spelled] = pages.loads
     const blocked = (host, port) => main.blocked.find((entry) => entry.host === host && entry.port === port)
     const outside = blocked(OUTSIDE, outsidePort)
     const [facts, candidates, walk, shot] = main.steps
@@ -232,7 +262,9 @@ try {
     if (shot?.ok) scratch = dirname(shot.path)
     check(
       "a page that redirects outside the rule is not loaded",
-      redirect.outcome === "redirect_blocked" && redirect.blocked.some((entry) => entry.host === OUTSIDE),
+      redirect.outcome === "redirect_blocked" &&
+        redirect.redirected_to === null &&
+        redirect.blocked.some((entry) => entry.host === OUTSIDE),
       JSON.stringify(redirect).slice(0, DETAIL_LIMIT),
     )
     check(
@@ -240,8 +272,38 @@ try {
       leaves.outcome === "redirect_blocked" &&
         leaves.status === 200 &&
         leaves.steps.length === 0 &&
+        leaves.redirected_to === null &&
         leaves.blocked.some((entry) => entry.host === OUTSIDE),
       JSON.stringify(leaves).slice(0, DETAIL_LIMIT),
+    )
+    check("a page that stays where it was asked for names no address", main.redirected_to === null)
+    check(
+      "a page whose response redirects inside the rule is read as the page it reached and says where it ended",
+      moved.outcome === "loaded" &&
+        moved.redirected_to === `${origin}/landed` &&
+        moved.steps[0]?.ok &&
+        moved.steps[0].value === "landed",
+      JSON.stringify(moved).slice(0, DETAIL_LIMIT),
+    )
+    check(
+      "a page that goes on by itself inside the rule says where it ended, which its final URL does not",
+      goesOn.final_url === `${origin}/goes-on` &&
+        goesOn.redirected_to === `${origin}/landed` &&
+        goesOn.steps[0]?.ok &&
+        goesOn.steps[0].value === "landed",
+      JSON.stringify(goesOn).slice(0, DETAIL_LIMIT),
+    )
+    check(
+      "a page that changes its own address says where it ended",
+      pushes.redirected_to === `${origin}/pushed?tab=2`,
+      JSON.stringify(pushes).slice(0, DETAIL_LIMIT),
+    )
+    check(
+      "an address the browser spells another way than the call names none",
+      spelled.outcome === "loaded" &&
+        spelled.redirected_to === null &&
+        spelled.final_url?.endsWith("/spelled%7Cso") === true,
+      JSON.stringify(spelled).slice(0, DETAIL_LIMIT),
     )
   })
 

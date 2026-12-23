@@ -184,6 +184,7 @@ export function loadedReply(id: string): DriverLoadReply {
     status: 200,
     final_url: "http://localhost:3000/",
     redirects: [],
+    redirected_to: null,
     ready: { selector: null, quiet: true, warmed: true },
     console: [],
     page_errors: [],

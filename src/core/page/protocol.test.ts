@@ -58,6 +58,7 @@ const loadReply: DriverLoadReply = {
   status: 200,
   final_url: "http://localhost:3000/",
   redirects: [],
+  redirected_to: null,
   ready: { selector: "found", quiet: true, warmed: true },
   console: [{ type: "error", text: "boom", url: null }],
   page_errors: ["TypeError: x"],
@@ -239,6 +240,16 @@ describe("driverReplySchema", () => {
       ready: { ...loadReply.ready, selector: null },
     }
     expect(driverReplySchema.safeParse({ ...reply, loads: [failed] }).success).toBe(true)
+  })
+
+  test.each([null, "http://localhost:3000/landed"])("accepts %j as where a load was redirected to", (address) => {
+    const loads = [{ ...loadReply, redirected_to: address }]
+    expect(driverReplySchema.safeParse({ ...reply, loads }).success).toBe(true)
+  })
+
+  test("refuses a load that does not say where it was redirected to", () => {
+    const { redirected_to: _, ...without } = loadReply
+    expect(driverReplySchema.safeParse({ ...reply, loads: [without] }).success).toBe(false)
   })
 
   test.each([
