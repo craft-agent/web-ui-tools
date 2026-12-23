@@ -2,6 +2,7 @@ import { z } from "zod"
 import { colorSchemesArgument, pagesArgument, viewportsArgument, waitForArgument } from "../page/arguments"
 import { MAX_EXCERPT, REPORT_VERSION } from "../page/limits"
 import { MAX_SCREENSHOT_HEIGHT } from "../page/protocol"
+import { redirectedLoad } from "../page/redirected"
 import { COLOR_SCHEMES } from "../page/viewport"
 
 /** Why a load gave no file: the load's own outcomes, and a screenshot that was ready but could not be taken or saved. */
@@ -77,6 +78,11 @@ export const screenshotCreateOutput = z.object({
   not_run: z
     .array(notRun)
     .describe("Each load that gave no file, by page, viewport and color scheme, with the reason."),
+  redirected: z
+    .array(redirectedLoad)
+    .describe(
+      "Each load that ended at another address than the one asked for, by a redirect or by the page itself, in the call's order. Its file, when it gave one, shows the page at that address.",
+    ),
   errors: z
     .record(z.string(), z.string())
     .optional()

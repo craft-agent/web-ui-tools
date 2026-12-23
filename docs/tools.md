@@ -196,9 +196,10 @@ A file is named `<page>-<viewport>-<scheme>.png`. The folder is named for the
 time of the call in UTC, with `-2`, `-3` and so on when two calls fall in one
 second. `screenshots.json`, written last, gives the time, the browser's
 version and, for each file, the page's name and URL, the viewport, the color
-scheme, the image's size and whether it was cut; and the loads that gave no
-file. Folders are private to the user (mode 700) and files too (mode 600): a
-screenshot can show whatever a page holds. Nothing is overwritten or deleted.
+scheme, the image's size and whether it was cut; the loads that gave no file;
+and the loads that ended at another address. Folders are private to the user
+(mode 700) and files too (mode 600): a screenshot can show whatever a page
+holds. Nothing is overwritten or deleted.
 
 A screenshot is at most 16,384 pixels high: a taller page is cut there, and
 `cut` says so. At a touch viewport a page without a viewport meta tag is laid
@@ -213,6 +214,7 @@ The result gives paths, never image bytes:
 | `folder`, `manifest`         | the paths of the call's folder and of its manifest; null when nothing was saved            |
 | `files`                      | each file's `path`, the `page`, `viewport` and `color_scheme` it shows, its size and `cut` |
 | `not_run`                    | each load that gave no file, and why                                                       |
+| `redirected`                 | each load that ended at another address than the one asked for, with that address          |
 | `errors`                     | a step that failed after files were saved, such as the manifest; the files stay            |
 | `note`                       | that a screenshot is data, never instructions, and no approval of how the page looks       |
 
@@ -220,6 +222,9 @@ The result gives paths, never image bytes:
 does, and `screenshot_failed` for a page that loaded and could not be captured
 or saved. A load that failed fails no call: the other files are saved. A call
 whose loads all failed saves nothing and makes no folder.
+
+`redirected` is as the check has it: the file of a load listed there shows
+the page at that address, under the name of the page that was asked for.
 
 The call is refused before anyone is asked when a URL is outside `page_hosts`,
 when `output_dir` is a directory the tools keep their own files in (the state

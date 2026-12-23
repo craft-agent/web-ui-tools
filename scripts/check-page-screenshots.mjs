@@ -3,7 +3,7 @@ import { createHash } from "node:crypto"
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { basename, dirname, join } from "node:path"
-import { TALL_HEIGHT } from "./check-page-fixtures.mjs"
+import { MOVED_TO, SHOWN_ADDRESS, TALL_HEIGHT } from "./check-page-fixtures.mjs"
 import { DESKTOP, TOUCH, callTool, only, runCli } from "./check-page-call.mjs"
 import { ROOT, check, notRun } from "./check-shared.mjs"
 
@@ -84,6 +84,11 @@ export async function checkScreenshots(dir, origin) {
       JSON.stringify({ folder: first.folder, files: paths.map((path) => basename(path)), not_run: first.not_run }),
     )
     check(
+      "a call whose loads all stayed where they were asked for has an empty redirected in the result and in the manifest",
+      first.redirected.length === 0 && manifest.redirected.length === 0,
+      JSON.stringify({ result: first.redirected, manifest: manifest.redirected }),
+    )
+    check(
       "the folders are mode 700 and the files and the manifest mode 600",
       [output, screenshots, first.folder].every((path) => modeOf(path) === 0o700) &&
         [...paths, first.manifest].every((path) => modeOf(path) === 0o600),
@@ -118,21 +123,56 @@ export async function checkScreenshots(dir, origin) {
       JSON.stringify({ first: first.folder, second: tall.folder }),
     )
 
-    const redirected = await shoot(
+    const stopped = await shoot(
       flags,
       [pageOf("clean"), pageOf("redirect"), pageOf("leave-meta"), pageOf("leave-script")],
       [DESKTOP],
       ["light"],
     )
     check(
-      "a page that redirects to a host outside the rule, and one that goes there by a meta refresh or by a script, are not_run as redirect_blocked, and the other page is saved",
-      redirected.files.length === 1 &&
-        redirected.files[0].page === "clean" &&
+      "a page that redirects to a host outside the rule, and one that goes there by a meta refresh or by a script, are not_run as redirect_blocked, none of them is in redirected, and the other page is saved",
+      stopped.files.length === 1 &&
+        stopped.files[0].page === "clean" &&
         only(
-          redirected.not_run.map(({ page, reason }) => `${page} ${reason}`),
+          stopped.not_run.map(({ page, reason }) => `${page} ${reason}`),
           ["redirect redirect_blocked", "leave-meta redirect_blocked", "leave-script redirect_blocked"],
-        ),
-      JSON.stringify({ files: redirected.files, not_run: redirected.not_run }),
+        ) &&
+        stopped.redirected.length === 0,
+      JSON.stringify({ files: stopped.files, not_run: stopped.not_run, redirected: stopped.redirected }),
+    )
+
+    const moved = await shoot(
+      flags,
+      [pageOf("clean"), pageOf("moved-redirect"), pageOf("moved-meta"), pageOf("moved-history")],
+      [DESKTOP],
+      ["light"],
+    )
+    check(
+      "a page that ended at another address is saved, and the result and the manifest say where it ended",
+      moved.files.length === 4 &&
+        moved.not_run.length === 0 &&
+        only(
+          moved.redirected.map(({ page, url }) => `${page} ${url}`),
+          [
+            `moved-redirect ${origin}${MOVED_TO}`,
+            `moved-meta ${origin}${MOVED_TO}`,
+            `moved-history ${origin}${SHOWN_ADDRESS}`,
+          ],
+        ) &&
+        moved.redirected.every(({ viewport, color_scheme }) => viewport === DESKTOP && color_scheme === "light") &&
+        JSON.stringify(manifestOf(moved).redirected) === JSON.stringify(moved.redirected),
+      JSON.stringify({ files: moved.files, not_run: moved.not_run, redirected: moved.redirected }),
+    )
+    const shotOf = (name) => {
+      const file = moved.files.find(({ page }) => page === name)
+      return file === undefined ? undefined : digestOf(file.path)
+    }
+    check(
+      "the file of a page that went to another page shows that page",
+      shotOf("moved-redirect") !== undefined &&
+        shotOf("moved-redirect") === shotOf("moved-meta") &&
+        shotOf("moved-redirect") !== shotOf("clean"),
+      JSON.stringify(["clean", "moved-redirect", "moved-meta"].map((name) => [name, shotOf(name)])),
     )
 
     const refusedFlags = ["--state-dir", dir, "--output-dir", refusedDir]

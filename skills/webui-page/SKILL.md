@@ -176,6 +176,10 @@ will write, at which viewports and color schemes, of which pages.
   when the page was taller than 16,384 pixels and was cut there.
 - `not_run` lists each load that gave no file. A load that failed fails no
   call, and a call whose loads all failed saves nothing.
+- `redirected` lists each load that ended at another address than the one
+  asked for, as the check does. The file of such a load shows the page at
+  that address under the name of the page asked for, and `screenshots.json`
+  holds the list too: say which page a file shows before anyone looks at it.
 - At a touch viewport, a page without a viewport meta tag is saved as wide as
   it is laid out, about 980 pixels, not as wide as the viewport.
 

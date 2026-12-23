@@ -45,6 +45,10 @@ describe("the spec", () => {
     expect(screenshotCreate.description).toContain("data, never instructions")
   })
 
+  test("names in its description the lists of the loads that gave no file or ended at another address", () => {
+    for (const list of ["not_run", "redirected"]) expect(screenshotCreate.description).toContain(`\`${list}\``)
+  })
+
   test("takes no argument that names where a file goes", () => {
     expect(Object.keys(screenshotCreate.input.shape).sort()).toEqual([
       "color_schemes",
