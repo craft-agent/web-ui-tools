@@ -6,16 +6,16 @@
  * `shots`: every page is saved twice through `webui_screenshot_create` and the two folders are compared at a
  * threshold of 0 through `webui_screenshot_compare`; a load that changed is saved twice more alone. Part `time`: calls
  * of 1, 2, 10, 20 and 24 loads over the first ten pages of each kind, one at a time, timed. Pages: every test case of
- * the ACT corpus that is a page, the written cases of visible focus and of overflow, and the pages of the Bootstrap 3,
- * MDN and GOV.UK corpora, in the light scheme. Markdown goes to standard output, progress to standard error. It
- * passes and fails nothing, and what it saves it saves in a directory it makes for the run and removes at the end. It
- * needs the build (`pnpm run build`), the engine (`engine install`) and the corpora (`pnpm run measure:fetch`). Flags:
- * `--state-dir <dir>`, `--corpus-dir <dir>`, `--kind <kind>[,<kind>…]` (`act`, `focus`, `overflow`, `bootstrap3`,
- * `mdn`, `govuk`), `--page <text>` to keep the pages whose path holds the text, `--passes <n>` (default 5, at least
- * 2), `--jobs <n>` calls at once (default 4), `--part <part>[,<part>…]` (`checks`, `shots`, `time`; default all),
- * `--out <file>` to write every load and every timed call as JSON, `--keep <dir>` to copy there the image of each pair
- * of screenshots that changed. Exit 0: counted. 1: broke, or a flag is wrong. 2: not run, since the build, the engine
- * or a corpus is missing.
+ * the ACT corpus that is a page, the written cases of visible focus, of overflow and of a fade, and the pages of the
+ * Bootstrap 3, MDN and GOV.UK corpora, in the light scheme. Markdown goes to standard output, progress to standard
+ * error. It passes and fails nothing, and what it saves it saves in a directory it makes for the run and removes at
+ * the end. It needs the build (`pnpm run build`), the engine (`engine install`) and the corpora
+ * (`pnpm run measure:fetch`). Flags: `--state-dir <dir>`, `--corpus-dir <dir>`,
+ * `--kind <kind>[,<kind>…]` (`act`, `focus`, `overflow`, `fade`, `bootstrap3`, `mdn`, `govuk`), `--page <text>` to
+ * keep the pages whose path holds the text, `--passes <n>` (default 5, at least 2), `--jobs <n>` calls at once
+ * (default 4), `--part <part>[,<part>…]` (`checks`, `shots`, `time`; default all), `--out <file>` to write every load
+ * and every timed call as JSON, `--keep <dir>` to copy there the image of each pair of screenshots that changed.
+ * Exit 0: counted. 1: broke, or a flag is wrong. 2: not run, since the build, the engine or a corpus is missing.
  */
 import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
@@ -50,9 +50,13 @@ const STOP_WAIT_MS = 10_000
 /** How often a run that is ended looks whether its calls have stopped, in milliseconds. */
 const STOP_POLL_MS = 100
 /** Where the written cases are, under `scripts/`; they are imported only when they are measured. */
-const CASES_PATH = { focus: "fixtures/measure/focus/index.mjs", overflow: "fixtures/measure/overflow/index.mjs" }
+const CASES_PATH = {
+  focus: "fixtures/measure/focus/index.mjs",
+  overflow: "fixtures/measure/overflow/index.mjs",
+  fade: "fixtures/measure/fade/index.mjs",
+}
 /** The name each module of written cases gives its list. */
-const CASES_EXPORT = { focus: "FOCUS_CASES", overflow: "OVERFLOW_CASES" }
+const CASES_EXPORT = { focus: "FOCUS_CASES", overflow: "OVERFLOW_CASES", fade: "FADE_CASES" }
 /** What the report says the browser's version was read from. */
 const FROM = { manifest: "a screenshot manifest", record: "the engine's own record" }
 

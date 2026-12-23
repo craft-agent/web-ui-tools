@@ -1367,6 +1367,14 @@ What the checks read:
   hundred images that lack a text alternative has one fault to fix, not a
   hundred. Its `rule` is the rule's own id, which the rules' documentation
   explains.
+- **Read contrast after a fade.** Loading the page or scrolling it to load
+  more content can start a CSS transition even under reduced motion. A color
+  halfway through it can make readable text look faint. Before the rules
+  run, give transitions of opacity, text color and background color up to
+  two seconds together to end. Where one still runs, contrast on that
+  element and its descendants is `undecided`: say why, and keep the findings
+  elsewhere. A long transition must neither hold up the call nor clear the
+  rest of the page.
 - **What the rules could not decide is `not_run`, by rule.** The contrast of
   text over an image is the usual case. It is neither a violation nor a rule
   that passed, and only a person looking at the page settles it.

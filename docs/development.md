@@ -339,9 +339,10 @@ seven minutes.
 `pnpm run measure:repeat` holds the tools against themselves, so it has no
 expected answer: it counts what differs between runs on an unchanged page,
 and each difference is settled by reading it, as the page's doing or the
-tool's. Its pages are every page the other measurements read: the HTML test
-cases of the ACT rules in a window, and the written cases and the real pages
-in a window and on a phone. The part `checks` checks every page five times,
+tool's. It reads the HTML test cases of the ACT rules in a window, and the
+written cases of focus and overflow and the real pages in a window and on a
+phone. At both sizes it also reads a page whose cards fade in as they scroll
+into view (`--kind fade`). The part `checks` checks every page five times,
 in five passes over all of them, and holds the findings and the `not_run`
 entries of a load against each other, check by check; a load that differs is
 checked five more times alone, one call at a time, to tell the page from a

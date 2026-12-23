@@ -39,7 +39,7 @@ export function accessibilityResult(patch: Record<string, JsonValue> = {}): Driv
   return {
     ok: true,
     kind: "evaluate",
-    value: { violations: [], violationsMore: 0, incomplete: [], incompleteMore: 0, ...patch },
+    value: { violations: [], violationsMore: 0, incomplete: [], incompleteMore: 0, unsettled: 0, ...patch },
   }
 }
 

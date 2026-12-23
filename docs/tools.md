@@ -107,6 +107,12 @@ as critical or serious fails, and any other warns. axe-core's
 says what each id asks for. A report with no such finding is no accessibility
 certification: rules find what a machine can decide, and that is a part.
 
+Before reading contrast, the check waits up to two seconds in all for CSS
+transitions of opacity, text color and background color. If one is still
+running, `not_run` lists `color-contrast` as `undecided` for the element
+and its contents. The same rule can still report faint text elsewhere on
+the page.
+
 The `focus` check walks the page with Tab, at most 60 stops, and takes focus
 away from each stop before the next press. A stop is a finding when nothing
 that paints differs between holding focus and not: on the stop and what it

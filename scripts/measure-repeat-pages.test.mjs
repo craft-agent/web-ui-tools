@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { listen } from "./check-shared.mjs"
+import { FADE_CASES, pageOf as fadePageOf } from "./fixtures/measure/fade/index.mjs"
 import { groupByViewports, handlerOf, listPages, nameAll, viewportsOf } from "./measure-repeat-pages.mjs"
 import { serveAll } from "./measure-serve.mjs"
 
@@ -111,7 +112,11 @@ describe("handlerOf", () => {
   beforeAll(async () => {
     const cases = [{ name: "made" }]
     const pageOf = (one) => `<p>${one.name}</p>`
-    server = serveAll([handlerOf("focus", { cases, pageOf }), handlerOf("overflow", { cases, pageOf })])
+    server = serveAll([
+      handlerOf("focus", { cases, pageOf }),
+      handlerOf("overflow", { cases, pageOf }),
+      handlerOf("fade", { cases: FADE_CASES, pageOf: fadePageOf }),
+    ])
     base = `http://127.0.0.1:${await listen(server)}`
   })
 
@@ -122,7 +127,14 @@ describe("handlerOf", () => {
     expect(await (await fetch(`${base}/cases/overflow/made.html`)).text()).toBe("<p>made</p>")
   })
 
+  test("serves the fade fixture's page, listed under its prefix and read at both viewports", async () => {
+    expect(listPages("fade", { cases: FADE_CASES })).toEqual([{ kind: "fade", page: "/cases/fade/fade-in.html" }])
+    expect(viewportsOf("fade")).toEqual(["1440x900", "375x812-touch"])
+    expect(await (await fetch(`${base}/cases/fade/fade-in.html`)).text()).toBe(fadePageOf(FADE_CASES[0]))
+  })
+
   test("does not serve a case that is not there", async () => {
     expect((await fetch(`${base}/cases/overflow/other.html`)).status).toBe(404)
+    expect((await fetch(`${base}/cases/fade/other.html`)).status).toBe(404)
   })
 })
