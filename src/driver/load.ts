@@ -1,3 +1,4 @@
+import { sameAddress } from "../core/page/address"
 import type { HostRule } from "../core/page/hosts"
 import {
   MAX_KINDS,
@@ -43,6 +44,8 @@ type Progress = {
   status: number | null
   finalUrl: string | null
   redirects: string[]
+  /** The address the page ended at, when it is not the one asked for. */
+  redirectedTo: string | null
   ready: DriverLoadReply["ready"]
   steps: DriverStepResult[]
 }
@@ -56,6 +59,7 @@ export function timeUpReply(id: string): DriverLoadReply {
     status: null,
     final_url: null,
     redirects: [],
+    redirected_to: null,
     ready: { selector: null, quiet: false, warmed: false },
     console: [],
     page_errors: [],
@@ -85,6 +89,16 @@ function leftVerdict(watch: Watch): Verdict | undefined {
     outcome: "redirect_blocked",
     detail: `The page went to ${watch.outsideNavigation}, which is outside the allowed hosts.`,
   }
+}
+
+/**
+ * The address the page is at, when it is not the one asked for; nothing when the navigation never returned, or when the
+ * page is blocked and so at no address a caller could ask for.
+ */
+function redirectedTo(page: Page, load: DriverLoad, progress: Progress): string | null {
+  if (progress.finalUrl === null || progress.verdict.outcome === "redirect_blocked") return null
+  const url = page.url()
+  return sameAddress(load.url, url) ? null : url
 }
 
 /** Navigates the page, and says how that went; the page's events have told `watch` what was asked of the rule. */
@@ -117,12 +131,14 @@ async function navigate(
 /**
  * Loads the page, waits until it is ready and runs the load's steps; what went wrong is the outcome, never a throw.
  * A page that goes to a host outside the rule by itself before its last step ended is `redirect_blocked`.
+ * The address the page is at is read last, once no step is left to read the page.
  */
 async function drive(env: LoadEnv, load: DriverLoad, page: Page, watch: Watch): Promise<Progress> {
   const budget = Math.min(env.pageTimeoutMs, env.deadline - env.now())
   const readyBy = env.now() + budget
   const progress: Progress = {
     ...(await navigate(page, load, watch, budget)),
+    redirectedTo: null,
     ready: { selector: null, quiet: false, warmed: false },
     steps: [],
   }
@@ -156,6 +172,7 @@ async function drive(env: LoadEnv, load: DriverLoad, page: Page, watch: Watch): 
       progress.steps = []
     }
   }
+  progress.redirectedTo = redirectedTo(page, load, progress)
   return progress
 }
 
@@ -177,6 +194,7 @@ function replyOf(load: DriverLoad, progress: Progress, watch: Watch, refused: re
     status: progress.status,
     final_url: progress.finalUrl === null ? null : replyText(progress.finalUrl),
     redirects: keep("redirects", progress.redirects.map(replyText)),
+    redirected_to: progress.redirectedTo === null ? null : replyText(progress.redirectedTo),
     ready: progress.ready,
     console: keep("console", watch.console),
     page_errors: keep("page_errors", watch.pageErrors),

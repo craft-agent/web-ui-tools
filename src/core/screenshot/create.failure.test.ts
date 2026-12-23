@@ -10,11 +10,14 @@ import {
   AT,
   STAMP,
   answerShots,
+  answerWith,
   createArgs,
   namesIn,
+  pngOf,
   restoreClock,
   screenshotSetup,
   setClock,
+  shotReply,
 } from "./screenshot.testing"
 
 beforeEach(() => setClock(AT))
@@ -80,5 +83,16 @@ describe("a file that cannot be saved", () => {
     ])
     expect(await pathExists(join(setup.outputDir, "screenshots", STAMP))).toBe(false)
     expect(await namesIn(join(setup.outputDir, "screenshots"))).toEqual([])
+  })
+
+  test("when none can be saved, the result still lists the load that ended at another address", async () => {
+    const setup = await screenshotSetup()
+    const url = `${HOME_URL}login`
+    spyOn(fs, "copyFile").mockRejectedValue(new Error("no room"))
+    await setup.host.leave("shot-1.png", pngOf("one"))
+    await answerWith(setup, [shotReply(1, { redirected_to: url })])
+    const result = await invoke(screenshotCreate, createArgs(), setup.ctx)
+    expect(result).toMatchObject({ folder: null, manifest: null, files: [] })
+    expect(result.redirected).toEqual([{ page: "home", viewport: "1280x800", color_scheme: "light", url }])
   })
 })

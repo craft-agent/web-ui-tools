@@ -99,6 +99,16 @@ describe("the byte budget", () => {
     expect(result.cut).toEqual({ findings: 300 - kept })
   })
 
+  test("keeps every entry of redirected and still fits", async () => {
+    const result = await checked(
+      loadReplies(2, (index) => ({ ...failures(`l${index}`), redirected_to: texts(`l${index}-address`)[0]! })),
+      twoLoads(),
+    )
+    expect(bytesOf(result)).toBeLessThanOrEqual(MAX_RESULT_BYTES)
+    expect(result.redirected).toHaveLength(2)
+    expect(result.cut!.findings).toBeGreaterThan(0)
+  })
+
   test("counts bytes of UTF-8, not characters", async () => {
     const result = await checked(
       loadReplies(2, (index) => failures(`l${index}`, "日")),

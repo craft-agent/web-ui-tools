@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import type { DriverLoad, DriverLoadReply } from "../core/page/protocol"
+import { MAX_TEXT, type DriverLoad, type DriverLoadReply } from "../core/page/protocol"
 import {
   CHILD_FRAME,
   fakeClock,
@@ -16,13 +16,13 @@ import {
 import { runLoad, type LoadEnv } from "./load"
 import { PAGE_URL as URL, driverLoad } from "./request.testing"
 
-/** Runs one load of the URL on a fake library whose page does what the script says. */
+/** Runs one load of the URL, or of the one the overrides ask for, on a fake library whose page does what the script says. */
 async function load(
   script: PageScript,
   overrides: Partial<DriverLoad> = {},
   env: Partial<LoadEnv> = {},
 ): Promise<{ reply: DriverLoadReply; fakes: Fakes; page: FakePage }> {
-  const fakes = fakeLibrary({ scripts: { [URL]: script } })
+  const fakes = fakeLibrary({ scripts: { [overrides.url ?? URL]: script } })
   const reply = await runLoad(loadEnv(fakes, env), driverLoad({ url: URL, ...overrides }))
   return { reply, fakes, page: fakes.browser.contexts[0].pages[0] }
 }
@@ -359,5 +359,93 @@ describe("a page that leaves once it has loaded", () => {
     )
     expect(reply.outcome).toBe("loaded")
     expect(reply.steps).toEqual([{ ok: true, kind: "evaluate", value: 7 }])
+  })
+})
+
+describe("where a load ended", () => {
+  const landed = "http://localhost:3000/landed"
+  const step = { kind: "evaluate" as const, script: "() => 1" }
+
+  test("names no address when the page stayed where it was asked for", async () => {
+    const { reply } = await load({})
+    expect(reply.redirected_to).toBeNull()
+  })
+
+  test("names the address a response's redirect led to", async () => {
+    const url = "http://localhost:3000/c"
+    const { reply } = await load({ response: fakeResponse(url, 200, fakeRequest(url, { navigation: true })), url })
+    expect(reply.redirected_to).toBe(url)
+  })
+
+  test("names the address the page went on to once it had loaded, which its final URL does not", async () => {
+    const { reply } = await load({ urlAfterLoad: landed })
+    expect(reply).toMatchObject({ final_url: URL, redirected_to: landed })
+  })
+
+  test("names the address the page is at when its last step has ended", async () => {
+    const later = "http://localhost:3000/later"
+    const { reply } = await load(
+      { urlWhileEvaluating: (call) => (call === 1 ? later : undefined), evaluate: () => 1 },
+      { steps: [step, step] },
+    )
+    expect(reply.redirected_to).toBe(later)
+    expect(reply.steps).toEqual([
+      { ok: true, kind: "evaluate", value: 1 },
+      { ok: true, kind: "evaluate", value: 1 },
+    ])
+  })
+
+  test.each([
+    ["a fragment", `${URL}#top`],
+    ["a trailing slash", "http://localhost:3000/a/"],
+  ])("names an address that differs by %s alone", async (_difference, url) => {
+    const { reply } = await load({ url }, { url: url.replace(/(#top|\/)$/, "") })
+    expect(reply.redirected_to).toBe(url)
+  })
+
+  test("names none for another spelling of the address asked for", async () => {
+    const { reply } = await load({ url: "http://localhost:3000/a%7Cb" }, { url: "http://LOCALHOST:3000/a|b" })
+    expect(reply).toMatchObject({ outcome: "loaded", redirected_to: null })
+  })
+
+  test("names the address of a load whose selector did not appear", async () => {
+    const url = "http://localhost:3000/login"
+    const { reply } = await load({ selector: false, url }, { wait_for: "#chart" })
+    expect(reply).toMatchObject({ outcome: "load_failed", redirected_to: url })
+  })
+
+  test("names the address of a load whose time ran out once its navigation had returned", async () => {
+    const clock = fakeClock()
+    const url = "http://localhost:3000/login"
+    const { reply } = await load({ url, during: () => clock.advance(5_000) }, {}, { now: clock.now, deadline: 5_000 })
+    expect(reply).toMatchObject({ outcome: "time_limit", redirected_to: url })
+  })
+
+  test("compares the two addresses whole, past the length a reply keeps of one", async () => {
+    const long = `http://localhost:3000/${"a".repeat(MAX_TEXT)}`
+    const stayed = await load({}, { url: long })
+    expect(stayed.reply.redirected_to).toBeNull()
+    const moved = await load({ urlAfterLoad: `${long}/more` }, { url: long })
+    expect(Array.from(moved.reply.redirected_to ?? "")).toHaveLength(MAX_TEXT)
+  })
+
+  test("names none when the navigation failed", async () => {
+    const { reply } = await load({ error: new Error("page.goto: net::ERR_CONNECTION_REFUSED") })
+    expect(reply).toMatchObject({ outcome: "load_failed", redirected_to: null })
+  })
+
+  test("names none for a page that went to a host outside the rule", async () => {
+    const leaving = fakeRequest("https://elsewhere.example/landing", { navigation: true, kind: "document" })
+    const { reply } = await load({
+      afterLoad: [{ event: "request", payload: leaving }],
+      urlAfterLoad: "chrome-error://chromewebdata/",
+    })
+    expect(reply).toMatchObject({ outcome: "redirect_blocked", redirected_to: null })
+  })
+
+  test("cuts a long address to the reply's budget", async () => {
+    const { reply } = await load({ urlAfterLoad: `http://localhost:3000/${"a".repeat(MAX_TEXT)}` })
+    expect(Array.from(reply.redirected_to ?? "")).toHaveLength(MAX_TEXT)
+    expect(reply.redirected_to?.endsWith("…")).toBe(true)
   })
 })

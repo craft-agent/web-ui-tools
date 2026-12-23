@@ -7,6 +7,7 @@ import { DEFAULT_LIMIT, MAX_EXCERPT } from "./limits"
 import { loadPages, type EngineUnavailable, type LoadedPages, type PageLoad, type PagesRequest } from "./load"
 import { pageLoadsOf, planLoads, type LoadPlan, type PlannedLoad } from "./plan"
 import type { DriverLoadReply, DriverStep, DriverStepResult } from "./protocol"
+import { redirectedOf } from "./redirected"
 import { buildReport, type LoadResult } from "./report"
 import { isEngineSource, type EngineSource } from "./sources"
 import { PAGE_CHECKS, type NotRun, type PageCheck, type PageReadInput, type PageReadOutput } from "./schemas"
@@ -115,7 +116,7 @@ function reportOf(
   pages: LoadedPages | EngineUnavailable,
 ): PageReadOutput {
   const held = { viewports: plan.viewports, colorSchemes: plan.colorSchemes, limit: args.limit ?? DEFAULT_LIMIT }
-  if (!pages.available) return buildReport({ ...held, loads: [], notRun: engineNotRun(pages) })
+  if (!pages.available) return buildReport({ ...held, loads: [], notRun: engineNotRun(pages), redirected: [] })
   const ignoreConsole = args.ignore_console ?? []
   // The loader answers the request's loads in its order.
   const read = plan.loads.map((load, index) =>
@@ -125,6 +126,7 @@ function reportOf(
     ...held,
     loads: read.map(({ result }) => result),
     notRun: read.flatMap(({ notRun }) => notRun),
+    redirected: redirectedOf(plan.loads, pages.loads),
   })
 }
 

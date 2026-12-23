@@ -57,6 +57,29 @@ describe("loads that gave no file", () => {
     expect(await jsonOf(result.manifest!)).toMatchObject({ not_run: result.not_run })
   })
 
+  test("one that failed after it was redirected has no file and is in not_run and redirected", async () => {
+    const setup = await screenshotSetup()
+    const url = `${HOME_URL}login`
+    await setup.host.leave("shot-1.png", pngOf("one"))
+    await answerWith(setup, [shotReply(1), loadReply(2, { outcome: "load_failed", redirected_to: url })])
+    const result = await invoke(screenshotCreate, pagesNamed("one", "two"), setup.ctx)
+    const redirected = [{ page: "two", viewport: "1280x800", color_scheme: "light" as const, url }]
+    expect(result.files.map(({ page }) => page)).toEqual(["one"])
+    expect(result.not_run.map(({ reason, page }) => [reason, page])).toEqual([["load_failed", "two"]])
+    expect(result.redirected).toEqual(redirected)
+    expect(await jsonOf(result.manifest!)).toMatchObject({ redirected })
+  })
+
+  test("a call whose loads all failed saves nothing, makes no folder and still lists where they ended", async () => {
+    const setup = await screenshotSetup()
+    const url = `${HOME_URL}login`
+    await answerWith(setup, [loadReply(1, { outcome: "load_failed", redirected_to: url })])
+    const result = await invoke(screenshotCreate, createArgs(), setup.ctx)
+    expect(result).toMatchObject({ folder: null, manifest: null, files: [] })
+    expect(result.redirected).toEqual([{ page: "home", viewport: "1280x800", color_scheme: "light", url }])
+    expect(await pathExists(setup.outputDir)).toBe(false)
+  })
+
   test("a call whose loads all failed saves nothing and makes no folder", async () => {
     const setup = await screenshotSetup()
     await answerWith(setup, [

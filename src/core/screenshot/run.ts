@@ -3,6 +3,7 @@ import { cut } from "../describe"
 import { MAX_EXCERPT, REPORT_VERSION } from "../page/limits"
 import { loadPages, type LoadedPages } from "../page/load"
 import type { LoadPlan } from "../page/plan"
+import { redirectedOf, type RedirectedLoad } from "../page/redirected"
 import { StepErrors, type ToolContext } from "../tool"
 import { SCREENSHOTS_FOLDER, clock, makeFolder, removeIfEmpty, requireOutputDir } from "./folder"
 import { engineRefusal } from "./gate"
@@ -65,6 +66,7 @@ function resultOf(
   plan: LoadPlan,
   files: SavedFile[],
   notRun: ScreenshotNotRun[],
+  redirected: RedirectedLoad[],
   where: Where | undefined,
   errors: StepErrors,
 ): ScreenshotCreateOutput {
@@ -76,6 +78,7 @@ function resultOf(
     manifest: where?.manifest ?? null,
     files,
     not_run: notRun,
+    redirected,
     ...(errors.any && { errors: errors.errors }),
     note: SCREENSHOT_NOTE,
   }
@@ -93,7 +96,8 @@ async function save(
 ): Promise<ScreenshotCreateOutput> {
   const errors = new StepErrors()
   const reads = await readLoads(plan, pages)
-  if (!reads.some(({ ok }) => ok)) return resultOf(plan, [], notRunsOf(reads), undefined, errors)
+  const redirected = redirectedOf(plan.loads, pages.loads)
+  if (!reads.some(({ ok }) => ok)) return resultOf(plan, [], notRunsOf(reads), redirected, undefined, errors)
 
   const time = clock.now()
   const folder = await makeFolder(outputDir, ctx, time, SCREENSHOTS_FOLDER)
@@ -101,7 +105,7 @@ async function save(
     const loads = await saveShots(folder, reads)
     if (!loads.some(({ ok }) => ok)) {
       await removeIfEmpty(folder)
-      return resultOf(plan, [], notRunsOf(loads), undefined, errors)
+      return resultOf(plan, [], notRunsOf(loads), redirected, undefined, errors)
     }
     const manifest = await errors.record("manifest", async () => {
       await saveManifest(folder, {
@@ -110,10 +114,11 @@ async function save(
         viewports: plan.viewports.map(({ label }) => label),
         colorSchemes: plan.colorSchemes,
         loads,
+        redirected,
       })
       return join(folder, MANIFEST_NAME)
     })
-    return resultOf(plan, filesOf(folder, loads), notRunsOf(loads), { folder, manifest }, errors)
+    return resultOf(plan, filesOf(folder, loads), notRunsOf(loads), redirected, { folder, manifest }, errors)
   } catch (error) {
     await removeIfEmpty(folder)
     throw error

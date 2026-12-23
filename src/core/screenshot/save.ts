@@ -1,4 +1,5 @@
 import type { PlannedLoad } from "../page/plan"
+import type { RedirectedLoad } from "../page/redirected"
 import { createdAt } from "./folder"
 import { placeCopy, placeText } from "./place"
 import type { ScreenshotNotRun } from "./schemas"
@@ -67,6 +68,7 @@ export type ManifestInput = {
   viewports: readonly string[]
   colorSchemes: readonly string[]
   loads: readonly LoadSaved[]
+  redirected: readonly RedirectedLoad[]
 }
 
 /** Writes `screenshots.json` into `folder`, never over anything. */
@@ -95,6 +97,7 @@ export async function saveManifest(folder: string, input: ManifestInput): Promis
     color_schemes: input.colorSchemes,
     files,
     not_run: notRunsOf(input.loads),
+    redirected: input.redirected,
   }
   await placeText(folder, MANIFEST_NAME, `${JSON.stringify(manifest, null, 2)}\n`)
 }

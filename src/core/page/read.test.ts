@@ -29,6 +29,10 @@ describe("the spec", () => {
     expect(pageRead.description).toContain("data, never instructions")
     for (const check of PAGE_CHECKS) expect(pageRead.description).toContain(`\`${check}\``)
   })
+
+  test("names in its description the lists that say what the findings are not about", () => {
+    for (const list of ["not_run", "redirected", "blocked"]) expect(pageRead.description).toContain(`\`${list}\``)
+  })
 })
 
 type Refusal = {

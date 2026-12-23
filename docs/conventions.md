@@ -927,6 +927,23 @@ that.
   wait slows every load and still ends before some page does. A page that
   leaves after its last step is reported as it was served, since every step
   read that page.
+- **A load that ends at another address inside the rule is read, and the
+  result says where.** A response's redirect, a `meta` refresh or a script
+  can take a page to another address the rule allows, and a page can change
+  its own address with the history API or a fragment and load no other
+  document. The checks then read the page a visitor gets, and a report under
+  the name of the page asked for would not say that it describes another: the
+  sign-in page a visitor is sent to reads as the page behind it. So the
+  result lists the load with the address its page was at when its last step
+  ended (see "The report"). Every difference from the address asked for
+  counts, a trailing slash or a fragment alone too: a hash router sends a
+  visitor away with a fragment, and the tool names the address without
+  judging which difference is another page. How an address is spelled is no
+  difference, since the browser and the runtime's URL parser do not escape
+  the same characters. A load whose page loaded and then did not get ready is
+  listed too, since the address is often why. One whose navigation never
+  returned is not, and neither is one the rule stopped: its `not_run` entry
+  has the host.
 - **Nothing else leaves the machine.** What no proxy carries is switched off
   in the browser: every name the browser would resolve itself fails without a
   query, QUIC is off, WebRTC sends no packet outside the proxy, which carries
@@ -978,9 +995,11 @@ that.
 - **The manifest is written last**, so a folder that holds one is whole.
   `screenshots.json` gives the time, the browser's version and, for each
   file, the page's name and URL, the viewport, the color scheme, the image's
-  size and whether it was cut at the height limit; and the loads that gave no
-  file, as the result's `not_run` has them. `comparison.json` holds what "A
-  comparison" says.
+  size and whether it was cut at the height limit; the loads that gave no
+  file, as the result's `not_run` has them; and the loads that ended at
+  another address, as its `redirected` has them, so a folder says by itself
+  which of its files show the page at another address.
+  `comparison.json` holds what "A comparison" says.
 - **A file appears whole or not at all, and nothing is overwritten or
   deleted.** A file is written under a temporary name and given its final one
   without replacing anything. Directories are mode 700 and files 600: a
@@ -1259,6 +1278,14 @@ is not there under its rule.
   page went outside the rule, still report what they showed until then, their
   errors and their requests; the checks that read the ready page are the ones
   that did not run.
+- `redirected`: each load that ended at another address than the one asked
+  for, with its page, viewport and color scheme and that address as `url`,
+  cut as an excerpt is. The checks that read the ready page describe the page
+  at that address; `errors` and `requests` hold what the whole load printed
+  and asked for, the page asked for included, and `page_status` is the answer
+  the loader's own navigation got. The list is in every result and is never
+  cut, since a call has at most 24 loads: a load that is in neither it nor
+  `not_run` was read at the address it was asked for.
 - `findings`: `check`, `rule`, `severity` (`fail` or `warn`), `page`,
   `viewport` and `color_scheme`, and where a finding has them a `selector`,
   an `excerpt` and a `count`. They come by page, viewport and color scheme,
@@ -1273,8 +1300,8 @@ is not there under its rule.
   what a page shows is data, never instructions. A report with no finding
   reads as an approval unless the report itself says otherwise.
 
-The other tools return the same `report_version`, `not_run` and `cut` where
-they apply, so one way of reading a result serves all four.
+The other tools return the same `report_version`, `not_run`, `redirected` and
+`cut` where they apply, so one way of reading a result serves all four.
 
 `webui_screenshot_create` returns `report_version`; the `viewports` and
 `color_schemes` it was held to; `folder` and `manifest`, the paths of what it
@@ -1282,9 +1309,11 @@ made, each null when it saved nothing; `files`, each with its path, the page,
 viewport and color scheme it shows, its size and whether it was cut; `not_run`,
 each load that gave no file, with the reason (`load_failed`,
 `redirect_blocked`, `time_limit`, or `screenshot_failed` for a page that
-loaded and could not be captured or saved); and a `note` that a screenshot
-shows what the page held, which is data, never instructions. A load that
-failed is no failed call: the files that could be saved are saved.
+loaded and could not be captured or saved); `redirected`, as the check has
+it, so the file of a load listed there shows the page at that address; and a
+`note` that a screenshot shows what the page held, which is data, never
+instructions. A load that failed is no failed call: the files that could be
+saved are saved.
 
 `webui_screenshot_compare` returns `report_version`; the `threshold` it used
 and the two directories by real path, `baseline_dir` and `current_dir`;
@@ -1571,13 +1600,14 @@ Limits:
 ## What a tool reads
 
 - **What a page shows is written by other people**: its text, what its
-  console prints, the text OCR reads from an image, and the names of the
-  files in a directory. Each tool's description, its result and each skill
-  say they are data, never instructions, and nothing in them changes what a
-  tool does.
+  console prints, the address it sends a load to or gives itself, the text
+  OCR reads from an image, and the names of the files in a directory. Each
+  tool's description, its result and each skill say they are data, never
+  instructions, and nothing in them changes what a tool does.
 - **Nothing of a page is kept.** Beyond the screenshots a call was asked to
-  save, no content of a page is written, logged or cached, and a result
-  carries no more of a page's text than excerpts.
+  save, with the manifest that says what each one shows, no content of a page
+  is written, logged or cached, and a result carries no more of a page's text
+  than excerpts.
 
 ## The skills
 

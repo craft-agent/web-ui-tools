@@ -42,6 +42,10 @@ export type PageScript = {
   during?: () => void
   /** The page's URL once it has loaded; the URL it was sent to when left out. */
   url?: string
+  /** The page's URL from the first time it is asked whether its network went quiet, as of a page that went on by itself once it had loaded. */
+  urlAfterLoad?: string
+  /** The page's URL from the start of an evaluation on, when it gives one; `call` counts the page's evaluations from 0. */
+  urlWhileEvaluating?: (call: number) => string | undefined
   /** The value of an evaluated expression; `call` counts the page's evaluations from 0. */
   evaluate?: (expression: string, call: number) => unknown
   /** Whether the selector appears; it does when left out. */
@@ -163,7 +167,10 @@ function fakePage(context: FakeContext, scripts: Record<string, PageScript>): Fa
     mainFrame: () => MAIN_FRAME,
     async waitForLoadState(_state, options) {
       page.idles.push(options.timeout)
-      if (page.idles.length === 1) script.afterLoad?.forEach(emit)
+      if (page.idles.length === 1) {
+        current = script.urlAfterLoad ?? current
+        script.afterLoad?.forEach(emit)
+      }
       if (script.idle === false) throw timeoutError()
     },
     async waitForSelector(selector, options) {
@@ -171,6 +178,7 @@ function fakePage(context: FakeContext, scripts: Record<string, PageScript>): Fa
       if (script.selector === false) throw timeoutError()
     },
     async evaluate(expression) {
+      current = script.urlWhileEvaluating?.(page.evaluated.length) ?? current
       script.evaluating?.(page.evaluated.length).forEach(emit)
       page.evaluated.push(expression)
       return script.evaluate?.(expression, page.evaluated.length - 1)

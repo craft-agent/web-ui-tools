@@ -10,6 +10,7 @@ import {
   AT,
   STAMP,
   answerShots,
+  answerWith,
   createArgs,
   jsonOf,
   namesIn,
@@ -17,6 +18,7 @@ import {
   restoreClock,
   screenshotSetup,
   setClock,
+  shotReply,
   type ScreenshotSetup,
 } from "./screenshot.testing"
 
@@ -116,6 +118,7 @@ describe("a call whose loads all gave a file", () => {
         cut: false,
       })),
       not_run: [],
+      redirected: [],
     })
     const manifestTime = (await stat(result.manifest!)).mtimeMs
     for (const file of result.files) expect((await stat(file.path)).mtimeMs).toBeLessThanOrEqual(manifestTime)
@@ -141,6 +144,20 @@ describe("a call whose loads all gave a file", () => {
     expect(loads.map(({ steps }) => steps)).toEqual(
       [1, 2, 3, 4].map((n) => [{ kind: "screenshot", name: `shot-${n}` }]),
     )
+  })
+})
+
+describe("a load that ended at another address", () => {
+  test("is saved under its page's name, and the result and the manifest list it with the address", async () => {
+    const setup = await screenshotSetup()
+    const url = `${HOME_URL}login`
+    await setup.host.leave("shot-1.png", pngOf("one"))
+    await answerWith(setup, [shotReply(1, { redirected_to: url })])
+    const result = await invoke(screenshotCreate, createArgs(), setup.ctx)
+    const redirected = [{ page: "home", viewport: "1280x800", color_scheme: "light" as const, url }]
+    expect(result.files.map(({ path }) => path)).toEqual([join(result.folder!, "home-1280x800-light.png")])
+    expect(result.redirected).toEqual(redirected)
+    expect(await jsonOf(result.manifest!)).toMatchObject({ files: [{ page: "home", url: HOME_URL }], redirected })
   })
 })
 

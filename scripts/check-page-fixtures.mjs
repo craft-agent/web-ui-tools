@@ -11,6 +11,10 @@ const LEAVE_TO = `https://${OUTSIDE}/landed`
 /** What a page that leaves shows before it goes: an image with no text alternative, a missing image and an error. */
 const BEFORE_LEAVING = `<img id="leaving-bare" src="/ok.png"><img src="/missing.png" alt="missing">
 <script>console.error(${JSON.stringify(SAID_BEFORE_LEAVING)})</script>`
+/** Where the pages that go on to another page of this server end. */
+export const MOVED_TO = "/moved-to"
+/** The address the page that changes its own with the history API shows. */
+export const SHOWN_ADDRESS = "/moved-history/shown?tab=2"
 /** A data URL longer than the budget that cannot decode as an image. */
 export const BROKEN_DATA = `data:image/png;base64,${"A".repeat(100)}`
 
@@ -186,12 +190,25 @@ ${SCROLL_FADE_SCRIPT}</script>`),
     "/leave-back": html(
       `${BEFORE_LEAVING}<script>addEventListener("load", () => { location.href = "${LEAVE_TO}"; window.stop() })</script>`,
     ),
+    [MOVED_TO]: html('<p id="arrived">Arrived</p><button id="bare-button"></button>'),
+    "/moved-meta": html(`<meta http-equiv="refresh" content="0; URL=${MOVED_TO}"><img id="moved-bare" src="/ok.png">`),
+    "/moved-script": html(
+      `<img id="moved-bare" src="/ok.png"><script>addEventListener("load", () => { location.href = "${MOVED_TO}" })</script>`,
+    ),
+    "/moved-history": html(
+      `<img id="moved-bare" src="/ok.png"><script>history.replaceState(null, "", "${SHOWN_ADDRESS}")</script>`,
+    ),
+    "/spelled%7Cso": html("<p>Spelled</p>"),
   }
   return http.createServer((request, response) => {
     const path = request.url
     if (path === "/redirect") {
       response.statusCode = 302
       response.setHeader("location", `http://${OUTSIDE}/landed`)
+      response.end()
+    } else if (path === "/moved-redirect") {
+      response.statusCode = 302
+      response.setHeader("location", MOVED_TO)
       response.end()
     } else if (Object.hasOwn(pages, path)) {
       response.setHeader("content-type", "text/html")

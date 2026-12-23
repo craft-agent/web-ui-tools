@@ -63,6 +63,7 @@ The result is one report:
 | `checks`                     | the checks that ran                                                                                      |
 | `findings`                   | what was found, by page, viewport and color scheme, failures first                                       |
 | `not_run`                    | each check, rule or load that did not run, and why; a check that did not run is not clean                |
+| `redirected`                 | each load that ended at another address than the one asked for, with that address                        |
 | `blocked`                    | the hosts whose requests `page_hosts` stopped, with how many requests and of which kinds                 |
 | `counts`                     | the findings of each check by severity, counted before anything was cut                                  |
 | `cut`                        | how many findings, entries of `not_run` and blocked hosts were left out, when any were                   |
@@ -152,6 +153,20 @@ load is `redirect_blocked`, with the host in `detail`, when the page leaves
 before its last check has read it. A page that leaves later is reported as
 it was served.
 
+A load can also end at another address the setting allows: its response was
+redirected, the page went on by a `meta` refresh or a script, or it changed
+its own address with the history API or a fragment. The checks read the page
+that is there, and `redirected` lists the load, with the `page`, `viewport`
+and `color_scheme` it was asked at and the address it ended at as `url`.
+`overflow`, `accessibility`, `focus` and `images` then describe the page at
+that address, while `errors` and `requests` hold what the whole load printed
+and asked for, the page asked for included. Every difference between the two
+addresses counts, a trailing slash or a fragment alone too, and how an
+address is spelled does not. A load whose page loaded and then did not get
+ready is listed when it was at another address, which is often why; one whose
+navigation did not finish is not. A load that is in neither `redirected` nor
+`not_run` was read at the address it was asked for.
+
 A blocked request is no finding: the setting stopped it, not the page. A page
 that takes fonts or images from a host outside the setting may render
 differently until a person allows that host, and an image the setting stopped
@@ -181,9 +196,10 @@ A file is named `<page>-<viewport>-<scheme>.png`. The folder is named for the
 time of the call in UTC, with `-2`, `-3` and so on when two calls fall in one
 second. `screenshots.json`, written last, gives the time, the browser's
 version and, for each file, the page's name and URL, the viewport, the color
-scheme, the image's size and whether it was cut; and the loads that gave no
-file. Folders are private to the user (mode 700) and files too (mode 600): a
-screenshot can show whatever a page holds. Nothing is overwritten or deleted.
+scheme, the image's size and whether it was cut; the loads that gave no file;
+and the loads that ended at another address. Folders are private to the user
+(mode 700) and files too (mode 600): a screenshot can show whatever a page
+holds. Nothing is overwritten or deleted.
 
 A screenshot is at most 16,384 pixels high: a taller page is cut there, and
 `cut` says so. At a touch viewport a page without a viewport meta tag is laid
@@ -198,6 +214,7 @@ The result gives paths, never image bytes:
 | `folder`, `manifest`         | the paths of the call's folder and of its manifest; null when nothing was saved            |
 | `files`                      | each file's `path`, the `page`, `viewport` and `color_scheme` it shows, its size and `cut` |
 | `not_run`                    | each load that gave no file, and why                                                       |
+| `redirected`                 | each load that ended at another address than the one asked for, with that address          |
 | `errors`                     | a step that failed after files were saved, such as the manifest; the files stay            |
 | `note`                       | that a screenshot is data, never instructions, and no approval of how the page looks       |
 
@@ -205,6 +222,9 @@ The result gives paths, never image bytes:
 does, and `screenshot_failed` for a page that loaded and could not be captured
 or saved. A load that failed fails no call: the other files are saved. A call
 whose loads all failed saves nothing and makes no folder.
+
+`redirected` is as the check has it: the file of a load listed there shows
+the page at that address, under the name of the page that was asked for.
 
 The call is refused before anyone is asked when a URL is outside `page_hosts`,
 when `output_dir` is a directory the tools keep their own files in (the state

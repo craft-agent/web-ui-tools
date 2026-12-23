@@ -110,6 +110,27 @@ describe("a load the call did not reach", () => {
   })
 })
 
+describe("a load that ended at another address", () => {
+  const url = `${HOME_URL}login`
+
+  test("is listed with its page, viewport and color scheme, in the plan's order", async () => {
+    const result = await checked(
+      [loadReply(1, { redirected_to: url }), loadReply(2, { redirected_to: `${HOME_URL}m` })],
+      checkArgs({ viewports: [DESKTOP, PHONE] }),
+    )
+    expect(result.redirected).toEqual([
+      { ...LOAD, url },
+      { ...LOAD, viewport: PHONE, url: `${HOME_URL}m` },
+    ])
+  })
+
+  test("is in not_run and in redirected when it did not get ready", async () => {
+    const result = await checked([loadReply(1, { outcome: "load_failed", redirected_to: url })])
+    expect(result.not_run).toEqual([{ reason: "load_failed", ...LOAD }])
+    expect(result.redirected).toEqual([{ ...LOAD, url }])
+  })
+})
+
 describe("a call with loads of every outcome", () => {
   test("lists the entries in the plan's order and the checks that ran on at least one load", async () => {
     const args = checkArgs({
