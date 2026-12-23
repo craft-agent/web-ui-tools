@@ -11,6 +11,7 @@ import {
   MAX_RESULT_BYTES,
   REPORT_VERSION,
 } from "./limits"
+import { redirectedLoad } from "./redirected"
 import { COLOR_SCHEMES } from "./viewport"
 
 /** The methods of `webui_page_read`, in the order the schema lists them. */
@@ -136,6 +137,11 @@ export const pageReadOutput = z.object({
     .array(notRun)
     .describe(
       `Every check, rule or load that did not run, and loads whose frames were not checked or could not be counted, at most ${MAX_NOT_RUN}, the first in order. A check that did not run is not clean, and a rule that could not decide needs a person's look.`,
+    ),
+  redirected: z
+    .array(redirectedLoad)
+    .describe(
+      "Each load that ended at another address than the one asked for, by a redirect or by the page itself, in the call's order. The checks that read the ready page read the page at that address; `errors` and `requests` hold what the whole load printed and asked for.",
     ),
   findings: z
     .array(finding)

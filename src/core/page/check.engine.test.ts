@@ -28,6 +28,7 @@ describe("without a usable engine", () => {
       color_schemes: ["light"],
       checks: [],
       not_run: everyCheckNotRun(setup, "engine_missing"),
+      redirected: [],
       findings: [],
       blocked: [],
       counts: {},

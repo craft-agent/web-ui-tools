@@ -4,6 +4,7 @@ import type { CheckOutcome } from "./checks/spec"
 import { MAX_BLOCKED, MAX_EXCERPT, MAX_NOT_RUN, MAX_RESULT_BYTES, REPORT_VERSION } from "./limits"
 import type { PlannedLoad } from "./plan"
 import type { DriverLoadReply } from "./protocol"
+import type { RedirectedLoad } from "./redirected"
 import {
   PAGE_CHECKS,
   PAGE_REPORT_NOTE,
@@ -37,6 +38,8 @@ export type ReportInput = {
   loads: readonly LoadResult[]
   /** In the order they are listed; the first `MAX_NOT_RUN` are kept, and the byte budget may leave out more from the end. */
   notRun: readonly NotRun[]
+  /** The loads that ended at another address, in the plan's order; the result holds them all. */
+  redirected: readonly RedirectedLoad[]
   /** The most findings to return. */
   limit: number
 }
@@ -174,10 +177,10 @@ function gapBytes(count: number): number {
 /**
  * The lists that stay and what was left out, so the result fits the byte budget: findings are left out in `dropOrder`
  * until at most `limit` remain and it fits; if it still does not fit with no finding left, entries of `not_run` go
- * from the end, and then blocked hosts from the end. `shellBytes` is the result's JSON with every list empty and no
- * `cut`; each entry's own JSON size is added, plus the commas between entries and the `cut` they cause, so no step
- * serializes the result again. `before` is what was left out before this: the driver's own cut, the bound of `not_run`
- * and the hosts past `MAX_BLOCKED`.
+ * from the end, and then blocked hosts from the end. `shellBytes` is the result's JSON with these three lists empty and
+ * no `cut`, so `redirected`, which is never shortened, is whole in it; each entry's own JSON size is added, plus the
+ * commas between entries and the `cut` they cause, so no step serializes the result again. `before` is what was left
+ * out before this: the driver's own cut, the bound of `not_run` and the hosts past `MAX_BLOCKED`.
  */
 function fitLists(lists: Lists, shellBytes: number, limit: number, before: Left): { kept: Lists; left: Left } {
   const findingSizes = lists.findings.map(bytesOf)
@@ -231,7 +234,8 @@ function fitLists(lists: Lists, shellBytes: number, limit: number, before: Left)
  * Builds the result from what the checks found. `counts` cover every finding, the driver's own cut included. `not_run`
  * holds the first {@link MAX_NOT_RUN} entries. `limit` and then the byte budget of {@link MAX_RESULT_BYTES} leave
  * findings out from the lowest severity up, the last of a severity first, then entries of `not_run` and blocked hosts
- * from the end; what stays keeps its order. `cut` is present only when something was left out.
+ * from the end; what stays keeps its order. `redirected` is never shortened. `cut` is present only when something was
+ * left out.
  */
 export function buildReport(input: ReportInput): PageReadOutput {
   const findings = input.loads.flatMap(findingsOf)
@@ -244,6 +248,7 @@ export function buildReport(input: ReportInput): PageReadOutput {
     color_schemes: [...input.colorSchemes],
     checks,
     not_run: kept.notRun,
+    redirected: [...input.redirected],
     findings: kept.findings,
     blocked: kept.blocked,
     counts,

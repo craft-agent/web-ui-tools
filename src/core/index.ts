@@ -131,6 +131,7 @@ export { MAX_PAGES } from "./page/arguments"
 export { DEFAULT_LIMIT, MAX_EXCERPT, MAX_LIMIT, MAX_RESULT_BYTES, REPORT_VERSION } from "./page/limits"
 export { pageLoadsOf, planLoads, type LoadPlan, type NamedPage, type PlanInput, type PlannedLoad } from "./page/plan"
 export { pageRead } from "./page/read"
+export type { RedirectedLoad } from "./page/redirected"
 export {
   NOT_RUN_REASONS,
   PAGE_CHECKS,

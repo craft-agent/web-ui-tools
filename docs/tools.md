@@ -63,6 +63,7 @@ The result is one report:
 | `checks`                     | the checks that ran                                                                                      |
 | `findings`                   | what was found, by page, viewport and color scheme, failures first                                       |
 | `not_run`                    | each check, rule or load that did not run, and why; a check that did not run is not clean                |
+| `redirected`                 | each load that ended at another address than the one asked for, with that address                        |
 | `blocked`                    | the hosts whose requests `page_hosts` stopped, with how many requests and of which kinds                 |
 | `counts`                     | the findings of each check by severity, counted before anything was cut                                  |
 | `cut`                        | how many findings, entries of `not_run` and blocked hosts were left out, when any were                   |
@@ -151,6 +152,20 @@ a `meta` refresh or a script. The setting stops that request too, and the
 load is `redirect_blocked`, with the host in `detail`, when the page leaves
 before its last check has read it. A page that leaves later is reported as
 it was served.
+
+A load can also end at another address the setting allows: its response was
+redirected, the page went on by a `meta` refresh or a script, or it changed
+its own address with the history API or a fragment. The checks read the page
+that is there, and `redirected` lists the load, with the `page`, `viewport`
+and `color_scheme` it was asked at and the address it ended at as `url`.
+`overflow`, `accessibility`, `focus` and `images` then describe the page at
+that address, while `errors` and `requests` hold what the whole load printed
+and asked for, the page asked for included. Every difference between the two
+addresses counts, a trailing slash or a fragment alone too, and how an
+address is spelled does not. A load whose page loaded and then did not get
+ready is listed when it was at another address, which is often why; one whose
+navigation did not finish is not. A load that is in neither `redirected` nor
+`not_run` was read at the address it was asked for.
 
 A blocked request is no finding: the setting stopped it, not the page. A page
 that takes fonts or images from a host outside the setting may render
