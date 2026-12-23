@@ -226,10 +226,13 @@ describe("driverReplySchema", () => {
     expect(driverReplySchema.parse(JSON.parse(JSON.stringify(reply)))).toEqual(reply)
   })
 
-  test.each(["loaded", "load_failed", "redirect_blocked", "time_limit"])("accepts the outcome %s", (outcome) => {
-    const detail = outcome === "loaded" ? undefined : "why"
-    expect(driverReplySchema.safeParse({ ...reply, loads: [{ ...loadReply, outcome, detail }] }).success).toBe(true)
-  })
+  test.each(["loaded", "load_failed", "redirect_blocked", "navigated", "time_limit"])(
+    "accepts the outcome %s",
+    (outcome) => {
+      const detail = outcome === "loaded" ? undefined : "why"
+      expect(driverReplySchema.safeParse({ ...reply, loads: [{ ...loadReply, outcome, detail }] }).success).toBe(true)
+    },
+  )
 
   test("accepts a load that never answered", () => {
     const failed = {

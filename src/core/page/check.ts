@@ -16,7 +16,11 @@ import { PAGE_CHECKS, type NotRun, type PageCheck, type PageReadInput, type Page
 type PlannedCheck = { spec: PageCheckSpec; steps: readonly DriverStep[] }
 
 /** The outcomes of a load that showed something before it stopped: what it printed and asked for is still reported. */
-const SHOWED_SOMETHING: ReadonlySet<DriverLoadReply["outcome"]> = new Set(["load_failed", "redirect_blocked"])
+const SHOWED_SOMETHING: ReadonlySet<DriverLoadReply["outcome"]> = new Set([
+  "load_failed",
+  "redirect_blocked",
+  "navigated",
+])
 
 type CheckPlan = { plan: LoadPlan; request: PagesRequest }
 

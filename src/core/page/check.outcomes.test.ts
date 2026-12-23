@@ -98,6 +98,36 @@ describe("a page that went outside the rule", () => {
   })
 })
 
+describe("a page that went on while it was read", () => {
+  const DETAIL = `The page went on to ${HOME_URL}next while it was read.`
+  const gone = {
+    outcome: "navigated" as const,
+    detail: DETAIL,
+    console: [{ type: "error", text: "said before it went on", url: null }],
+  }
+
+  test("is a whole-load not_run that says where it went, and still reports its errors and its requests", async () => {
+    const result = await checked([loadReply(1, gone)])
+    expect(result.not_run).toEqual([{ reason: "navigated", ...LOAD, detail: DETAIL }])
+    expect(result.checks).toEqual(["errors", "requests"])
+    expect(result.findings).toEqual([
+      { check: "errors", rule: "console_error", severity: "fail", ...LOAD, excerpt: "said before it went on" },
+    ])
+    expect(result.counts).toEqual({ errors: { fail: 1, warn: 0 }, requests: { fail: 0, warn: 0 } })
+  })
+
+  test("is no failed page: a subresource that failed before it went on is a finding, and `page_failed` is not", async () => {
+    const reply = { ...gone, http_failures: [{ url: `${HOME_URL}missing.png`, status: 404, kind: "image" }] }
+    const result = await checked([loadReply(1, reply)])
+    expect(result.findings.map((finding) => finding.rule)).toEqual(["console_error", "subresource_status"])
+  })
+
+  test("reads no result of a step, even when the reply holds some", async () => {
+    const result = await checked([loadReply(1, { ...gone, steps: checkStepResults() })])
+    expect(result.checks).toEqual(["errors", "requests"])
+  })
+})
+
 describe("a load the call did not reach", () => {
   const late = { outcome: "time_limit" as const, detail: "not carried", status: null, final_url: null }
 

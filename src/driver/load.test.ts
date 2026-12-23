@@ -111,6 +111,11 @@ describe("a page that loads", () => {
     expect(reply.ready).toEqual({ selector: "found", quiet: true, warmed: false })
     expect(page.selectors).toEqual([{ selector: "main h1", timeout: 30_000 }])
   })
+
+  test("waits for a quiet network once, with a selector or without one, when the page stays", async () => {
+    expect((await load({}, { wait_for: "main h1" })).page.idles).toEqual([5_000])
+    expect((await load({})).page.idles).toEqual([5_000])
+  })
 })
 
 describe("the warm-up", () => {
@@ -345,16 +350,6 @@ describe("a page that leaves once it has loaded", () => {
         ],
         evaluate: () => 7,
       },
-      { steps: [step] },
-    )
-    expect(reply.outcome).toBe("loaded")
-    expect(reply.steps).toEqual([{ ok: true, kind: "evaluate", value: 7 }])
-  })
-
-  test("is loaded when it went on to an address the rule allows", async () => {
-    const next = fakeRequest("http://localhost:3000/next", { navigation: true, kind: "document" })
-    const { reply } = await load(
-      { afterLoad: [{ event: "request", payload: next }], evaluate: () => 7 },
       { steps: [step] },
     )
     expect(reply.outcome).toBe("loaded")
