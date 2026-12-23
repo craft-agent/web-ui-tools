@@ -75,6 +75,18 @@ function redirectsOf(response: PageResponse | null): string[] {
   return urls
 }
 
+/**
+ * The verdict of a load whose page went to a host outside the rule, by a redirect or by itself; nothing when it did
+ * not.
+ */
+function leftVerdict(watch: Watch): Verdict | undefined {
+  if (watch.outsideNavigation === undefined) return undefined
+  return {
+    outcome: "redirect_blocked",
+    detail: `The page went to ${watch.outsideNavigation}, which is outside the allowed hosts.`,
+  }
+}
+
 /** Navigates the page, and says how that went; the page's events have told `watch` what was asked of the rule. */
 async function navigate(
   page: Page,
@@ -87,12 +99,8 @@ async function navigate(
   try {
     response = await page.goto(load.url, { waitUntil: "load", timeout: timeoutOf(budget) })
   } catch (error) {
-    if (watch.outsideNavigation !== undefined) {
-      return refusal({
-        outcome: "redirect_blocked",
-        detail: `The page went to ${watch.outsideNavigation}, which is outside the allowed hosts.`,
-      })
-    }
+    const left = leftVerdict(watch)
+    if (left !== undefined) return refusal(left)
     const detail = isTimeoutError(error)
       ? `The page was not ready within ${Math.ceil(budget / 1000)} s.`
       : errorLine(error)
@@ -106,7 +114,10 @@ async function navigate(
   }
 }
 
-/** Loads the page, waits until it is ready and runs the load's steps; what went wrong is the outcome, never a throw. */
+/**
+ * Loads the page, waits until it is ready and runs the load's steps; what went wrong is the outcome, never a throw.
+ * A page that goes to a host outside the rule by itself before its last step ended is `redirect_blocked`.
+ */
 async function drive(env: LoadEnv, load: DriverLoad, page: Page, watch: Watch): Promise<Progress> {
   const budget = Math.min(env.pageTimeoutMs, env.deadline - env.now())
   const readyBy = env.now() + budget
@@ -119,6 +130,8 @@ async function drive(env: LoadEnv, load: DriverLoad, page: Page, watch: Watch): 
     const { ready, selectorFound } = await awaitReady(page, load, () => Math.max(0, readyBy - env.now()))
     progress.ready = ready
     if (!selectorFound) progress.verdict = { outcome: "load_failed", detail: SELECTOR_MISSING }
+    // A page that left for a host outside the rule while it got ready is blocked, whatever else went wrong meanwhile.
+    progress.verdict = leftVerdict(watch) ?? progress.verdict
   }
   if (progress.verdict.outcome !== "redirect_blocked" && env.now() >= env.deadline) {
     progress.verdict = { outcome: "time_limit", detail: TIME_UP }
@@ -131,9 +144,16 @@ async function drive(env: LoadEnv, load: DriverLoad, page: Page, watch: Watch): 
       remaining: () => env.deadline - env.now(),
     }
     for (const step of load.steps) {
+      if (watch.outsideNavigation !== undefined) break
       progress.steps.push(
         env.now() >= env.deadline ? { ok: false, kind: step.kind, error: TIME_UP } : await runStep(stepEnv, step),
       )
+    }
+    const left = leftVerdict(watch)
+    if (left !== undefined) {
+      // No step's result is kept: a step may have read the document the stopped navigation left.
+      progress.verdict = left
+      progress.steps = []
     }
   }
   return progress

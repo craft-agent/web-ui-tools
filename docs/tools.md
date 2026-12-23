@@ -134,17 +134,23 @@ promise that it matches one element.
 | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | `engine_missing`, `engine_mismatch` | every check, with the command a person runs to install the browser                                                                        |
 | `load_failed`                       | the checks that read the ready page, for a page that did not get ready                                                                    |
-| `redirect_blocked`                  | a page that redirected to a host outside the setting                                                                                      |
+| `redirect_blocked`                  | the checks that read the ready page, for a page that redirected to a host outside the setting or went to one by itself                    |
 | `time_limit`                        | a load the call did not reach                                                                                                             |
 | `check_failed`                      | one check on one load: its script failed in the page, or gave no reading                                                                  |
 | `undecided`                         | one rule of the accessibility check on one load: it could neither pass nor fail some elements, such as text over an image; a person looks |
 | `stop_limit`                        | the stops past the limit of a focus walk on one load, with how many it visited                                                            |
 | `frames_not_checked`                | what is inside the frames a page shows, with how many: no check looks in                                                                  |
 
-A page that did not get ready still reports the errors and requests it showed
-until then. The checks run under the page's own Content-Security-Policy and
-change nothing of the page. `not_run` holds at most 100 entries, and `cut`
-counts the rest.
+A page that did not get ready, and one that went to a host outside the
+setting, still report the errors and requests they showed until then. The
+checks run under the page's own Content-Security-Policy and change nothing of
+the page. `not_run` holds at most 100 entries, and `cut` counts the rest.
+
+A page can go to a host outside the setting by itself once it has loaded, by
+a `meta` refresh or a script. The setting stops that request too, and the
+load is `redirect_blocked`, with the host in `detail`, when the page leaves
+before its last check has read it. A page that leaves later is reported as
+it was served.
 
 A blocked request is no finding: the setting stopped it, not the page. A page
 that takes fonts or images from a host outside the setting may render

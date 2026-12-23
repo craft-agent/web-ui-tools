@@ -912,8 +912,21 @@ that.
 - **A page whose URL is outside the rule refuses the whole call**, as
   `forbidden` with `details.reason` `host_not_allowed` and the host, before
   any request and before any approval is asked (a gate; see "Write classes").
-  A page that redirects outside the rule is not checked, and `not_run` says
-  so.
+  A page that redirects outside the rule is not read: no check that reads
+  the ready page runs, and `not_run` says so.
+- **A page that goes outside the rule by itself is not read either.** Once a
+  page has loaded, a `meta` refresh or a script can send its main frame to a
+  host outside the rule. The request is refused, and the browser is left with
+  an empty document: a check that read it would report that document's faults
+  as the page's. The load is `redirect_blocked`, with the host, when such a
+  navigation starts before the last step of the load has ended, and no step's
+  result is kept, since a step may have read the empty document. A navigation
+  the page takes back, or replaces with another, went nowhere and does not
+  count. What the page printed and asked for until then is still reported
+  (see "The report"). The loader adds no wait to see whether a page leaves: a
+  wait slows every load and still ends before some page does. A page that
+  leaves after its last step is reported as it was served, since every step
+  read that page.
 - **Nothing else leaves the machine.** What no proxy carries is switched off
   in the browser: every name the browser would resolve itself fails without a
   query, QUIC is off, WebRTC sends no packet outside the proxy, which carries

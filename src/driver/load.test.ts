@@ -1,12 +1,14 @@
 import { describe, expect, test } from "bun:test"
 import type { DriverLoad, DriverLoadReply } from "../core/page/protocol"
 import {
+  CHILD_FRAME,
   fakeClock,
   fakeLibrary,
   fakeRequest,
   fakeResponse,
   loadEnv,
   timeoutError,
+  type Emission,
   type FakePage,
   type Fakes,
   type PageScript,
@@ -226,5 +228,136 @@ describe("a page that does not load", () => {
     )
     expect(reply).toMatchObject({ outcome: "time_limit", status: 200, steps: [] })
     expect(page.evaluated).toEqual([])
+  })
+})
+
+describe("a page that leaves once it has loaded", () => {
+  const leaving = fakeRequest("https://elsewhere.example/landing", { navigation: true, kind: "document" })
+  const leaves: Emission = { event: "request", payload: leaving }
+  const detail = "The page went to elsewhere.example, which is outside the allowed hosts."
+  const step = { kind: "evaluate" as const, script: "() => 1" }
+  const took = fakeRequest("https://elsewhere.example/landing", {
+    navigation: true,
+    kind: "document",
+    error: "net::ERR_ABORTED",
+  })
+
+  test("is blocked when its main frame went to a host outside the rule while it got ready: no step runs, and its own status stays", async () => {
+    const { reply, page } = await load({ afterLoad: [leaves] }, { steps: [step] })
+    expect(reply).toMatchObject({ outcome: "redirect_blocked", detail, status: 200, final_url: URL, steps: [] })
+    expect(page.evaluated).toEqual([])
+  })
+
+  test("is blocked, not a failed load, when its selector did not appear because it left", async () => {
+    const { reply } = await load({ afterLoad: [leaves], selector: false }, { wait_for: "main h1" })
+    expect(reply).toMatchObject({ outcome: "redirect_blocked", detail })
+  })
+
+  test("is blocked when it left while a step ran: no later step runs and no step's result is kept", async () => {
+    const { reply, page } = await load(
+      { evaluating: (call) => (call === 0 ? [leaves] : []), evaluate: () => 1 },
+      { steps: [step, step] },
+    )
+    expect(reply).toMatchObject({ outcome: "redirect_blocked", steps: [] })
+    expect(page.evaluated).toHaveLength(1)
+  })
+
+  test("is blocked when it left during its last step", async () => {
+    const { reply } = await load({ evaluating: () => [leaves], evaluate: () => 1 }, { steps: [step] })
+    expect(reply).toMatchObject({ outcome: "redirect_blocked", steps: [] })
+  })
+
+  test("is loaded, with its step's result, when it left after its last step", async () => {
+    const { reply } = await load({ atClose: [leaves], evaluate: () => 7 }, { steps: [step] })
+    expect(reply.outcome).toBe("loaded")
+    expect(reply.steps).toEqual([{ ok: true, kind: "evaluate", value: 7 }])
+  })
+
+  test("is loaded when the page took that navigation back", async () => {
+    const { reply } = await load(
+      {
+        afterLoad: [
+          { event: "request", payload: took },
+          { event: "requestfailed", payload: took },
+        ],
+        evaluate: () => 7,
+      },
+      { steps: [step] },
+    )
+    expect(reply.outcome).toBe("loaded")
+    expect(reply.steps).toEqual([{ ok: true, kind: "evaluate", value: 7 }])
+  })
+
+  test("is blocked by the navigation that followed one it took back", async () => {
+    const { reply } = await load(
+      {
+        afterLoad: [{ event: "request", payload: took }, { event: "requestfailed", payload: took }, leaves],
+      },
+      { steps: [step] },
+    )
+    expect(reply).toMatchObject({ outcome: "redirect_blocked", detail, steps: [] })
+  })
+
+  test("stays blocked when an older navigation is cancelled after the one that failed", async () => {
+    const older = fakeRequest("https://first.example/", {
+      navigation: true,
+      kind: "document",
+      error: "net::ERR_ABORTED",
+    })
+    const failed = fakeRequest(leaving.url(), {
+      navigation: true,
+      kind: "document",
+      error: "net::ERR_TUNNEL_CONNECTION_FAILED",
+    })
+    const { reply } = await load({
+      afterLoad: [
+        { event: "request", payload: older },
+        leaves,
+        { event: "requestfailed", payload: failed },
+        { event: "requestfailed", payload: older },
+      ],
+    })
+    expect(reply).toMatchObject({ outcome: "redirect_blocked", detail })
+  })
+
+  test("is blocked, not out of time, when the run's time also ran out", async () => {
+    const clock = fakeClock()
+    const { reply } = await load(
+      { afterLoad: [leaves], during: () => clock.advance(5_000) },
+      {},
+      { now: clock.now, deadline: 5_000 },
+    )
+    expect(reply.outcome).toBe("redirect_blocked")
+  })
+
+  test("is loaded when a frame of it, or a request that is no navigation, went outside the rule", async () => {
+    const frame = fakeRequest("https://elsewhere.example/frame", {
+      navigation: true,
+      kind: "document",
+      frame: CHILD_FRAME,
+    })
+    const script = fakeRequest("https://cdn.example/a.js", { kind: "script" })
+    const { reply } = await load(
+      {
+        afterLoad: [
+          { event: "request", payload: frame },
+          { event: "request", payload: script },
+        ],
+        evaluate: () => 7,
+      },
+      { steps: [step] },
+    )
+    expect(reply.outcome).toBe("loaded")
+    expect(reply.steps).toEqual([{ ok: true, kind: "evaluate", value: 7 }])
+  })
+
+  test("is loaded when it went on to an address the rule allows", async () => {
+    const next = fakeRequest("http://localhost:3000/next", { navigation: true, kind: "document" })
+    const { reply } = await load(
+      { afterLoad: [{ event: "request", payload: next }], evaluate: () => 7 },
+      { steps: [step] },
+    )
+    expect(reply.outcome).toBe("loaded")
+    expect(reply.steps).toEqual([{ ok: true, kind: "evaluate", value: 7 }])
   })
 })
