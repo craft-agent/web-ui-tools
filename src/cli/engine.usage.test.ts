@@ -24,7 +24,10 @@ describe("engine command line", () => {
     [["status", "--bogus"], 'Unknown option "--bogus".'],
     [["status", "--read-only"], 'Unknown option "--read-only".'],
     [["status", "--no-browser-sandbox"], 'Unknown option "--no-browser-sandbox".'],
-    [["install", "--no-browser-sandbox=true"], "Option --no-browser-sandbox takes no value."],
+    [
+      ["install", "--no-browser-sandbox=yes"],
+      'Unknown value "yes" in --no-browser-sandbox; use one of 1, true, 0, false.',
+    ],
     [["install", "--toolsets=alpha"], 'Unknown option "--toolsets".'],
     [["install", "--state-dir"], "Option --state-dir needs a value."],
     [["status", "--state-dir="], "Option --state-dir needs a value."],

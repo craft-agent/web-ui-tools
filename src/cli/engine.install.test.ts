@@ -100,6 +100,16 @@ describe("engine install", () => {
     expect(await startWord(fake)).toBe("no-sandbox")
   })
 
+  test("--no-browser-sandbox=false keeps the sandbox a variable takes away", async () => {
+    const { fake, stateDir, io } = await installSurroundings()
+    const run = await cli(["engine", "install", STATE_DIR_FLAG, stateDir, "--no-browser-sandbox=false"], "", {
+      ...io,
+      env: { ...fake.env, DEMO_NO_BROWSER_SANDBOX: "true" },
+    })
+    expect(run.code).toBe(EXIT_OK)
+    expect(await startWord(fake)).toBe("sandbox")
+  })
+
   test("an unreadable variable is a usage error", async () => {
     const { fake, stateDir, io } = await installSurroundings()
     const run = await cli(["engine", "install", STATE_DIR_FLAG, stateDir], "", {
