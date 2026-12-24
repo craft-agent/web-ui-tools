@@ -122,8 +122,8 @@ export type Watch = {
   onceNoneListed(over: number): Promise<void>
   /**
    * Settles with the first navigation listed after the first `over` once the page can no longer take one of them
-   * back: its document has arrived, or its request has failed for another reason than an abort. At once when that
-   * already holds; never while it does not.
+   * back: its document has arrived or has loaded, or its request has failed for another reason than an abort. At once
+   * when that already holds; never while it does not.
    */
   onceArrived(over: number): Promise<Navigation>
   /**
@@ -172,7 +172,7 @@ export function watchPage(
         (later) => later.length === 0,
         () => undefined,
       ),
-    onceArrived: (over) => waitListed(over, (later) => later.some(({ arrived }) => arrived), firstOf),
+    onceArrived: (over) => waitListed(over, (later) => later.some(({ arrived, loaded }) => arrived || loaded), firstOf),
     failedRequestOf: (navigation) => courses.find((course) => course.navigation === navigation)?.failedRequest,
   }
 
@@ -228,7 +228,7 @@ export function watchPage(
   }
   /** The waits on the listed navigations that have not settled yet. */
   const listedWaits: ListedWait[] = []
-  /** Settles those waits that now hold; call it after the list or an `arrived` changed. */
+  /** Settles those waits that now hold; call it after the list, an `arrived` or a `loaded` changed. */
   const tellListed = () => {
     for (const wait of listedWaits.splice(0)) {
       const later = courses.slice(wait.over)
