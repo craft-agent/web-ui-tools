@@ -46,6 +46,9 @@ export type Navigation = {
   answer: { url: string; status: number } | undefined
 }
 
+/** A failed request, as the reply carries it. */
+type FailedRequest = DriverLoadReply["failed_requests"][number]
+
 /** What the watch keeps of a listed navigation, to tell how far it has come. */
 type Course = {
   navigation: Navigation
@@ -62,6 +65,8 @@ type Course = {
   ended: boolean
   /** Whether its document has loaded, or that of a later one has, which took its place so that it never will. */
   loaded: boolean
+  /** The entry its failed request made among the watch's failed requests, when it made one. */
+  failedRequest?: FailedRequest
 }
 
 /** Whether two addresses are one without regard to their fragments. */
@@ -94,6 +99,16 @@ export type Watch = {
   underWay: Navigation | undefined
   /** The kinds of request that were made to a host and port outside the rule, sorted and without repeats. */
   kindsOf(host: string, port: number): string[]
+  /**
+   * Settles with the last navigation listed once it has failed, at once when it already has; never while that one has
+   * not. A failed navigation that becomes the last one, as a later one is taken back, settles it too.
+   */
+  onceFailed(): Promise<Navigation>
+  /**
+   * The entry of `failedRequests` that the failure of the navigation's request made, the object itself; nothing when it
+   * made none, as the navigation did not fail or its request went outside the rule.
+   */
+  failedRequestOf(navigation: Navigation): FailedRequest | undefined
 }
 
 function keyOf({ host, port }: Endpoint): string {
@@ -123,6 +138,12 @@ export function watchPage(
     navigations: [],
     underWay: undefined,
     kindsOf: (host, port) => [...(outside.get(keyOf({ host, port })) ?? [])].sort(),
+    onceFailed: () =>
+      new Promise((resolve) => {
+        failureWaits.push(resolve)
+        tellFailed()
+      }),
+    failedRequestOf: (navigation) => courses.find((course) => course.navigation === navigation)?.failedRequest,
   }
 
   /** Remembers a request to a host outside the rule under its kind; the endpoint when it is outside, else `undefined`. */
@@ -167,6 +188,14 @@ export function watchPage(
     watch.underWay = last?.loaded === false ? last.navigation : undefined
   }
   const courseOf = (request: PageRequest) => courses.find(({ lastRequest }) => lastRequest === request)
+  /** What settles each wait for a failed navigation that has not settled yet. */
+  const failureWaits: ((failed: Navigation) => void)[] = []
+  /** Settles those waits when the last navigation listed has failed; call it after a failure or a removal. */
+  const tellFailed = () => {
+    const last = courses.at(-1)?.navigation
+    if (last?.failure === undefined) return
+    for (const settle of failureWaits.splice(0)) settle(last)
+  }
   /** How many entries of each kind the watch holds now, and the hosts refused until now. */
   const heldNow = (): Navigation["held"] => ({
     console: watch.console.length,
@@ -183,6 +212,7 @@ export function watchPage(
       redirected.lastRequest = request
       redirected.answered = false
       redirected.ended = false
+      redirected.navigation.answer = undefined
       return
     }
     const navigation: Navigation = {
@@ -271,13 +301,16 @@ export function watchPage(
         if (error !== ABORTED_FAILURE) course.navigation.failure = { url: request.url(), error }
       }
     }
-    if (note(request, error === ABORTED_FAILURE)) return
-    if (error === ABORTED_FAILURE) return
-    watch.failedRequests.push({
-      url: replyText(request.url()),
-      error: replyText(error),
-      kind: replyText(request.resourceType()),
-    })
+    if (!note(request, error === ABORTED_FAILURE) && error !== ABORTED_FAILURE) {
+      const entry = {
+        url: replyText(request.url()),
+        error: replyText(error),
+        kind: replyText(request.resourceType()),
+      }
+      watch.failedRequests.push(entry)
+      if (course !== undefined) course.failedRequest = entry
+    }
+    tellFailed()
   })
   page.on("response", (response) => {
     const request = response.request()
