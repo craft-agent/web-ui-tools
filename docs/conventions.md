@@ -954,7 +954,32 @@ that.
   drop the error of a page that sends its visitor on, and a status under the
   address of another document would name a page that answered well. A
   document whose request failed after its answer is not among them: it did
-  not load, which the next rule reports.
+  not load, which the next two rules report.
+- **A page whose own document does not load says so once, and at once.**
+  Nothing answers at its address, the connection or its encryption fails, a
+  redirect leads to such an address or never ends, or the body fails after
+  its answer. The load is `load_failed`, and its entry is "The page did not
+  load:", the error, the address that failed, and the address the navigation
+  started at when a redirect led from it to another. The library's own line
+  names the address asked for alone, so a redirect to a server that is down
+  read as a fault of the address asked for, and it has no line for a body
+  that failed. The error comes first, so that a long address does not push it
+  out of an excerpt. The entry is the one finding of the failure: the
+  document's failed request is no failed request of a subresource beside it,
+  and its status is no finding either when it had answered with an HTTP error
+  before its body failed, as for a document a page goes on to. Where no entry
+  says the failure, because the page had gone on from a document cut short to
+  another that loaded, that request stays listed and is the one finding. The
+  loader stops waiting as soon as the browser has told of the failure, for
+  the page to load and for the selector of `wait_for`: no `load` follows a
+  document that failed, so the wait takes the page's time and ends in the
+  same verdict. It adds no wait to see whether the page still goes somewhere
+  either: that would slow every failed load, and the verdict would depend on
+  how fast a page moves. A document cut short that would still send its page
+  on is therefore a failed load. The library's line stays the entry of a
+  navigation the browser tells of no failure for, such as an address that
+  starts a download or answers with no content, and a page that neither
+  loaded nor failed in its time is said not to have been ready in it.
 - **A page that goes on to an address that does not load is a failed load.**
   A `meta` refresh or a script can also send a page to an address inside the
   rule that does not load: nothing answers there, the connection or its
@@ -970,13 +995,15 @@ that.
   out of an excerpt. A request the page or the browser cancelled is no
   failure: that navigation went nowhere. The failure is said before a
   selector that did not appear and before a page that was not ready in time,
-  since the address the page went to is why. What the page printed and asked
-  for until the navigation started is still reported, as for a page that
-  goes on while it is read, and the load is not listed among those that
-  ended at another address. A navigation that starts once the loader reads
-  the page, or has neither loaded nor failed by then, makes the load
-  `navigated` whatever becomes of it: learning how it ends would take a wait,
-  and the verdict would depend on how fast an address fails.
+  since the address the page went to is why, and neither is waited for once
+  the browser has told of the failure, as for a page whose own document
+  failed. What the page printed and asked for until the navigation started is
+  still reported, as for a page that goes on while it is read, and the load
+  is not listed among those that ended at another address. A navigation that
+  starts once the loader reads the page, or has neither loaded nor failed by
+  then, makes the load `navigated` whatever becomes of it: learning how it
+  ends would take a wait, and the verdict would depend on how fast an address
+  fails.
 - **A page that goes on to another document while it is read is not read.**
   The loader reads a page from its warm-up scroll until the last step of the
   load has ended, and a page can start for another document in that time: by
@@ -1445,6 +1472,8 @@ What is no finding of its own:
 - **The browser's own line about a request that failed**, where the report
   lists the request, as a failure or among the blocked. One fault is one
   finding.
+- **The failed request of the page's own document**, where the load's entry
+  says that the page did not load. The entry is that fault's finding.
 - **A request the page or the browser cancelled.** It did not fail.
 - **A console message of another type than error.** The loader keeps errors
   alone, so a page's logging never pushes one out of what a reply holds.

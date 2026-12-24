@@ -171,15 +171,27 @@ not get ready is listed when it was at another address, which is often why;
 one whose navigation did not finish is not. A load that is in neither
 `redirected` nor `not_run` was read at the address it was asked for.
 
+A page whose own document does not load is `load_failed` as soon as the
+browser tells of it: nothing answers at its address, the connection fails, a
+redirect leads to such an address, or the body fails after its answer.
+`detail` and the `page_failed` finding say how it failed and where: "The page
+did not load:", the browser's error and the address that failed, and after
+", reached from" the address asked for, when a redirect led from it to the
+other. That finding is the only one of the failure: the document's own
+request is no `subresource_failed` beside it, and a document that failed
+after it had answered with an HTTP error has no `page_status`.
+
 A page can go on by itself to an address that does not load, too: nothing
 answers there, the connection fails, or the document fails on its way. The
 browser is then left with its own error page, or with a document cut short,
 and no check reads either. The load is `load_failed` when the navigation has
-failed by the time the check would start to read the page. `detail` and the `page_failed` finding say how that
-failed and where: "The page went on to an address that did not load:", the
-browser's error, and the address. The load is not in `redirected`, and
-`errors` and `requests` hold what the page printed and asked for until it
-went.
+failed by the time the check would start to read the page, and the check
+waits no longer for the page to load, or for the selector of `wait_for`, once
+the browser has told of the failure. `detail` and the `page_failed` finding
+say how that failed and where: "The page went on to an address that did not
+load:", the browser's error, and the address. The load is not in
+`redirected`, and `errors` and `requests` hold what the page printed and
+asked for until it went.
 
 A page can also go on to another document while it is read: the check
 scrolls a page down and back before it reads it, and its checks take a
