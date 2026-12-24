@@ -27,6 +27,8 @@ export const MAX_SCREENSHOT_HEIGHT = 16_384
 export const MIN_VIEWPORT = 240
 /** The largest viewport side in pixels, as the conventions give it. */
 export const MAX_VIEWPORT = 2_560
+/** The status from which an answer is an HTTP error. */
+export const ERROR_STATUS = 400
 
 /** The fewest and the most milliseconds a page may take to be ready. */
 const PAGE_TIMEOUT_MS = { min: 1_000, max: 120_000 }

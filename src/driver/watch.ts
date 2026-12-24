@@ -1,7 +1,7 @@
 import { sameAddress } from "../core/page/address"
 import { endpointOf, type Endpoint } from "../core/page/endpoint"
 import { ruleHolds, type HostRule } from "../core/page/hosts"
-import { replyText, type DriverLoadReply } from "../core/page/protocol"
+import { ERROR_STATUS, replyText, type DriverLoadReply } from "../core/page/protocol"
 import { attempt, errorLine } from "./failure"
 import type { BrowserContext, Page, PageRequest } from "./library"
 import type { Refused } from "./proxy"
@@ -30,6 +30,20 @@ export type Navigation = {
     /** In the proxy's order, each with the kinds of request seen until then. */
     blocked: (Refused & { kinds: string[] })[]
   }
+  /** Whether it is the first navigation that came with a request: the one the loader itself made. */
+  own: boolean
+  /**
+   * The error its request failed with and the address that failed, once it has failed for another reason than an abort.
+   * Before its answer the browser's own error page takes the document's place; after it the document is cut short and
+   * never loads.
+   */
+  failure: { url: string; error: string } | undefined
+  /**
+   * The address that answered its latest request, and the status, once it was answered. From the document's arrival the
+   * address is the one the page is at then, which carries the fragment a request leaves out and is the one the
+   * browser's console names the document by.
+   */
+  answer: { url: string; status: number } | undefined
 }
 
 /** What the watch keeps of a listed navigation, to tell how far it has come. */
@@ -39,7 +53,10 @@ type Course = {
   lastRequest: PageRequest | undefined
   /** Whether that request has been answered, so a change of the page's address may be its document's arrival. */
   answered: boolean
-  /** Whether its document has arrived, or the error page, so that an abort of the request takes nothing back. */
+  /**
+   * Whether its document has arrived, or the error page, so that an abort of the request takes nothing back; also once
+   * the request failed for another reason, whether or not either is there yet.
+   */
   arrived: boolean
   /** Whether that request has ended, so a `load` may be of the document it brought, or of the error page. */
   ended: boolean
@@ -141,6 +158,8 @@ export function watchPage(
   }
   /** The listed navigations with how far each has come, in the order of `watch.navigations`. */
   const courses: Course[] = []
+  /** Whether a navigation has come with a request, one since taken back included. */
+  let requested = false
   /** Gives the watch the list and the one under way; call it after the list or a `loaded` changed. */
   const publish = () => {
     watch.navigations = courses.map(({ navigation }) => navigation)
@@ -166,7 +185,15 @@ export function watchPage(
       redirected.ended = false
       return
     }
-    const navigation = { url: request.url(), again: sameBeforeFragment(page.url(), request.url()), held: heldNow() }
+    const navigation: Navigation = {
+      url: request.url(),
+      again: sameBeforeFragment(page.url(), request.url()),
+      held: heldNow(),
+      own: !requested,
+      failure: undefined,
+      answer: undefined,
+    }
+    requested = true
     courses.push({ navigation, lastRequest: request, answered: false, arrived: false, ended: false, loaded: false })
     publish()
   }
@@ -174,7 +201,14 @@ export function watchPage(
   const listUnrequested = (): Course => {
     let at = courses.length
     while (courses[at - 1]?.ended === false) at -= 1
-    const navigation = { url: page.url(), again: false, held: heldNow() }
+    const navigation: Navigation = {
+      url: page.url(),
+      again: false,
+      held: heldNow(),
+      own: false,
+      failure: undefined,
+      answer: undefined,
+    }
     const course = { navigation, lastRequest: undefined, answered: false, arrived: true, ended: true, loaded: false }
     courses.splice(at, 0, course)
     return course
@@ -200,7 +234,11 @@ export function watchPage(
     if (course !== undefined) course.ended = true
   })
   page.on("load", () => {
-    const brought = [...courses].reverse().find(({ ended, loaded }) => ended && !loaded) ?? listUnrequested()
+    const waiting = [...courses].reverse().find(({ ended, loaded }) => ended && !loaded)
+    // A failed request has ended at once, so the load of the document before it may have been taken for it. This one
+    // is then its error page's, which is no document of the page's own to list.
+    if (waiting === undefined && courses.at(-1)?.navigation.failure !== undefined) return
+    const brought = waiting ?? listUnrequested()
     // The documents of the navigations before it are gone, since a later one took their place.
     for (const course of courses.slice(0, courses.indexOf(brought) + 1)) course.loaded = true
     publish()
@@ -214,7 +252,10 @@ export function watchPage(
         ({ answered, arrived, lastRequest }) =>
           answered && !arrived && lastRequest !== undefined && sameBeforeFragment(page.url(), lastRequest.url()),
       )
-    if (course !== undefined) course.arrived = true
+    if (course === undefined) return
+    course.arrived = true
+    const { answer } = course.navigation
+    if (answer !== undefined) course.navigation.answer = { ...answer, url: page.url() }
   })
   page.on("requestfailed", (request) => {
     const error = request.failure()?.errorText ?? UNKNOWN_FAILURE
@@ -227,6 +268,7 @@ export function watchPage(
         // The document is there with its body cut, or the browser's error page takes its place.
         course.arrived = true
         course.ended = true
+        if (error !== ABORTED_FAILURE) course.navigation.failure = { url: request.url(), error }
       }
     }
     if (note(request, error === ABORTED_FAILURE)) return
@@ -240,9 +282,12 @@ export function watchPage(
   page.on("response", (response) => {
     const request = response.request()
     const course = courseOf(request)
-    if (course !== undefined) course.answered = true
-    // The status of the page's own document is the load's status.
-    if (response.status() < 400 || isMainNavigation(request)) return
+    if (course !== undefined) {
+      course.answered = true
+      course.navigation.answer = { url: response.url(), status: response.status() }
+    }
+    // The answer of a document of the page itself is no subresource's: it is the load's status, or its navigation's.
+    if (response.status() < ERROR_STATUS || isMainNavigation(request)) return
     watch.httpFailures.push({
       url: replyText(response.url()),
       status: response.status(),
