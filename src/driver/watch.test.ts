@@ -4,6 +4,8 @@ import { LATER, NEXT, emitAll, loaded, navigation, urlsOf, watched } from "./nav
 import { PAGE_URL as URL } from "./request.testing"
 
 const NOTHING_HELD = { console: 0, pageErrors: 0, httpFailures: 0, failedRequests: 0, blocked: [] }
+/** What a listed navigation says before anything answered or failed it: the first listed one, which is the loader's. */
+const FIRST = { own: true, failure: undefined, answer: undefined }
 const said: Emission = {
   event: "console",
   payload: { type: () => "error", text: () => "boom", location: () => ({ url: "" }) },
@@ -23,6 +25,7 @@ describe("a navigation of the main frame", () => {
       { event: "request", payload: navigation(NEXT) },
     ])
     expect(watch.underWay).toEqual({
+      ...FIRST,
       url: NEXT,
       again: false,
       held: {
@@ -56,7 +59,7 @@ describe("a navigation of the main frame", () => {
       said,
       { event: "request", payload: navigation(`${NEXT}/there`, { from: first }) },
     ])
-    expect(watch.navigations).toEqual([{ url: NEXT, again: false, held: NOTHING_HELD }])
+    expect(watch.navigations).toEqual([{ ...FIRST, url: NEXT, again: false, held: NOTHING_HELD }])
     expect(watch.underWay).toBe(watch.navigations[0])
   })
 
@@ -64,7 +67,7 @@ describe("a navigation of the main frame", () => {
     const { page, watch } = await watched()
     const request = navigation(NEXT)
     emitAll(page, [{ event: "request", payload: request }, { event: "requestfinished", payload: request }, loaded])
-    expect(watch.navigations).toEqual([{ url: NEXT, again: false, held: NOTHING_HELD }])
+    expect(watch.navigations).toEqual([{ ...FIRST, url: NEXT, again: false, held: NOTHING_HELD }])
     expect(watch.underWay).toBeUndefined()
   })
 
@@ -177,7 +180,51 @@ describe("a navigation of the main frame", () => {
   test("is listed as over, at the page's address, for a load that came with no request", async () => {
     const { page, watch } = await watched()
     emitAll(page, [said, loaded])
-    expect(watch.navigations).toEqual([{ url: URL, again: false, held: { ...NOTHING_HELD, console: 1 } }])
+    expect(watch.navigations).toEqual([
+      { ...FIRST, own: false, url: URL, again: false, held: { ...NOTHING_HELD, console: 1 } },
+    ])
     expect(watch.underWay).toBeUndefined()
+  })
+
+  test("is the loader's own only when it is the first that came with a request", async () => {
+    const { page, watch } = await watched()
+    emitAll(page, [
+      { event: "request", payload: navigation(NEXT) },
+      { event: "request", payload: navigation(LATER) },
+    ])
+    expect(watch.navigations.map(({ own }) => own)).toEqual([true, false])
+  })
+
+  test("is the loader's own after a document listed with no request, which is not", async () => {
+    const { page, watch } = await watched()
+    emitAll(page, [loaded, { event: "request", payload: navigation(NEXT) }])
+    expect(watch.navigations.map(({ own }) => own)).toEqual([false, true])
+  })
+
+  test("is not the loader's own after one that was taken back", async () => {
+    const { page, watch } = await watched()
+    const first = navigation(NEXT, { error: "net::ERR_ABORTED" })
+    emitAll(page, [
+      { event: "request", payload: first },
+      { event: "requestfailed", payload: first },
+      { event: "request", payload: navigation(LATER) },
+    ])
+    expect(watch.navigations.map(({ own }) => own)).toEqual([false])
+  })
+
+  test("holds the address and status of its latest answer, replaced after a redirect", async () => {
+    const { page, watch } = await watched()
+    const first = navigation(NEXT)
+    const second = navigation(LATER, { from: first })
+    emitAll(page, [
+      { event: "request", payload: first },
+      { event: "response", payload: fakeResponse(NEXT, 302, first) },
+    ])
+    expect(watch.navigations[0]!.answer).toEqual({ url: NEXT, status: 302 })
+    emitAll(page, [
+      { event: "request", payload: second },
+      { event: "response", payload: fakeResponse(LATER, 404, second) },
+    ])
+    expect(watch.navigations[0]!.answer).toEqual({ url: LATER, status: 404 })
   })
 })

@@ -948,7 +948,35 @@ that.
   the same characters. A load whose page loaded and then did not get ready is
   listed too, since the address is often why. One whose navigation never
   returned is not, and neither is one the rule stopped: its `not_run` entry
-  has the host.
+  has the host. Every document on the way that answered with an HTTP error is
+  a finding with its own address, the one asked for and each one the page
+  went on to before it was read: the status of the last document alone would
+  drop the error of a page that sends its visitor on, and a status under the
+  address of another document would name a page that answered well. A
+  document whose request failed after its answer is not among them: it did
+  not load, which the next rule reports.
+- **A page that goes on to an address that does not load is a failed load.**
+  A `meta` refresh or a script can also send a page to an address inside the
+  rule that does not load: nothing answers there, the connection or its
+  encryption fails, the redirects never end, or the body fails after its
+  answer. The browser is then left with its own error page, an empty
+  document, or with a document cut short that never loads, and a check that
+  read either would report its faults as the page's. The load is
+  `load_failed`, as when that address is asked for, when the navigation's
+  request has failed by the time the loader would start to read the page: no
+  step runs, and the entry names the error, the address that failed, and the
+  address of the navigation's first request when a redirect led from it to
+  another. The error comes first, so that a long address does not push it
+  out of an excerpt. A request the page or the browser cancelled is no
+  failure: that navigation went nowhere. The failure is said before a
+  selector that did not appear and before a page that was not ready in time,
+  since the address the page went to is why. What the page printed and asked
+  for until the navigation started is still reported, as for a page that
+  goes on while it is read, and the load is not listed among those that
+  ended at another address. A navigation that starts once the loader reads
+  the page, or has neither loaded nor failed by then, makes the load
+  `navigated` whatever becomes of it: learning how it ends would take a wait,
+  and the verdict would depend on how fast an address fails.
 - **A page that goes on to another document while it is read is not read.**
   The loader reads a page from its warm-up scroll until the last step of the
   load has ended, and a page can start for another document in that time: by
@@ -959,9 +987,10 @@ that.
   for, so the report holds the findings of two pages and differs from one
   call to the next. The load is `navigated`, with the address it went to,
   when a navigation of the main frame to another document is under way as
-  the first step is to start, when one starts before the last step has
-  ended, or when another document has loaded since the warm-up began, and no
-  step's result is kept. A navigation counts from the start of its request,
+  the first step is to start, its request not having failed, when one starts
+  before the last step has ended, or when another document has loaded since
+  the warm-up began, and no step's result is kept. A navigation counts from
+  the start of its request,
   which the browser reports before anything else of it, and the page is on
   its way until the document it goes to has loaded: counting from the moment
   the other document is there would wait for that document, and the verdict
@@ -1328,10 +1357,11 @@ is not there under its rule.
   for, with its page, viewport and color scheme and that address as `url`,
   cut as an excerpt is. The checks that read the ready page describe the page
   at that address; `errors` and `requests` hold what the whole load printed
-  and asked for, the page asked for included, and `page_status` is the answer
-  the loader's own navigation got. The list is in every result and is never
-  cut, since a call has at most 24 loads: a load that is in neither it nor
-  `not_run` was read at the address it was asked for.
+  and asked for, the page asked for included, and a `page_status` has the
+  address of the document that answered with the error: the one asked for,
+  or one the page went on to by itself. The list is in every result and is
+  never cut, since a call has at most 24 loads: a load that is in neither it
+  nor `not_run` was read at the address it was asked for.
 - `findings`: `check`, `rule`, `severity` (`fail` or `warn`), `page`,
   `viewport` and `color_scheme`, and where a finding has them a `selector`,
   an `excerpt` and a `count`. They come by page, viewport and color scheme,

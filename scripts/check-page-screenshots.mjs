@@ -3,7 +3,7 @@ import { createHash } from "node:crypto"
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { basename, dirname, join } from "node:path"
-import { MOVED_TO, SHOWN_ADDRESS, TALL_HEIGHT, WENT_TO } from "./check-page-fixtures.mjs"
+import { MOVED_TO, NO_ANSWER, SHOWN_ADDRESS, TALL_HEIGHT, WENT_TO } from "./check-page-fixtures.mjs"
 import { DESKTOP, TOUCH, callTool, only, runCli } from "./check-page-call.mjs"
 import { ROOT, check, notRun } from "./check-shared.mjs"
 
@@ -187,6 +187,21 @@ export async function checkScreenshots(dir, origin) {
         went.redirected.length === 0 &&
         JSON.stringify(manifestOf(went).not_run) === JSON.stringify(went.not_run),
       JSON.stringify({ files: went.files, not_run: went.not_run, redirected: went.redirected }),
+    )
+
+    const nowhere = await shoot(flags, [pageOf("clean"), pageOf("moved-nowhere")], [DESKTOP], ["light"])
+    check(
+      "a page that went on to an address that does not answer is not_run as load_failed with the error and the address, no file of it is saved, it is not in redirected, and the other page is saved",
+      nowhere.files.length === 1 &&
+        nowhere.files[0].page === "clean" &&
+        nowhere.not_run.length === 1 &&
+        nowhere.not_run[0].page === "moved-nowhere" &&
+        nowhere.not_run[0].reason === "load_failed" &&
+        nowhere.not_run[0].detail?.startsWith("The page went on to an address that did not load: net::ERR_") === true &&
+        nowhere.not_run[0].detail.endsWith(` at ${origin}${NO_ANSWER}`) &&
+        nowhere.redirected.length === 0 &&
+        JSON.stringify(manifestOf(nowhere).not_run) === JSON.stringify(nowhere.not_run),
+      JSON.stringify({ files: nowhere.files, not_run: nowhere.not_run, redirected: nowhere.redirected }),
     )
 
     const refusedFlags = ["--state-dir", dir, "--output-dir", refusedDir]

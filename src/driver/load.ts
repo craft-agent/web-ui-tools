@@ -1,6 +1,7 @@
 import { sameAddress } from "../core/page/address"
 import type { HostRule } from "../core/page/hosts"
 import {
+  ERROR_STATUS,
   MAX_KINDS,
   replyEntries,
   replyText,
@@ -36,8 +37,12 @@ const SELECTOR_MISSING = "The selector did not appear within the page's time."
 const RELOADED = "The page loaded its address again while it was read."
 
 type Outcome = DriverLoadReply["outcome"]
-/** How a load ended; a load that did not load says why. */
-type Verdict = { outcome: "loaded" } | { outcome: Exclude<Outcome, "loaded">; detail: string }
+/**
+ * How a load ended; a load that did not load says why. `took` is the navigation that took the page from what the load
+ * would have read, when one did: the reply then keeps what the page showed until it started, and names no address
+ * the load ended at.
+ */
+type Verdict = { outcome: "loaded" } | { outcome: Exclude<Outcome, "loaded">; detail: string; took?: Navigation }
 
 /** What the load itself found out, before the page's events and the proxy's refusals are added. */
 type Progress = {
@@ -49,8 +54,8 @@ type Progress = {
   redirectedTo: string | null
   ready: DriverLoadReply["ready"]
   steps: DriverStepResult[]
-  /** What the reply keeps of what the page showed and of the hosts refused; everything when absent. */
-  upTo: Navigation["held"] | undefined
+  /** The HTTP errors of the documents the page went on to by itself. */
+  wentOnStatuses: DriverLoadReply["went_on_statuses"]
 }
 
 /** The reply of a load that did not run, because the run's time was up before it could. */
@@ -63,6 +68,7 @@ export function timeUpReply(id: string): DriverLoadReply {
     final_url: null,
     redirects: [],
     redirected_to: null,
+    went_on_statuses: [],
     ready: { selector: null, quiet: false, warmed: false },
     console: [],
     page_errors: [],
@@ -117,19 +123,62 @@ function navigatedVerdict(navigation: Navigation): Verdict {
   return {
     outcome: "navigated",
     detail: navigation.again ? RELOADED : `The page went on to ${navigation.url} while it was read.`,
+    took: navigation,
   }
 }
 
 /**
+ * The navigation the page made by itself that did not load, when it is the last one listed; nothing when the page
+ * stayed, went on to a document that loaded, or is on its way to one whose request has not failed.
+ */
+function failedOnward(watch: Watch): Navigation | undefined {
+  const last = watch.navigations.at(-1)
+  return last?.own === false && last.failure !== undefined ? last : undefined
+}
+
+/**
+ * The verdict of a load whose page went on to an address that did not load. The error comes before the addresses, so
+ * that a long address does not push it out of what a report keeps: the address that failed, then the one the page
+ * went to when a redirect led from it.
+ */
+function failedVerdict(navigation: Navigation): Verdict {
+  const { url, error } = navigation.failure!
+  const from = sameAddress(url, navigation.url) ? "" : `, reached from ${navigation.url}`
+  return {
+    outcome: "load_failed",
+    detail: `The page went on to an address that did not load: ${error} at ${url}${from}`,
+    took: navigation,
+  }
+}
+
+/** The navigation that took the page from what the load would have read, when one did. */
+function tookOf(verdict: Verdict): Navigation | undefined {
+  return verdict.outcome === "loaded" ? undefined : verdict.took
+}
+
+/**
  * The address the page is at, when it is not the one asked for; nothing when the navigation never returned, when the
- * page is blocked and so at no address a caller could ask for, or when it went on while it was read, which its detail
- * says.
+ * page is blocked and so at no address a caller could ask for, or when a navigation took it from what would have been
+ * read, which the detail says.
  */
 function redirectedTo(page: Page, load: DriverLoad, progress: Progress): string | null {
-  const { outcome } = progress.verdict
-  if (progress.finalUrl === null || outcome === "redirect_blocked" || outcome === "navigated") return null
+  const { verdict } = progress
+  if (progress.finalUrl === null || verdict.outcome === "redirect_blocked" || tookOf(verdict) !== undefined) return null
   const url = page.url()
   return sameAddress(load.url, url) ? null : url
+}
+
+/**
+ * The HTTP errors of the documents the page went on to by itself, each with the address that answered, in the order
+ * they are listed; only those listed before the navigation that took the page, when one did.
+ */
+function wentOnStatuses(watch: Watch, took: Navigation | undefined): Progress["wentOnStatuses"] {
+  const end = took === undefined ? -1 : watch.navigations.indexOf(took)
+  return watch.navigations
+    .slice(0, end === -1 ? undefined : end)
+    .flatMap(({ own, failure, answer }) =>
+      !own && failure === undefined && answer !== undefined && answer.status >= ERROR_STATUS ? [answer] : [],
+    )
 }
 
 /** Navigates the page, and says how that went; the page's events have told `watch` what was asked of the rule. */
@@ -154,7 +203,8 @@ async function navigate(
   return {
     verdict: { outcome: "loaded" },
     status: response?.status() ?? null,
-    finalUrl: page.url(),
+    // Where the load's own document arrived, since the page may be at another by now.
+    finalUrl: watch.navigations.find(({ own }) => own)?.answer?.url ?? page.url(),
     redirects: redirectsOf(response),
   }
 }
@@ -162,7 +212,8 @@ async function navigate(
 /**
  * Loads the page, waits until it is ready and runs the load's steps; what went wrong is the outcome, never a throw.
  * A page that goes to a host outside the rule by itself before its last step ended is `redirect_blocked`; else one
- * that goes on to another document while it is read, from the warm-up until its last step has ended, is `navigated`.
+ * that had gone on to an address that did not load, as it was to be read, is `load_failed`; else one that goes on to
+ * another document while it is read, from the warm-up until its last step has ended, is `navigated`.
  * The address the page is at is read last, once no step is left to read the page.
  */
 async function drive(env: LoadEnv, load: DriverLoad, page: Page, watch: Watch): Promise<Progress> {
@@ -173,24 +224,34 @@ async function drive(env: LoadEnv, load: DriverLoad, page: Page, watch: Watch): 
     redirectedTo: null,
     ready: { selector: null, quiet: false, warmed: false },
     steps: [],
-    upTo: undefined,
+    wentOnStatuses: [],
   }
   /** How many navigations were over when the reading began; one listed after them took the page from what is read. */
   let over = 0
+  /**
+   * The navigation that did not load, looked for once, as the page is to be read: here when the navigation did not
+   * return a loaded page, else once the page is ready.
+   */
+  let failed = progress.verdict.outcome === "loaded" ? undefined : failedOnward(watch)
   if (progress.verdict.outcome === "loaded") {
     const timeLeft = () => Math.max(0, readyBy - env.now())
     const { ready, selectorFound } = await awaitReady(page, load, timeLeft, () => goneOnFrom(watch))
     progress.ready = ready
+    failed = failedOnward(watch)
     if (!selectorFound) {
       progress.verdict = { outcome: "load_failed", detail: SELECTOR_MISSING }
     } else {
       over = watch.navigations.length - (watch.underWay === undefined ? 0 : 1)
-      // A warm-up of a page that is on its way could only wait for that navigation.
-      if (load.warm_up && watch.underWay === undefined) ready.warmed = await warmUp(page, timeLeft)
+      // A warm-up of a page that is on its way could only wait for that navigation, and one of a page that went on to
+      // an address that did not load would scroll what took its place.
+      if (load.warm_up && failed === undefined && watch.underWay === undefined) {
+        ready.warmed = await warmUp(page, timeLeft)
+      }
     }
     // A page that left for a host outside the rule while it got ready is blocked, whatever else went wrong meanwhile.
     progress.verdict = leftVerdict(watch) ?? progress.verdict
   }
+  if (failed !== undefined && progress.verdict.outcome !== "redirect_blocked") progress.verdict = failedVerdict(failed)
   if (progress.verdict.outcome !== "redirect_blocked" && env.now() >= env.deadline) {
     progress.verdict = { outcome: "time_limit", detail: TIME_UP }
   }
@@ -213,10 +274,12 @@ async function drive(env: LoadEnv, load: DriverLoad, page: Page, watch: Watch): 
       // No step's result is kept: a step may have read another document than the one that got ready.
       progress.verdict = stopped
       progress.steps = []
-      if (stopped.outcome === "navigated") progress.upTo = went?.held
     }
   }
-  progress.redirectedTo = redirectedTo(page, load, progress)
+  // A page that went on to an address that did not load is at none a caller could ask for, also when the time limit
+  // has replaced that verdict.
+  progress.redirectedTo = failed === undefined ? redirectedTo(page, load, progress) : null
+  progress.wentOnStatuses = wentOnStatuses(watch, tookOf(progress.verdict))
   return progress
 }
 
@@ -232,7 +295,8 @@ function replyOf(load: DriverLoad, progress: Progress, watch: Watch, refused: re
     progress.verdict.outcome === "loaded"
       ? progress.verdict
       : { outcome: progress.verdict.outcome, detail: replyText(progress.verdict.detail) }
-  const blocked = progress.upTo?.blocked ?? withKinds(watch, refused)
+  const held = tookOf(progress.verdict)?.held
+  const blocked = held?.blocked ?? withKinds(watch, refused)
   return {
     id: replyText(load.id),
     ...verdict,
@@ -240,11 +304,15 @@ function replyOf(load: DriverLoad, progress: Progress, watch: Watch, refused: re
     final_url: progress.finalUrl === null ? null : replyText(progress.finalUrl),
     redirects: keep("redirects", progress.redirects.map(replyText)),
     redirected_to: progress.redirectedTo === null ? null : replyText(progress.redirectedTo),
+    went_on_statuses: keep(
+      "went_on_statuses",
+      progress.wentOnStatuses.map(({ url, status }) => ({ url: replyText(url), status })),
+    ),
     ready: progress.ready,
-    console: keep("console", watch.console.slice(0, progress.upTo?.console)),
-    page_errors: keep("page_errors", watch.pageErrors.slice(0, progress.upTo?.pageErrors)),
-    http_failures: keep("http_failures", watch.httpFailures.slice(0, progress.upTo?.httpFailures)),
-    failed_requests: keep("failed_requests", watch.failedRequests.slice(0, progress.upTo?.failedRequests)),
+    console: keep("console", watch.console.slice(0, held?.console)),
+    page_errors: keep("page_errors", watch.pageErrors.slice(0, held?.pageErrors)),
+    http_failures: keep("http_failures", watch.httpFailures.slice(0, held?.httpFailures)),
+    failed_requests: keep("failed_requests", watch.failedRequests.slice(0, held?.failedRequests)),
     blocked: keep(
       "blocked",
       blocked.map(({ host, port, count, kinds }) => ({

@@ -3,7 +3,7 @@ import { MAX_EXCERPT } from "../limits"
 import type { Severity } from "../schemas"
 import { collapsed } from "./collapse"
 import type { FindingOfLoad, PageCheckSpec } from "./spec"
-import { answeredWithError } from "./status"
+import { errorAnswers } from "./status"
 
 const CHECK = "requests"
 /** What a page that did not get ready says when the driver gave no detail. */
@@ -22,8 +22,8 @@ export const requestsCheck: PageCheckSpec = {
     if (reply.outcome === "load_failed") {
       findings.push(findingOf("page_failed", "fail", reply.detail ?? PAGE_FAILED_TEXT))
     }
-    if (answeredWithError(reply)) {
-      findings.push(findingOf("page_status", "fail", `HTTP ${reply.status} ${reply.final_url ?? load.page.url}`))
+    for (const { status, url } of errorAnswers(reply, load.page.url)) {
+      findings.push(findingOf("page_status", "fail", `HTTP ${status} ${url}`))
     }
     for (const { status, url } of reply.http_failures) {
       findings.push(findingOf("subresource_status", "warn", `HTTP ${status} ${url}`))
@@ -31,7 +31,8 @@ export const requestsCheck: PageCheckSpec = {
     for (const { error, url } of reply.failed_requests) {
       findings.push(findingOf("subresource_failed", "warn", `${error} ${url}`))
     }
-    const left = (reply.cut.http_failures ?? 0) + (reply.cut.failed_requests ?? 0)
-    return { ran: true, findings: collapsed(findings), ...(left > 0 && { leftOut: { warn: left } }) }
+    const fail = reply.cut.went_on_statuses ?? 0
+    const warn = (reply.cut.http_failures ?? 0) + (reply.cut.failed_requests ?? 0)
+    return { ran: true, findings: collapsed(findings), ...((fail > 0 || warn > 0) && { leftOut: { fail, warn } }) }
   },
 }

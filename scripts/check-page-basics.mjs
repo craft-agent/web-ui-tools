@@ -5,13 +5,16 @@ import { join } from "node:path"
 import {
   ARRIVES_SLOWLY,
   BROKEN_DATA,
+  MISSING_MOVED,
   MOVED_TO,
+  NOT_HERE,
+  NO_ANSWER,
   SAID_BEFORE_GOING,
   SAID_BEFORE_LEAVING,
   SHOWN_ADDRESS,
   WENT_TO,
 } from "./check-page-fixtures.mjs"
-import { DESKTOP, PHONE, TOUCH, call, findingsOf, has, only, ranAll, reportOf } from "./check-page-call.mjs"
+import { DESKTOP, PHONE, TOUCH, call, findingsOf, has, only, ranAll, reportOf, rulesOf } from "./check-page-call.mjs"
 import { OUTSIDE, check } from "./check-shared.mjs"
 
 /** Prints the line that shows a check writes no file: the output directory it is given is not made. */
@@ -221,6 +224,57 @@ export async function checkPages(dir, origin, lazyRequests) {
       ["moved-redirect", "moved-meta", "moved-script", "moved-history"],
     ) && moved.not_run.length === 0,
     JSON.stringify({ redirected: moved.redirected, not_run: moved.not_run }),
+  )
+  const failed = await reportOf(dir, origin, ["moved-nowhere", "moved-missing", "missing-moved"], [DESKTOP])
+  const nowhere = failed.not_run.filter((entry) => entry.page === "moved-nowhere")
+  const beforeNowhere = findingsOf(failed, "moved-nowhere")
+  check(
+    "a page that goes on by itself to an address that does not answer is load_failed with the error and the address, reports only what it showed until then, and is not in redirected",
+    nowhere.length === 1 &&
+      nowhere[0].reason === "load_failed" &&
+      nowhere[0].detail?.startsWith("The page went on to an address that did not load: net::ERR_") === true &&
+      nowhere[0].detail.endsWith(` at ${origin}${NO_ANSWER}`) &&
+      only(rulesOf(beforeNowhere), ["console_error", "page_failed", "subresource_status"]) &&
+      has(
+        beforeNowhere,
+        "page_failed",
+        ({ excerpt, severity }) => severity === "fail" && excerpt === nowhere[0].detail,
+      ) &&
+      has(beforeNowhere, "console_error", ({ excerpt }) => excerpt === SAID_BEFORE_GOING) &&
+      has(beforeNowhere, "subresource_status", ({ excerpt }) => excerpt.endsWith("/missing.png")) &&
+      !failed.redirected.some(({ page }) => page === "moved-nowhere"),
+    JSON.stringify({ entries: nowhere, findings: beforeNowhere, redirected: failed.redirected }),
+  )
+  const reached = failed.redirected.filter((entry) => entry.page === "moved-missing")
+  const onMissing = findingsOf(failed, "moved-missing")
+  const saidOnMissing = onMissing.filter(({ rule }) => rule === "console_error")
+  check(
+    "a page that goes on by itself to a page that answers 404 is read as that page, with a page_status that names it and without the browser's line about it",
+    !failed.not_run.some(({ page }) => page === "moved-missing") &&
+      reached.length === 1 &&
+      reached[0].url === `${origin}${NOT_HERE}` &&
+      has(
+        onMissing,
+        "page_status",
+        ({ excerpt, severity }) => severity === "fail" && excerpt === `HTTP 404 ${origin}${NOT_HERE}`,
+      ) &&
+      saidOnMissing.length === 1 &&
+      saidOnMissing[0].excerpt === SAID_BEFORE_GOING &&
+      !has(onMissing, "image-alt"),
+    JSON.stringify({ entries: reached, findings: onMissing, not_run: failed.not_run }),
+  )
+  const passed = failed.redirected.filter((entry) => entry.page === "missing-moved")
+  const onPassed = findingsOf(failed, "missing-moved")
+  const statusOnPassed = onPassed.filter(({ rule }) => rule === "page_status")
+  check(
+    "a page that answers 404 and goes on before it has loaded has a page_status with its own address, and is read as the page it reached",
+    statusOnPassed.length === 1 &&
+      statusOnPassed[0].excerpt === `HTTP 404 ${origin}${MISSING_MOVED}` &&
+      statusOnPassed[0].count === undefined &&
+      passed.length === 1 &&
+      passed[0].url === `${origin}${MOVED_TO}` &&
+      has(onPassed, "button-name", ({ selector }) => selector === "#bare-button"),
+    JSON.stringify({ entries: passed, findings: onPassed }),
   )
   const spelled = await call(dir, [{ name: "spelled", url: `${origin}/spelled|so` }], [DESKTOP])
   check(

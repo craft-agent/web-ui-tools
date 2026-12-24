@@ -73,20 +73,20 @@ A finding has a `check`, a `rule`, a `severity`, the `page`, `viewport` and
 `color_scheme` it was found at, and where it has them a `selector`, an
 `excerpt` and a `count`:
 
-| Check           | Rule                         | Severity         | What was found                                                      |
-| --------------- | ---------------------------- | ---------------- | ------------------------------------------------------------------- |
-| `overflow`      | `horizontal_overflow`        | `fail`           | content wider than the width the page is laid out at                |
-| `overflow`      | `layout_wider_than_viewport` | `fail`           | at a touch viewport, a page laid out wider than it, shown shrunk    |
-| `accessibility` | the rule's id in axe-core    | `fail` or `warn` | the elements that break one rule for WCAG 2.0 or 2.1, level A or AA |
-| `focus`         | `no_focus_indicator`         | `fail`           | a stop Tab reaches that shows no change while it holds focus        |
-| `errors`        | `page_error`                 | `fail`           | an error the page did not catch                                     |
-| `errors`        | `console_error`              | `fail`           | a console message of type error                                     |
-| `requests`      | `page_failed`                | `fail`           | the page did not get ready                                          |
-| `requests`      | `page_status`                | `fail`           | the page answered with an HTTP error                                |
-| `requests`      | `subresource_status`         | `warn`           | a subresource answered with an HTTP error                           |
-| `requests`      | `subresource_failed`         | `warn`           | a subresource's request failed                                      |
-| `images`        | `image_broken`               | `fail`           | an image finished loading and cannot be shown                       |
-| `images`        | `image_loading`              | `warn`           | an image was still loading when the check ended                     |
+| Check           | Rule                         | Severity         | What was found                                                         |
+| --------------- | ---------------------------- | ---------------- | ---------------------------------------------------------------------- |
+| `overflow`      | `horizontal_overflow`        | `fail`           | content wider than the width the page is laid out at                   |
+| `overflow`      | `layout_wider_than_viewport` | `fail`           | at a touch viewport, a page laid out wider than it, shown shrunk       |
+| `accessibility` | the rule's id in axe-core    | `fail` or `warn` | the elements that break one rule for WCAG 2.0 or 2.1, level A or AA    |
+| `focus`         | `no_focus_indicator`         | `fail`           | a stop Tab reaches that shows no change while it holds focus           |
+| `errors`        | `page_error`                 | `fail`           | an error the page did not catch                                        |
+| `errors`        | `console_error`              | `fail`           | a console message of type error                                        |
+| `requests`      | `page_failed`                | `fail`           | the page did not get ready, or went on to an address that did not load |
+| `requests`      | `page_status`                | `fail`           | the page, or a page it went on to, answered with an HTTP error         |
+| `requests`      | `subresource_status`         | `warn`           | a subresource answered with an HTTP error                              |
+| `requests`      | `subresource_failed`         | `warn`           | a subresource's request failed                                         |
+| `images`        | `image_broken`               | `fail`           | an image finished loading and cannot be shown                          |
+| `images`        | `image_loading`              | `warn`           | an image was still loading when the check ended                        |
 
 `horizontal_overflow` names each element that causes it, the outermost only,
 by its `selector` and the start of its markup: what a fixed element holds, and
@@ -134,7 +134,7 @@ promise that it matches one element.
 | Reason                              | What did not run                                                                                                                          |
 | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | `engine_missing`, `engine_mismatch` | every check, with the command a person runs to install the browser                                                                        |
-| `load_failed`                       | the checks that read the ready page, for a page that did not get ready                                                                    |
+| `load_failed`                       | the checks that read the ready page, for a page that did not get ready, or went on by itself to an address that did not load              |
 | `redirect_blocked`                  | the checks that read the ready page, for a page that redirected to a host outside the setting or went to one by itself                    |
 | `navigated`                         | the checks that read the ready page, for a page that went on to another document while it was read                                        |
 | `time_limit`                        | a load the call did not reach                                                                                                             |
@@ -162,19 +162,33 @@ that is there, and `redirected` lists the load, with the `page`, `viewport`
 and `color_scheme` it was asked at and the address it ended at as `url`.
 `overflow`, `accessibility`, `focus` and `images` then describe the page at
 that address, while `errors` and `requests` hold what the whole load printed
-and asked for, the page asked for included. Every difference between the two
-addresses counts, a trailing slash or a fragment alone too, and how an
-address is spelled does not. A load whose page loaded and then did not get
-ready is listed when it was at another address, which is often why; one whose
-navigation did not finish is not. A load that is in neither `redirected` nor
-`not_run` was read at the address it was asked for.
+and asked for, the page asked for included. Every document on the way that
+answered with an HTTP error is a `page_status` with its own address: the one
+asked for, and each one the page went on to by itself. Every difference
+between the two addresses counts, a trailing slash or a fragment alone too,
+and how an address is spelled does not. A load whose page loaded and then did
+not get ready is listed when it was at another address, which is often why;
+one whose navigation did not finish is not. A load that is in neither
+`redirected` nor `not_run` was read at the address it was asked for.
+
+A page can go on by itself to an address that does not load, too: nothing
+answers there, the connection fails, or the document fails on its way. The
+browser is then left with its own error page, or with a document cut short,
+and no check reads either. The load is `load_failed` when the navigation has
+failed by the time the check would start to read the page. `detail` and the `page_failed` finding say how that
+failed and where: "The page went on to an address that did not load:", the
+browser's error, and the address. The load is not in `redirected`, and
+`errors` and `requests` hold what the page printed and asked for until it
+went.
 
 A page can also go on to another document while it is read: the check
 scrolls a page down and back before it reads it, and its checks take a
 moment. Nothing is read from a page once such a navigation has started, so
 the load is `navigated` when its page is on its way to another document as
 the first check is to start, or starts for one before the last check has
-read it. `detail` has the address the page went to, cut when it is long, or
+read it. A navigation that has failed by the time the first check is to
+start makes the load `load_failed`, as above. `detail` has the address the
+page went to, cut when it is long, or
 says that the page loaded its own address again, and the load is not in
 `redirected`. `errors`, `requests` and `blocked` hold what the page printed,
 asked for and was refused until the navigation started, and nothing of the
@@ -241,9 +255,11 @@ The result gives paths, never image bytes:
 `not_run` gives `load_failed`, `redirect_blocked`, `navigated` or `time_limit`
 as the check does, and `screenshot_failed` for a page that loaded and could
 not be captured or saved. A page that goes on to another document while it is
-scrolled or captured is `navigated`, and no file of it is saved. A load that
-failed fails no call: the other files are saved. A call whose loads all failed
-saves nothing and makes no folder.
+scrolled or captured is `navigated`, and no file of it is saved. Neither is
+one of a page that went on by itself to an address that did not load, which
+is `load_failed`: the browser's error page is no picture of the page. A load
+that failed fails no call: the other files are saved. A call whose loads all
+failed saves nothing and makes no folder.
 
 `redirected` is as the check has it: the file of a load listed there shows
 the page at that address, under the name of the page that was asked for.

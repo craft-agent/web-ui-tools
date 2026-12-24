@@ -135,4 +135,106 @@ describe("a navigation of the main frame", () => {
     expect(urlsOf(watch)).toEqual([NEXT])
     expect(watch.underWay).toBeUndefined()
   })
+
+  test("lists no document for its error page's load when the load before was taken for it", async () => {
+    const { page, watch } = await watched()
+    const own = navigation(URL)
+    const failing = navigation(NEXT, { error: "net::ERR_CONNECTION_REFUSED" })
+    emitAll(page, [
+      { event: "request", payload: own },
+      { event: "requestfinished", payload: own },
+      { event: "request", payload: failing },
+      { event: "requestfailed", payload: failing },
+      loaded,
+      { event: "framenavigated", payload: MAIN_FRAME, url: "chrome-error://chromewebdata/" },
+      loaded,
+    ])
+    expect(urlsOf(watch)).toEqual([URL, NEXT])
+    expect(watch.navigations[1]!.failure).toBeDefined()
+    expect(watch.underWay).toBeUndefined()
+  })
+})
+
+describe("the address of a navigation's answer", () => {
+  /** A watch whose navigation to `NEXT` was answered and whose document arrived at the address with a fragment. */
+  async function arrivedAtFragment() {
+    const watching = await watched()
+    const request = navigation(NEXT)
+    emitAll(watching.page, [{ event: "request", payload: request }, answers(request)])
+    await moveTo(watching.page, `${NEXT}#top`)
+    watching.page.emit(framenavigated)
+    return watching
+  }
+
+  test("is the request's once answered, and the page's, fragment included, once its document has arrived", async () => {
+    const { page, watch } = await watched()
+    const request = navigation(NEXT)
+    emitAll(page, [{ event: "request", payload: request }, answers(request)])
+    expect(watch.navigations[0]!.answer).toEqual({ url: NEXT, status: 200 })
+    await moveTo(page, `${NEXT}#top`)
+    page.emit(framenavigated)
+    expect(watch.navigations[0]!.answer).toEqual({ url: `${NEXT}#top`, status: 200 })
+  })
+
+  test("stays when the document then changes its own address", async () => {
+    const { page, watch } = await arrivedAtFragment()
+    await moveTo(page, `${NEXT}#end`)
+    page.emit(framenavigated)
+    expect(watch.navigations[0]!.answer?.url).toBe(`${NEXT}#top`)
+  })
+
+  test("stays when the document of a later navigation arrives", async () => {
+    const { page, watch } = await arrivedAtFragment()
+    const later = navigation(LATER)
+    emitAll(page, [{ event: "request", payload: later }, answers(later)])
+    await moveTo(page, `${LATER}#end`)
+    page.emit(framenavigated)
+    expect(watch.navigations.map(({ answer }) => answer?.url)).toEqual([`${NEXT}#top`, `${LATER}#end`])
+  })
+})
+
+describe("a navigation whose request failed", () => {
+  const reset = "net::ERR_EMPTY_RESPONSE"
+
+  test("says so, with the address and the error, when nothing had answered", async () => {
+    const { page, watch } = await watched()
+    const request = navigation(NEXT, { error: reset })
+    page.emit({ event: "request", payload: request })
+    expect(watch.navigations[0]!.failure).toBeUndefined()
+    page.emit({ event: "requestfailed", payload: request })
+    expect(watch.navigations[0]!.failure).toEqual({ url: NEXT, error: reset })
+  })
+
+  test("says so when its body failed after its answer and its document arrived", async () => {
+    const { page, watch } = await watched()
+    const undecoded = "net::ERR_CONTENT_DECODING_FAILED"
+    const request = navigation(NEXT, { error: undecoded })
+    emitAll(page, [{ event: "request", payload: request }, answers(request)])
+    await moveTo(page, NEXT)
+    emitAll(page, [framenavigated, { event: "requestfailed", payload: request }])
+    expect(watch.navigations[0]!.failure).toEqual({ url: NEXT, error: undecoded })
+    expect(watch.underWay).toBe(watch.navigations[0])
+  })
+
+  test("names the address a redirect led to", async () => {
+    const { page, watch } = await watched()
+    const first = navigation(NEXT)
+    const second = navigation(LATER, { from: first, error: reset })
+    emitAll(page, [
+      { event: "request", payload: first },
+      { event: "request", payload: second },
+      { event: "requestfailed", payload: second },
+    ])
+    expect(watch.navigations[0]).toMatchObject({ url: NEXT, failure: { url: LATER, error: reset } })
+  })
+
+  test("says nothing of an abort after its document arrived", async () => {
+    const { page, watch } = await watched()
+    const request = navigation(NEXT, { error: "net::ERR_ABORTED" })
+    emitAll(page, [{ event: "request", payload: request }, answers(request)])
+    await moveTo(page, NEXT)
+    emitAll(page, [framenavigated, { event: "requestfailed", payload: request }])
+    expect(urlsOf(watch)).toEqual([NEXT])
+    expect(watch.navigations[0]!.failure).toBeUndefined()
+  })
 })
