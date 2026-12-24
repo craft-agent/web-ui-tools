@@ -4,6 +4,7 @@ import { MAIN_FRAME, fakeRequest, fakeResponse, type Emission } from "./library.
 import {
   KEPT_BEFORE,
   NEXT,
+  SHORT_PAGE_TIME,
   WENT_ON,
   begins,
   finishes,
@@ -28,6 +29,7 @@ describe("a page that goes on while it is read", () => {
     const { reply } = await load(
       { evaluating: () => [...shows("before"), begins, ...rest, ...shows("after")], evaluate: () => 1 },
       { steps: [step] },
+      SHORT_PAGE_TIME,
     )
     expect(reply).toMatchObject({ outcome: "navigated", detail: WENT_ON })
     expect(keptOf(reply)).toEqual(KEPT_BEFORE)
@@ -105,7 +107,7 @@ describe("a page that goes on while it is read", () => {
   }
 
   test.each<[DriverLoadReply["outcome"], Emission[], DriverLoadReply["blocked"]]>([
-    ["navigated", [begins], [{ ...stopped, count: 1, kinds: ["script"] }]],
+    ["navigated", arrives, [{ ...stopped, count: 1, kinds: ["script"] }]],
     [
       "loaded",
       [],
@@ -135,7 +137,7 @@ describe("a page that goes on while it is read", () => {
   })
 
   test("is navigated when that document never loads", async () => {
-    const { reply } = await load({ selecting: [begins] }, { wait_for: "main h1", steps: [step] })
+    const { reply } = await load({ selecting: [begins] }, { wait_for: "main h1", steps: [step] }, SHORT_PAGE_TIME)
     expect(reply).toMatchObject({ outcome: "navigated", detail: WENT_ON, steps: [] })
   })
 

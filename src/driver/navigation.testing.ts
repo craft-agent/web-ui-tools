@@ -47,11 +47,16 @@ export const OWN_LOAD: Emission[] = [
 
 export const step: DriverStep = { kind: "evaluate", script: "() => 1" }
 
+/** The environment of a load whose page stays on its way: a page's time short enough for a test to wait out. */
+export const SHORT_PAGE_TIME: Partial<LoadEnv> = { pageTimeoutMs: 30 }
+
 /** A navigation to `NEXT`: its request, what starts it and what ends the request, and one the page takes back. */
 export const next = navigation(NEXT)
 export const begins: Emission = { event: "request", payload: next }
 export const finishes: Emission = { event: "requestfinished", payload: next }
 export const took = navigation(NEXT, { error: "net::ERR_ABORTED" })
+/** What the browser tells as the document of that navigation arrives: the request's answer, then the page there. */
+export const arrivesThere: Emission[] = [answers(next), arrives(NEXT)]
 
 /** A console error, an uncaught error, a failed response and a failed request, each naming when it was shown. */
 export const shows = (when: string): Emission[] => [
@@ -91,6 +96,26 @@ export async function load(
   const fakes = fakeLibrary({ ...options, scripts: { [URL]: script } })
   const reply = await runLoad(loadEnv(fakes, env), driverLoad({ url: URL, ...overrides }))
   return { reply, page: fakes.browser.contexts[0].pages[0] }
+}
+
+/** Has the page emit some milliseconds from now, and gives the moment it did. */
+export type EmitIn = (ms: number, emissions: Emission[]) => Promise<number>
+
+/** Runs one load as `load` does, on a script that can also have its page emit later. */
+export function loadEmittingLater(
+  script: (emitIn: EmitIn) => PageScript,
+  overrides: Partial<DriverLoad>,
+  env: Partial<LoadEnv>,
+) {
+  const emitIn: EmitIn = (ms, emissions) =>
+    new Promise((resolve) => {
+      setTimeout(() => {
+        resolve(performance.now())
+        emitAll(fakes.browser.contexts[0].pages[0], emissions)
+      }, ms)
+    })
+  const fakes = fakeLibrary({ scripts: { [URL]: script(emitIn) } })
+  return runLoad(loadEnv(fakes, env), driverLoad({ url: URL, ...overrides }))
 }
 
 /** A watch on a fake page that is at the address, with the rule of a load's environment. */

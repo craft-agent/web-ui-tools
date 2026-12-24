@@ -9,7 +9,7 @@ import {
   type DriverLoadReply,
   type DriverStepResult,
 } from "../core/page/protocol"
-import { TIME_UP, allowance, attempt, errorLine, isTimeoutError } from "./failure"
+import { TIME_UP, allowance, attempt, errorLine, isTimeoutError, withTimeout } from "./failure"
 import type { Browser, Page, PageResponse } from "./library"
 import type { FilterProxy, Refused } from "./proxy"
 import { awaitReady, timeoutOf, warmUp } from "./ready"
@@ -122,13 +122,25 @@ function goneOnFrom(watch: Watch): () => boolean {
 }
 
 /**
- * Tells when a navigation has taken the page from a step that is running. `gone` settles with the first navigation
- * listed after the `over` that were over when the reading began, once the page can no longer take one back, or once
- * the page has been on its way, with one of them listed, for `patienceMs` in all since this wait began, and is then.
- * Until then the page may take its navigation back, and the step goes on. `stop` ends the wait for good.
+ * Follows the navigations that take a page from what is read, those listed after the `over` that were over when the
+ * reading began, from the moment the reading begins. `gone` settles with the first of them once the page can no longer
+ * take one back, or once the page has been on its way, with one of them listed, for `patienceMs` in all, and is then.
+ * `stays` waits while one is listed, for `ms` milliseconds at most, and gives the navigation `gone` settled with, once
+ * it has, or nothing: once none is listed, or once the time is over with one still listed. `stop` ends the following
+ * for good.
  */
-function goneFromStep(watch: Watch, over: number, patienceMs: number): { gone: Promise<Navigation>; stop: () => void } {
+function goneFrom(
+  watch: Watch,
+  over: number,
+  patienceMs: number,
+): {
+  gone: Promise<Navigation>
+  stays: (ms: number) => Promise<Navigation | undefined>
+  stop: () => void
+} {
   let stopped = false
+  /** What `gone` settled with, so that `stays` gives it whichever of its waits ends first. */
+  let went: Navigation | undefined
   const onItsWay = allowance(patienceMs)
   /** Lets the allowance run while the page is on its way. */
   const follow = async () => {
@@ -141,17 +153,33 @@ function goneFromStep(watch: Watch, over: number, patienceMs: number): { gone: P
   }
   const gone = new Promise<Navigation>((resolve) => {
     const settle = (navigation: Navigation | undefined) => {
-      if (!stopped && navigation !== undefined) resolve(navigation)
+      if (stopped || navigation === undefined) return
+      went ??= navigation
+      resolve(went)
     }
     void watch.onceArrived(over).then(settle)
     void onItsWay.over.then(() => settle(wentOn(watch, over)))
   })
   void follow()
+  /**
+   * Settles once the page has gone, or none of them is listed. It looks again each time none was listed, since
+   * another may be listed by the time that is heard of.
+   */
+  const decided = async () => {
+    while (went === undefined && wentOn(watch, over) !== undefined) {
+      await Promise.race([gone, watch.onceNoneListed(over)])
+    }
+  }
+  const stays = async (ms: number) => {
+    // Time that runs out is no failure: the navigation is then still listed.
+    await attempt(() => withTimeout(decided, ms))
+    return went
+  }
   const stop = () => {
     stopped = true
     onItsWay.hold()
   }
-  return { gone, stop }
+  return { gone, stays, stop }
 }
 
 /** The verdict of a load whose page went on to another document while it was read. */
@@ -164,11 +192,12 @@ function navigatedVerdict(navigation: Navigation): Verdict {
 }
 
 /**
- * The last navigation listed, the loader's own or one the page made by itself, when its request has failed; nothing
- * when it has not, as of a page that went on to a document that loaded or is still on its way.
+ * The last navigation listed, or the last of the first `listed`, the loader's own or one the page made by itself, when
+ * its request has failed; nothing when it has not, as of a page that went on to a document that loaded or is still on
+ * its way.
  */
-function lastFailed(watch: Watch): Navigation | undefined {
-  const last = watch.navigations.at(-1)
+function lastFailed(watch: Watch, listed: number = watch.navigations.length): Navigation | undefined {
+  const last = watch.navigations[listed - 1]
   return last?.failure === undefined ? undefined : last
 }
 
@@ -277,16 +306,18 @@ async function navigate(page: Page, load: DriverLoad, watch: Watch, budget: numb
  * Loads the page, waits until it is ready and runs the load's steps; what went wrong is the outcome, never a throw.
  * A page that goes to a host outside the rule by itself before its last step ended is `redirect_blocked`; else one
  * that was at an address that did not load, its own or one it had gone on to, as it was to be read, is `load_failed`;
- * else one that goes on to another document while it is read, from the warm-up until its last step has ended, is
- * `navigated`.
- * The browser holds what a step asks of the page until a navigation has ended, so a running step is left, and the load
- * is `navigated`, once the page can no longer take back its navigation, or once it has been on its way while the steps
- * ran for as long in all as a page has to be ready, and is then.
+ * else one that goes on to another document while it is read, from the moment it is ready until its last step has
+ * ended, is `navigated`.
+ * A navigation that is under way then may still end with no other document, so the loader waits for it: as it looks,
+ * which is when the page is ready, as each step is to start and when the last has ended, and with a step that is
+ * running, since the browser holds what a step asks of the page until a navigation has ended. The load is `navigated`
+ * once the page can no longer take back its navigation, or once it has been on its way since it was ready for as long
+ * in all as a page has to be ready, and is then; a page whose navigation ended with no other document is read.
  * The address the page is at is read last, once no step is left to read the page.
  */
 async function drive(env: LoadEnv, load: DriverLoad, page: Page, watch: Watch): Promise<Progress> {
   const budget = Math.min(env.pageTimeoutMs, env.deadline - env.now())
-  const readyBy = env.now() + budget
+  let readyBy = env.now() + budget
   const progress: Progress = {
     ...(await navigate(page, load, watch, budget)),
     redirectedTo: null,
@@ -297,51 +328,78 @@ async function drive(env: LoadEnv, load: DriverLoad, page: Page, watch: Watch): 
   /** How many navigations were over when the reading began; one listed after them took the page from what is read. */
   let over = 0
   /**
-   * The navigation that did not load, looked for once, as the page is to be read: here when the navigation did not
-   * return a loaded page, else once the page is ready.
+   * The navigation that did not load, as known when the page is to be read: looked for here when the navigation did not
+   * return a loaded page, else once the page is ready. A page that was on its way then from one that had failed, and
+   * stayed there, has that one. A failure that comes later is none of it.
    */
   let failed = progress.verdict.outcome === "loaded" ? undefined : lastFailed(watch)
-  if (progress.verdict.outcome === "loaded") {
-    const timeLeft = () => Math.max(0, readyBy - env.now())
-    const { ready, selectorFound } = await awaitReady(
-      page,
-      load,
-      timeLeft,
-      () => goneOnFrom(watch),
-      () => watch.onceFailed(),
-    )
-    progress.ready = ready
-    failed = lastFailed(watch)
-    if (!selectorFound) {
-      progress.verdict = { outcome: "load_failed", detail: SELECTOR_MISSING }
-    } else {
-      over = watch.navigations.length - (watch.underWay === undefined ? 0 : 1)
-      // A warm-up of a page that is on its way could only wait for that navigation, and one of a page at an address
-      // that did not load would scroll what took its place.
-      if (load.warm_up && failed === undefined && watch.underWay === undefined) {
-        ready.warmed = await warmUp(page, timeLeft)
+  /** What follows the page from the moment it is read; none before that. */
+  let leaving: ReturnType<typeof goneFrom> | undefined
+  /** The navigation the page was left for, when one was. */
+  let leftFor: Navigation | undefined
+  /** Whether the run's time was up while the loader waited for the page it was about to read. */
+  let timeUp = false
+  const timeToRun = () => env.deadline - env.now()
+  try {
+    if (progress.verdict.outcome === "loaded") {
+      const timeLeft = () => Math.max(0, Math.min(readyBy - env.now(), timeToRun()))
+      const { ready, selectorFound } = await awaitReady(
+        page,
+        load,
+        timeLeft,
+        () => goneOnFrom(watch),
+        () => watch.onceFailed(),
+      )
+      progress.ready = ready
+      failed = lastFailed(watch)
+      if (!selectorFound) {
+        progress.verdict = { outcome: "load_failed", detail: SELECTOR_MISSING }
+      } else {
+        over = watch.navigations.length - (watch.underWay === undefined ? 0 : 1)
+        leaving = goneFrom(watch, over, env.pageTimeoutMs)
+        // A page that is on its way as it is ready is waited for before it is warmed up.
+        if (failed === undefined && watch.outsideNavigation === undefined) {
+          const since = env.now()
+          // Looked for before the wait, so that a failure that comes during it is not taken for one known by now.
+          const failedBefore = lastFailed(watch, over)
+          leftFor = await leaving.stays(timeToRun())
+          // That wait is none of the time the page has to be ready, which the warm-up has the rest of.
+          readyBy += env.now() - since
+          timeUp = leftFor === undefined && wentOn(watch, over) !== undefined
+          // The navigation that ended may have started from an address that did not load, or from a document that had
+          // arrived and not loaded: the page is then where that one left it.
+          if (leftFor === undefined && !timeUp) {
+            failed = failedBefore
+            if (failed === undefined) leftFor = watch.underWay ?? lastFailed(watch)
+          }
+        }
+        // A warm-up of a page that is on its way could only wait for that navigation, and one of a page at an address
+        // that did not load would scroll what took its place.
+        if (load.warm_up && failed === undefined && leftFor === undefined && watch.underWay === undefined) {
+          ready.warmed = await warmUp(page, timeLeft)
+        }
       }
+      // A page that left for a host outside the rule while it got ready is blocked, whatever else went wrong meanwhile.
+      progress.verdict = leftVerdict(watch) ?? progress.verdict
     }
-    // A page that left for a host outside the rule while it got ready is blocked, whatever else went wrong meanwhile.
-    progress.verdict = leftVerdict(watch) ?? progress.verdict
-  }
-  if (failed !== undefined && progress.verdict.outcome !== "redirect_blocked") progress.verdict = failedVerdict(failed)
-  if (progress.verdict.outcome !== "redirect_blocked" && env.now() >= env.deadline) {
-    progress.verdict = { outcome: "time_limit", detail: TIME_UP }
-  }
-  if (progress.verdict.outcome === "loaded") {
-    const stepEnv = {
-      page,
-      scratchDir: env.scratchDir,
-      sources: env.sources,
-      remaining: () => env.deadline - env.now(),
+    if (failed !== undefined && progress.verdict.outcome !== "redirect_blocked")
+      progress.verdict = failedVerdict(failed)
+    if (progress.verdict.outcome !== "redirect_blocked" && (timeUp || env.now() >= env.deadline)) {
+      progress.verdict = { outcome: "time_limit", detail: TIME_UP }
     }
-    const leaving = goneFromStep(watch, over, env.pageTimeoutMs)
-    /** The navigation a step was left for, when one was. */
-    let leftFor: Navigation | undefined
-    try {
+    if (progress.verdict.outcome === "loaded" && leaving !== undefined) {
+      const stepEnv = {
+        page,
+        scratchDir: env.scratchDir,
+        sources: env.sources,
+        remaining: timeToRun,
+      }
+      const left = () => leftFor !== undefined || watch.outsideNavigation !== undefined
       for (const step of load.steps) {
-        if (watch.outsideNavigation !== undefined || wentOn(watch, over) !== undefined) break
+        if (left()) break
+        // A navigation still listed after a look is one the run's time was up on, and the page is left for it.
+        leftFor = (await leaving.stays(timeToRun())) ?? wentOn(watch, over)
+        if (left()) break
         if (env.now() >= env.deadline) {
           progress.steps.push({ ok: false, kind: step.kind, error: TIME_UP })
           continue
@@ -357,16 +415,16 @@ async function drive(env: LoadEnv, load: DriverLoad, page: Page, watch: Watch): 
         }
         progress.steps.push(came.result)
       }
-    } finally {
-      leaving.stop()
+      if (!left()) leftFor = (await leaving.stays(timeToRun())) ?? wentOn(watch, over)
+      const stopped = leftVerdict(watch) ?? (leftFor && navigatedVerdict(leftFor))
+      if (stopped !== undefined) {
+        // No step's result is kept: a step may have read another document than the one that got ready.
+        progress.verdict = stopped
+        progress.steps = []
+      }
     }
-    const went = leftFor ?? wentOn(watch, over)
-    const stopped = leftVerdict(watch) ?? (went && navigatedVerdict(went))
-    if (stopped !== undefined) {
-      // No step's result is kept: a step may have read another document than the one that got ready.
-      progress.verdict = stopped
-      progress.steps = []
-    }
+  } finally {
+    leaving?.stop()
   }
   // A page at an address that did not load is at none a caller could ask for, also when the time limit has replaced
   // that verdict.

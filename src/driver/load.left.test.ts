@@ -1,7 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import type { DriverLoad } from "../core/page/protocol"
-import { fakeLibrary, loadEnv, type Emission, type PageScript } from "./library.testing"
-import { runLoad, type LoadEnv } from "./load"
+import type { Emission } from "./library.testing"
 import {
   KEPT_BEFORE,
   LATER,
@@ -11,17 +9,16 @@ import {
   arrives,
   asks,
   begins,
-  emitAll,
   fails,
   keptOf,
   load,
+  loadEmittingLater,
   navigation,
   next,
   shows,
   step,
   took,
 } from "./navigation.testing"
-import { PAGE_URL as URL, driverLoad } from "./request.testing"
 
 /** A page's time short enough for a test to wait out, and an evaluation that outlasts it. */
 const PAGE_TIME_MS = 30
@@ -36,26 +33,6 @@ const WENT_ON_LATER = `The page went on to ${LATER} while it was read.`
 
 const never = () => new Promise<never>(() => {})
 const after = (ms: number, value: unknown) => new Promise((resolve) => setTimeout(resolve, ms, value))
-
-/** Has the page emit some milliseconds from now, and gives the moment it did. */
-type EmitIn = (ms: number, emissions: Emission[]) => Promise<number>
-
-/** Runs one load as `load` does, on a script that can also have its page emit later. */
-function loadEmittingLater(
-  script: (emitIn: EmitIn) => PageScript,
-  overrides: Partial<DriverLoad>,
-  env: Partial<LoadEnv>,
-) {
-  const emitIn: EmitIn = (ms, emissions) =>
-    new Promise((resolve) => {
-      setTimeout(() => {
-        resolve(performance.now())
-        emitAll(fakes.browser.contexts[0].pages[0], emissions)
-      }, ms)
-    })
-  const fakes = fakeLibrary({ scripts: { [URL]: script(emitIn) } })
-  return runLoad(loadEnv(fakes, env), driverLoad({ url: URL, ...overrides }))
-}
 
 describe("a step the page has gone from", () => {
   test("is left once the other document has arrived, and keeps what was shown until it started", async () => {

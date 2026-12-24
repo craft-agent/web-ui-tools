@@ -5,10 +5,12 @@ import {
   LATER,
   NEXT,
   OWN_LOAD,
+  SHORT_PAGE_TIME,
   WENT_ON,
   begins,
   keptOf,
   load,
+  loadEmittingLater,
   loaded,
   navigation,
   shows,
@@ -169,8 +171,27 @@ describe("a page that went on to an address that did not load", () => {
     expect(reply.steps).toEqual([{ ok: true, kind: "evaluate", value: 7 }])
   })
 
+  test("is a failed load when the navigation it started since ended with no other document", async () => {
+    const back = navigation(LATER, { error: "net::ERR_ABORTED" })
+    let evaluations = 0
+    const reply = await loadEmittingLater(
+      (emitIn) => {
+        void emitIn(20, [{ event: "requestfailed", payload: back }])
+        return {
+          events: OWN_LOAD,
+          afterLoad: [...goneNowhere, { event: "request", payload: back }],
+          evaluate: () => (evaluations += 1),
+        }
+      },
+      { warm_up: true, steps: [step] },
+      {},
+    )
+    expect(reply).toMatchObject({ outcome: "load_failed", detail: DID_NOT_LOAD, ready: { warmed: false }, steps: [] })
+    expect(evaluations).toBe(0)
+  })
+
   test("is navigated, not failed for the earlier one, when the page is on its way to another since", async () => {
-    const { reply } = await load({ events: OWN_LOAD, afterLoad: [...goneNowhere, begins] })
+    const { reply } = await load({ events: OWN_LOAD, afterLoad: [...goneNowhere, begins] }, {}, SHORT_PAGE_TIME)
     expect(reply).toMatchObject({ outcome: "navigated", detail: WENT_ON })
   })
 })
