@@ -98,6 +98,14 @@ function serve(outside) {
       html(
         `<!doctype html><title>goes while read</title><p>goes while it is read</p><div style="height:3000px"></div><script>addEventListener("scroll", () => { location.href = "/landed" }, { once: true })</script>`,
       )
+    } else if (request.url === "/goes-nowhere") {
+      html(`<!doctype html><title>goes nowhere</title><meta http-equiv="refresh" content="0; URL=/no-answer">`)
+    } else if (request.url === "/no-answer") request.socket.destroy()
+    else if (request.url === "/goes-missing") {
+      html(`<!doctype html><title>goes missing</title><meta http-equiv="refresh" content="0; URL=/missing">`)
+    } else if (request.url === "/missing") {
+      response.statusCode = 404
+      html(`<!doctype html><title>missing</title><p>missing</p>`)
     } else if (request.url === "/ok.png" || request.url === "/lazy.png") {
       response.setHeader("content-type", "image/png")
       response.end(ONE_PIXEL)
@@ -208,13 +216,48 @@ try {
       colorScheme: "light",
       steps: [{ kind: "evaluate", script: "() => document.title" }],
     },
+    {
+      id: "goes-nowhere",
+      url: `${origin}/goes-nowhere`,
+      viewport,
+      colorScheme: "light",
+      steps: [{ kind: "evaluate", script: "() => document.title" }],
+    },
+    {
+      id: "goes-missing",
+      url: `${origin}/goes-missing`,
+      viewport,
+      colorScheme: "light",
+      steps: [{ kind: "evaluate", script: "() => document.title" }],
+    },
+    {
+      id: "missing",
+      url: `${origin}/missing`,
+      viewport,
+      colorScheme: "light",
+      steps: [{ kind: "evaluate", script: "() => document.title" }],
+    },
+    { id: "no-answer", url: `${origin}/no-answer`, viewport, colorScheme: "light" },
   ]
 
   let scratch
   await loadPages(context, { loads }, (pages) => {
     if (!pages.available) notRun(`the engine is ${pages.status}; run: ${pages.command}`)
     console.log(`browser ${pages.browserVersion}`)
-    const [main, redirect, leaves, moved, goesOn, pushes, spelled, goesWhileRead] = pages.loads
+    const [
+      main,
+      redirect,
+      leaves,
+      moved,
+      goesOn,
+      pushes,
+      spelled,
+      goesWhileRead,
+      goesNowhere,
+      goesMissing,
+      missing,
+      noAnswer,
+    ] = pages.loads
     const blocked = (host, port) => main.blocked.find((entry) => entry.host === host && entry.port === port)
     const outside = blocked(OUTSIDE, outsidePort)
     const [facts, candidates, walk, shot] = main.steps
@@ -324,6 +367,48 @@ try {
         goesWhileRead.steps.length === 0 &&
         goesWhileRead.redirected_to === null,
       JSON.stringify(goesWhileRead).slice(0, DETAIL_LIMIT),
+    )
+    check(
+      "a page that goes on by itself to an address that does not answer is a failed load that says so, and no step of it is answered",
+      goesNowhere.outcome === "load_failed" &&
+        goesNowhere.detail?.startsWith("The page went on to an address that did not load: net::ERR_") === true &&
+        goesNowhere.detail.endsWith(` at ${origin}/no-answer`) &&
+        goesNowhere.status === 200 &&
+        goesNowhere.steps.length === 0 &&
+        goesNowhere.redirected_to === null &&
+        !goesNowhere.failed_requests.some((entry) => entry.url.endsWith("/no-answer")),
+      JSON.stringify(goesNowhere).slice(0, DETAIL_LIMIT),
+    )
+    check(
+      "a page that goes on by itself to a page that answers 404 is read as that page, and its reply holds the status with the address",
+      goesMissing.outcome === "loaded" &&
+        goesMissing.redirected_to === `${origin}/missing` &&
+        goesMissing.went_on_statuses.length === 1 &&
+        goesMissing.went_on_statuses[0].url === `${origin}/missing` &&
+        goesMissing.went_on_statuses[0].status === 404 &&
+        goesMissing.steps[0]?.ok &&
+        goesMissing.steps[0].value === "missing",
+      JSON.stringify(goesMissing).slice(0, DETAIL_LIMIT),
+    )
+    check(
+      "a page asked for at an address that answers 404 has that status, and no status of a page it went on to",
+      missing.outcome === "loaded" &&
+        missing.status === 404 &&
+        missing.final_url === `${origin}/missing` &&
+        missing.went_on_statuses.length === 0 &&
+        missing.redirected_to === null &&
+        missing.steps[0]?.ok &&
+        missing.steps[0].value === "missing",
+      JSON.stringify(missing).slice(0, DETAIL_LIMIT),
+    )
+    check(
+      "a page asked for at an address that does not answer is a failed load with the browser's own line, not one that went on",
+      noAnswer.outcome === "load_failed" &&
+        noAnswer.detail?.startsWith("page.goto: net::ERR_") === true &&
+        !noAnswer.detail.includes("went on") &&
+        noAnswer.status === null &&
+        noAnswer.redirected_to === null,
+      JSON.stringify(noAnswer).slice(0, DETAIL_LIMIT),
     )
   })
 

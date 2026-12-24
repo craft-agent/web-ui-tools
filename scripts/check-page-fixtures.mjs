@@ -26,6 +26,12 @@ const TALLER_THAN_VIEWPORT = '<div style="height:300vh"></div>'
 const MUCH_TALLER_THAN_VIEWPORT = '<div style="height:1000vh"></div>'
 /** An address of this server that is never answered, so a navigation to it is under way until the page takes it back. */
 const NEVER_ANSWERED = "/never-answered"
+/** An address of this server whose connection is closed with no answer, so a navigation to it does not load. */
+export const NO_ANSWER = "/no-answer"
+/** An address this server does not know, which it answers 404 with a page of its own, as it does every such address. */
+export const NOT_HERE = "/not-here"
+/** The page that is answered 404 and goes on to another page of this server before it has loaded. */
+export const MISSING_MOVED = "/missing-moved"
 /** Where the page that goes on a second after it has loaded ends. */
 export const ARRIVES_SLOWLY = "/arrives-slowly"
 /** How long the slow image takes, so the selector of its page shows before the page has loaded. */
@@ -246,6 +252,13 @@ ${SCROLL_FADE_SCRIPT}</script>`),
     "/moved-history": html(
       `<img id="moved-bare" src="/ok.png"><script>history.replaceState(null, "", "${SHOWN_ADDRESS}")</script>`,
     ),
+    // They go once loaded, so what they show until then is there to be reported.
+    "/moved-nowhere": html(
+      `${BEFORE_GOING}<script>addEventListener("load", () => { location.href = "${NO_ANSWER}" })</script>`,
+    ),
+    "/moved-missing": html(
+      `${BEFORE_GOING}<script>addEventListener("load", () => { location.href = "${NOT_HERE}" })</script>`,
+    ),
     "/spelled%7Cso": html("<p>Spelled</p>"),
   }
   return http.createServer((request, response) => {
@@ -258,6 +271,11 @@ ${SCROLL_FADE_SCRIPT}</script>`),
       response.statusCode = 302
       response.setHeader("location", MOVED_TO)
       response.end()
+    } else if (path === MISSING_MOVED) {
+      // The script runs before the page has loaded.
+      response.statusCode = 404
+      response.setHeader("content-type", "text/html")
+      response.end(html(`<script>location.href = "${MOVED_TO}"</script><p>Missing</p>`))
     } else if (Object.hasOwn(pages, path)) {
       response.setHeader("content-type", "text/html")
       if (path.startsWith("/policy")) response.setHeader("content-security-policy", CSP)
@@ -274,6 +292,9 @@ ${SCROLL_FADE_SCRIPT}</script>`),
       response.end(ONE_PIXEL)
     } else if (path === NEVER_ANSWERED) {
       // Left unanswered: the page takes its navigation back, and the connection ends with it.
+    } else if (path === NO_ANSWER) {
+      // Closed unanswered: the navigation to it fails.
+      request.socket.destroy()
     } else if (path === "/slow.png") {
       setTimeout(() => {
         response.setHeader("content-type", "image/png")
