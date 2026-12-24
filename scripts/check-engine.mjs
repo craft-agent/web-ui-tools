@@ -30,9 +30,9 @@ import {
 const CLI = "web-ui-tools-cli"
 /** How much of a load's JSON a failed check shows. */
 const DETAIL_LIMIT = 300
-/** The page's time of the call whose page goes on at its first focus: a few seconds, which that navigation is waited for. */
+/** The page's time of the calls whose page starts for an address that is never answered: a few seconds, which that navigation is waited for. */
 const SHORT_PAGE_MS = 4_000
-/** What that call gets: it ends long before a check's 300 seconds if a step is still waited for. */
+/** What each of the calls whose page starts for an address that is never answered gets: it ends long before a check's 300 seconds if the page is still waited for. */
 const SHORT_CALL_MS = 30_000
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 
@@ -108,6 +108,10 @@ function serve(outside) {
     else if (request.url === "/goes-at-focus") {
       html(
         `<!doctype html><title>goes at its first focus</title><button type="button">A stop</button><script>addEventListener("focusin", () => { location.href = "/never-answered" }, { once: true })</script>`,
+      )
+    } else if (request.url === "/goes-at-scroll") {
+      html(
+        `<!doctype html><title>goes at its first scroll</title><p>goes at its first scroll</p><div style="height:3000px"></div><script>addEventListener("scroll", () => { location.href = "/never-answered" }, { once: true })</script>`,
       )
     } else if (request.url === "/never-answered") {
       // Left unanswered: the connection ends when the load's context closes.
@@ -446,52 +450,65 @@ try {
     )
   })
 
-  let first
-  let second
-  const from = performance.now()
-  await loadPages(
-    context,
-    {
-      loads: [
-        {
-          id: "goes-at-focus",
-          url: `${origin}/goes-at-focus`,
-          viewport,
-          colorScheme: "light",
-          steps: [{ kind: "tab", max: 2, script: "() => ({ done: document.activeElement === document.body })" }],
-        },
-        {
-          id: "after",
-          url: `${origin}/landed`,
-          viewport,
-          colorScheme: "light",
-          steps: [{ kind: "evaluate", script: "() => document.title" }],
-        },
-      ],
-      pageTimeoutMs: SHORT_PAGE_MS,
-      budgetMs: SHORT_CALL_MS,
-    },
-    (pages) => {
-      if (!pages.available) notRun(`the engine is ${pages.status}; run: ${pages.command}`)
-      ;[first, second] = pages.loads
-    },
-  )
-  const ms = Math.round(performance.now() - from)
-  check(
+  /** Loads the page of the id given and then the page that lands, with the short page's time and the short call's time; gives both replies and how long the call took. */
+  const loadBeforeLanded = async (id, steps) => {
+    let first
+    let second
+    const from = performance.now()
+    await loadPages(
+      context,
+      {
+        loads: [
+          { id, url: `${origin}/${id}`, viewport, colorScheme: "light", steps },
+          {
+            id: "after",
+            url: `${origin}/landed`,
+            viewport,
+            colorScheme: "light",
+            steps: [{ kind: "evaluate", script: "() => document.title" }],
+          },
+        ],
+        pageTimeoutMs: SHORT_PAGE_MS,
+        budgetMs: SHORT_CALL_MS,
+      },
+      (pages) => {
+        if (!pages.available) notRun(`the engine is ${pages.status}; run: ${pages.command}`)
+        ;[first, second] = pages.loads
+      },
+    )
+    return { first, second, ms: Math.round(performance.now() - from) }
+  }
+  // A call whose first page stays: how long such a call takes with nothing to wait for.
+  const plain = await loadBeforeLanded("landed", [{ kind: "evaluate", script: "() => document.title" }])
+  const checkNeverAnswered = (name, { first, second, ms }) =>
+    check(
+      name,
+      first.outcome === "navigated" &&
+        first.detail === `The page went on to ${origin}/never-answered while it was read.` &&
+        first.steps.length === 0 &&
+        second.outcome === "loaded" &&
+        second.steps[0]?.ok &&
+        second.steps[0].value === "landed" &&
+        ms >= SHORT_PAGE_MS &&
+        // The call takes longer than the plain one by most of the page's time, whatever the machine's speed.
+        ms - plain.ms >= SHORT_PAGE_MS / 2 &&
+        ms < SHORT_CALL_MS / 2,
+      JSON.stringify({
+        ms,
+        plain: plain.ms,
+        first: [first.outcome, first.detail, first.steps],
+        second: [second.outcome, second.steps],
+      }).slice(0, DETAIL_LIMIT),
+    )
+  checkNeverAnswered(
     "a page that goes at its first focus to an address that is never answered is navigated once that navigation has had the page's time and no sooner, no step of it is answered, and the load after it runs",
-    first.outcome === "navigated" &&
-      first.detail === `The page went on to ${origin}/never-answered while it was read.` &&
-      first.steps.length === 0 &&
-      second.outcome === "loaded" &&
-      second.steps[0]?.ok &&
-      second.steps[0].value === "landed" &&
-      ms >= SHORT_PAGE_MS &&
-      ms < SHORT_CALL_MS / 2,
-    JSON.stringify({
-      ms,
-      first: [first.outcome, first.detail, first.steps],
-      second: [second.outcome, second.steps],
-    }).slice(0, DETAIL_LIMIT),
+    await loadBeforeLanded("goes-at-focus", [
+      { kind: "tab", max: 2, script: "() => ({ done: document.activeElement === document.body })" },
+    ]),
+  )
+  checkNeverAnswered(
+    "a page that goes at its first scroll, which the warm-up makes, to an address that is never answered is navigated once that navigation has had the page's time and no sooner, no step of it is answered, and the load after it runs",
+    await loadBeforeLanded("goes-at-scroll", [{ kind: "evaluate", script: "() => document.title" }]),
   )
 
   check("the server outside the rule was never reached", reached.length === 0, JSON.stringify(reached))

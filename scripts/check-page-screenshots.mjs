@@ -205,6 +205,16 @@ export async function checkScreenshots(dir, origin) {
       JSON.stringify({ files: resized.files, not_run: resized.not_run, redirected: resized.redirected, ms: resizedMs }),
     )
 
+    const downloading = await shoot(flags, [pageOf("went-resize-download"), pageOf("clean")], [DESKTOP], ["light"])
+    check(
+      "a page that starts, as its screenshot is taken, a download that is answered once it has been taken is saved, and so is the page after it",
+      downloading.files.length === 2 &&
+        downloading.files.some(({ page }) => page === "went-resize-download") &&
+        downloading.not_run.length === 0 &&
+        downloading.redirected.length === 0,
+      JSON.stringify({ files: downloading.files, not_run: downloading.not_run, redirected: downloading.redirected }),
+    )
+
     const nowhere = await shoot(flags, [pageOf("clean"), pageOf("moved-nowhere")], [DESKTOP], ["light"])
     check(
       "a page that went on to an address that does not answer is not_run as load_failed with the error and the address, no file of it is saved, it is not in redirected, and the other page is saved",

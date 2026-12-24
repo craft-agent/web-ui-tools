@@ -30,6 +30,14 @@ const NEVER_ANSWERED = "/never-answered"
 export const NO_ANSWER = "/no-answer"
 /** An address this server answers with a file to save, so a navigation to it ends with no other document. */
 const DOWNLOAD = "/download.bin"
+/** An address this server answers with a file to save only after a while, so a navigation to it is under way until then and ends with no other document. */
+const LATE_DOWNLOAD = "/late-download.bin"
+/** How long that answer takes: longer than the warm-up of a page of `TALLER_THAN_VIEWPORT` and than a screenshot of it, so the navigation is still under way as the loader looks. */
+const LATE_DOWNLOAD_MS = 2_000
+/** An address this server answers with a file to save only once the loader has stopped waiting for a page to be quiet, so a navigation to it that starts as the page has loaded is under way when the page is ready. */
+const DOWNLOAD_PAST_QUIET = "/download-past-quiet.bin"
+/** How long that answer takes: longer than the loader waits for a page's network to be quiet, which is the 5 seconds of `QUIET_MS` in `src/driver/ready.ts`. */
+const DOWNLOAD_PAST_QUIET_MS = 6_500
 /** The page whose body is said to be gzip and is not, so its document fails after its answer. */
 export const UNDECODED = "/undecoded"
 /** The address that redirects to the one whose connection is closed with no answer. */
@@ -243,9 +251,24 @@ ${SCROLL_FADE_SCRIPT}</script>`),
     "/went-download": html(
       `${BEFORE_GOING}<a id="going-stop" href="#">A stop</a><script>addEventListener("focusin", () => { location.href = "${DOWNLOAD}" }, { once: true })</script>`,
     ),
+    // The download starts at the page's first scroll, which the warm-up makes, and is answered only after the warm-up
+    // has ended: it is under way as the first check is to start, and the page stays where it is.
+    "/went-late-download": html(
+      `${BEFORE_GOING}${TALLER_THAN_VIEWPORT}<script>addEventListener("scroll", () => { location.href = "${LATE_DOWNLOAD}" }, { once: true })</script>`,
+    ),
+    // The download starts as the page has loaded and is answered only once the loader's wait for quiet has run out:
+    // it is under way when the page is ready, before its warm-up.
+    "/went-ready-download": html(
+      `${BEFORE_GOING}<script>addEventListener("load", () => { location.href = "${DOWNLOAD_PAST_QUIET}" })</script>`,
+    ),
     // A screenshot of a page taller than the viewport resizes it, so the page goes on while its screenshot is taken.
     "/went-resize": html(
       `${BEFORE_GOING}${TALLER_THAN_VIEWPORT}<script>addEventListener("resize", () => { location.href = "${WENT_TO}" }, { once: true })</script>`,
+    ),
+    // The same download starts at the resize a screenshot of the page causes, and is answered only after the
+    // screenshot has been taken: it is under way when the last step has ended.
+    "/went-resize-download": html(
+      `${BEFORE_GOING}${TALLER_THAN_VIEWPORT}<script>addEventListener("resize", () => { location.href = "${LATE_DOWNLOAD}" }, { once: true })</script>`,
     ),
     // The timer only has to end after the loader's first wait began; if it ends earlier the report is the same, since
     // the navigation is followed either way.
@@ -274,6 +297,12 @@ ${SCROLL_FADE_SCRIPT}</script>`),
       `${BEFORE_GOING}<script>addEventListener("load", () => { location.href = "${NOT_HERE}" })</script>`,
     ),
     "/spelled%7Cso": html("<p>Spelled</p>"),
+  }
+  /** Answers with a file to save. */
+  const sendDownload = (response) => {
+    response.setHeader("content-type", "application/octet-stream")
+    response.setHeader("content-disposition", 'attachment; filename="download.bin"')
+    response.end("bytes")
   }
   return http.createServer((request, response) => {
     const path = request.url
@@ -319,9 +348,11 @@ ${SCROLL_FADE_SCRIPT}</script>`),
       // Closed unanswered: the navigation to it fails.
       request.socket.destroy()
     } else if (path === DOWNLOAD) {
-      response.setHeader("content-type", "application/octet-stream")
-      response.setHeader("content-disposition", 'attachment; filename="download.bin"')
-      response.end("bytes")
+      sendDownload(response)
+    } else if (path === LATE_DOWNLOAD) {
+      setTimeout(() => sendDownload(response), LATE_DOWNLOAD_MS)
+    } else if (path === DOWNLOAD_PAST_QUIET) {
+      setTimeout(() => sendDownload(response), DOWNLOAD_PAST_QUIET_MS)
     } else if (path === "/slow.png") {
       setTimeout(() => {
         response.setHeader("content-type", "image/png")
