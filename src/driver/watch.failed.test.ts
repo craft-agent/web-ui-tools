@@ -1,13 +1,8 @@
 import { describe, expect, test } from "bun:test"
-import { LATER, NEXT, answers, asks, emitAll, fails, navigation, urlsOf, watched } from "./navigation.testing"
+import { LATER, NEXT, answers, asks, emitAll, fails, navigation, settled, urlsOf, watched } from "./navigation.testing"
 
 const RESET = "net::ERR_EMPTY_RESPONSE"
 const ABORTED = "net::ERR_ABORTED"
-
-/** Whether the promise has settled by now; both sides are one `then` deep, so a settled one wins. */
-function settled(promise: Promise<unknown>): Promise<boolean> {
-  return Promise.race([promise.then(() => true), Promise.resolve().then(() => false)])
-}
 
 describe("a wait for a failed navigation", () => {
   test.each([

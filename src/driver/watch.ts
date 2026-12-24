@@ -75,6 +75,15 @@ function sameBeforeFragment(one: string, other: string): boolean {
   return sameAddress(cut(one), cut(other))
 }
 
+/** A wait on the navigations listed after the first `over` that has not settled yet. */
+type ListedWait = {
+  over: number
+  /** Whether what is listed after them now settles the wait. */
+  holds: (later: Course[]) => boolean
+  /** Settles it with what it gives of them. */
+  settle: (later: Course[]) => void
+}
+
 /** What a page showed while it loaded, kept as the reply will carry it, before the entries are bounded. */
 export type Watch = {
   /** The messages of type `error` only: no check uses another, and logging must not push an error out of the reply. */
@@ -104,6 +113,19 @@ export type Watch = {
    * not. A failed navigation that becomes the last one, as a later one is taken back, settles it too.
    */
   onceFailed(): Promise<Navigation>
+  /**
+   * Settles with the first navigation listed after the first `over`, once one is listed, at once when one already
+   * is; never while none is. The page may still take that navigation back.
+   */
+  onceListed(over: number): Promise<Navigation>
+  /** Settles once no navigation is listed after the first `over`, at once when none is; never while one is. */
+  onceNoneListed(over: number): Promise<void>
+  /**
+   * Settles with the first navigation listed after the first `over` once the page can no longer take one of them
+   * back: its document has arrived, or its request has failed for another reason than an abort. At once when that
+   * already holds; never while it does not.
+   */
+  onceArrived(over: number): Promise<Navigation>
   /**
    * The entry of `failedRequests` that the failure of the navigation's request made, the object itself; nothing when it
    * made none, as the navigation did not fail or its request went outside the rule.
@@ -143,6 +165,14 @@ export function watchPage(
         failureWaits.push(resolve)
         tellFailed()
       }),
+    onceListed: (over) => waitListed(over, (later) => later.length > 0, firstOf),
+    onceNoneListed: (over) =>
+      waitListed(
+        over,
+        (later) => later.length === 0,
+        () => undefined,
+      ),
+    onceArrived: (over) => waitListed(over, (later) => later.some(({ arrived }) => arrived), firstOf),
     failedRequestOf: (navigation) => courses.find((course) => course.navigation === navigation)?.failedRequest,
   }
 
@@ -196,6 +226,22 @@ export function watchPage(
     if (last?.failure === undefined) return
     for (const settle of failureWaits.splice(0)) settle(last)
   }
+  /** The waits on the listed navigations that have not settled yet. */
+  const listedWaits: ListedWait[] = []
+  /** Settles those waits that now hold; call it after the list or an `arrived` changed. */
+  const tellListed = () => {
+    for (const wait of listedWaits.splice(0)) {
+      const later = courses.slice(wait.over)
+      if (wait.holds(later)) wait.settle(later)
+      else listedWaits.push(wait)
+    }
+  }
+  const waitListed = <T>(over: number, holds: ListedWait["holds"], given: (later: Course[]) => T) =>
+    new Promise<T>((resolve) => {
+      listedWaits.push({ over, holds, settle: (later) => resolve(given(later)) })
+      tellListed()
+    })
+  const firstOf = (later: Course[]) => later[0]!.navigation
   /** How many entries of each kind the watch holds now, and the hosts refused until now. */
   const heldNow = (): Navigation["held"] => ({
     console: watch.console.length,
@@ -226,6 +272,7 @@ export function watchPage(
     requested = true
     courses.push({ navigation, lastRequest: request, answered: false, arrived: false, ended: false, loaded: false })
     publish()
+    tellListed()
   }
   /** Lists a document that came with no request, before the navigations still on their way, which it does not end. */
   const listUnrequested = (): Course => {
@@ -272,6 +319,7 @@ export function watchPage(
     // The documents of the navigations before it are gone, since a later one took their place.
     for (const course of courses.slice(0, courses.indexOf(brought) + 1)) course.loaded = true
     publish()
+    tellListed()
   })
   page.on("framenavigated", (frame) => {
     if (frame !== page.mainFrame()) return
@@ -286,6 +334,7 @@ export function watchPage(
     course.arrived = true
     const { answer } = course.navigation
     if (answer !== undefined) course.navigation.answer = { ...answer, url: page.url() }
+    tellListed()
   })
   page.on("requestfailed", (request) => {
     const error = request.failure()?.errorText ?? UNKNOWN_FAILURE
@@ -311,6 +360,7 @@ export function watchPage(
       if (course !== undefined) course.failedRequest = entry
     }
     tellFailed()
+    tellListed()
   })
   page.on("response", (response) => {
     const request = response.request()

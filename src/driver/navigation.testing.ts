@@ -125,3 +125,8 @@ export function emitAll(page: FakePage, emissions: Emission[]): void {
 }
 
 export const urlsOf = (watch: Watch) => watch.navigations.map(({ url }) => url)
+
+/** Whether the promise has settled by now; both sides are one `then` deep, so a settled one wins. */
+export function settled(promise: Promise<unknown>): Promise<boolean> {
+  return Promise.race([promise.then(() => true), Promise.resolve().then(() => false)])
+}
