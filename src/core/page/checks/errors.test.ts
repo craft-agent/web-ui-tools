@@ -93,6 +93,7 @@ describe("the browser's own line about a request", () => {
   const listedFailure = { url: SCRIPT, status: 500, kind: "script" }
   const NOT_FAILED = { status: 200, final_url: HOME_URL }
   const PAGE_404 = { status: 404, final_url: `${HOME_URL}missing` }
+  const wentOnTo500 = { url: `${HOME_URL}gone`, status: 500 }
 
   const DROPPED: [string, Partial<DriverLoadReply>, DriverLoadReply["console"][number]][] = [
     ["a response with an HTTP error", { http_failures: [listedFailure] }, consoleError(FAILED_LINE, SCRIPT)],
@@ -117,6 +118,11 @@ describe("the browser's own line about a request", () => {
       consoleError(FAILED_LINE, HOME_URL),
     ],
     [
+      "a document the page went on to that answered with an HTTP error",
+      { ...NOT_FAILED, went_on_statuses: [wentOnTo500] },
+      consoleError(FAILED_LINE, wentOnTo500.url),
+    ],
+    [
       "a URL of a host and port the rule stopped",
       { ...NOT_FAILED, blocked: [{ host: "cdn.example.com", port: 443, count: 1, kinds: ["script"] }] },
       consoleError("Failed to load resource: net::ERR_FAILED", "https://CDN.example.com/lib.js"),
@@ -135,6 +141,11 @@ describe("the browser's own line about a request", () => {
     ],
     ["no URL", { http_failures: [listedFailure] }, consoleError(FAILED_LINE, null)],
     ["another message about a listed URL", { http_failures: [listedFailure] }, consoleError("It broke", SCRIPT)],
+    [
+      "a document the page went on to, in another message",
+      { went_on_statuses: [wentOnTo500] },
+      consoleError("It broke", wentOnTo500.url),
+    ],
     ["the page's URL while the page itself did not fail", NOT_FAILED, consoleError(FAILED_LINE, HOME_URL)],
     [
       "a port the rule did not stop on a blocked host",

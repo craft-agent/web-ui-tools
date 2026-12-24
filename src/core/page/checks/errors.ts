@@ -11,7 +11,9 @@ const CHECK = "errors"
 const REQUEST_LINE = "Failed to load resource"
 /** The URLs the `requests` check lists, which the browser's own console line may name again. */
 function listedUrls({ load, reply }: LoadChecked): Set<string> {
-  const urls = new Set([...reply.http_failures, ...reply.failed_requests].map(({ url }) => url))
+  const urls = new Set(
+    [...reply.http_failures, ...reply.failed_requests, ...reply.went_on_statuses].map(({ url }) => url),
+  )
   if (pageFailed(reply)) {
     // The reply cuts a URL to its own budget, which the load's URL may be longer than.
     for (const url of [load.page.url, replyText(load.page.url), reply.final_url]) {

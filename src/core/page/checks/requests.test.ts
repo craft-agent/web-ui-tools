@@ -34,6 +34,33 @@ describe("the requests check", () => {
     expect(await requestsOf({ status: null })).toEqual([])
   })
 
+  test("reports each document the page went on to that answered with an HTTP error, after the page's own", async () => {
+    const found = await requestsOf({
+      status: 404,
+      final_url: `${HOME_URL}missing`,
+      went_on_statuses: [
+        { url: `${HOME_URL}gone`, status: 410 },
+        { url: `${HOME_URL}broken`, status: 500 },
+      ],
+    })
+    expect(found.map(({ rule, severity, excerpt }) => [rule, severity, excerpt])).toEqual([
+      ["page_status", "fail", `HTTP 404 ${HOME_URL}missing`],
+      ["page_status", "fail", `HTTP 410 ${HOME_URL}gone`],
+      ["page_status", "fail", `HTTP 500 ${HOME_URL}broken`],
+    ])
+  })
+
+  test("counts the statuses of such documents that the driver left out as failures", async () => {
+    const result = await checked([
+      loadReply(1, {
+        went_on_statuses: [{ url: `${HOME_URL}gone`, status: 404 }],
+        cut: { went_on_statuses: 2, failed_requests: 1 },
+      }),
+    ])
+    expect(result.counts.requests).toEqual({ fail: 3, warn: 1 })
+    expect(result.cut).toEqual({ findings: 3 })
+  })
+
   test("reports a subresource that answered with an HTTP error as a warning", async () => {
     expect(await requestsOf({ http_failures: [{ url: IMAGE, status: 404, kind: "image" }] })).toEqual([
       { check: "requests", rule: "subresource_status", severity: "warn", ...LOAD, excerpt: `HTTP 404 ${IMAGE}` },
