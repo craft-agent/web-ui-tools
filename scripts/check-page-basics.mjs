@@ -1,8 +1,16 @@
-/** The lines of `check-page.mjs` for overflow, errors, requests, images, frames, pages that leave, pages that end at another address and strict policies. */
+/** The lines of `check-page.mjs` for overflow, errors, requests, images, frames, pages that leave, pages that end at another address, pages that go on while they are read and strict policies. */
 import { mkdtemp, readdir, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { BROKEN_DATA, MOVED_TO, SAID_BEFORE_LEAVING, SHOWN_ADDRESS } from "./check-page-fixtures.mjs"
+import {
+  ARRIVES_SLOWLY,
+  BROKEN_DATA,
+  MOVED_TO,
+  SAID_BEFORE_GOING,
+  SAID_BEFORE_LEAVING,
+  SHOWN_ADDRESS,
+  WENT_TO,
+} from "./check-page-fixtures.mjs"
 import { DESKTOP, PHONE, TOUCH, call, findingsOf, has, only, ranAll, reportOf } from "./check-page-call.mjs"
 import { OUTSIDE, check } from "./check-shared.mjs"
 
@@ -230,6 +238,69 @@ export async function checkPages(dir, origin, lazyRequests) {
       ["redirect redirect_blocked", "leave-meta redirect_blocked", "leave-script redirect_blocked"],
     ) && leaving.redirected.length === 0,
     JSON.stringify({ redirected: leaving.redirected, not_run: leaving.not_run }),
+  )
+  const went = await reportOf(dir, origin, ["went-scroll", "went-focus", "went-again", "went-back"], [DESKTOP])
+  const notRunOf = (page) => went.not_run.filter((entry) => entry.page === page)
+  const showedUntilGoing = (findings) =>
+    only(
+      findings.map(({ rule }) => rule),
+      ["console_error", "subresource_status"],
+    )
+  for (const [page, when] of [
+    ["went-scroll", "at its first scroll"],
+    ["went-focus", "at its first focus"],
+  ]) {
+    const entries = notRunOf(page)
+    const findings = findingsOf(went, page)
+    check(
+      `a page that goes on to another page of its server ${when} is navigated with the address, and reports only what it showed until then`,
+      entries.length === 1 &&
+        entries[0].reason === "navigated" &&
+        entries[0].detail === `The page went on to ${origin}${WENT_TO} while it was read.` &&
+        showedUntilGoing(findings) &&
+        has(findings, "console_error", ({ excerpt }) => excerpt === SAID_BEFORE_GOING) &&
+        has(findings, "subresource_status", ({ excerpt }) => excerpt.endsWith("/missing.png")),
+      JSON.stringify({ entries, findings }),
+    )
+  }
+  const again = notRunOf("went-again")
+  const saidAgain = findingsOf(went, "went-again")
+  check(
+    "a page that loads its own address again while it is read is navigated, and its entry says so",
+    again.length === 1 &&
+      again[0].reason === "navigated" &&
+      again[0].detail === "The page loaded its address again while it was read." &&
+      showedUntilGoing(saidAgain) &&
+      saidAgain.every(({ count }) => count === undefined),
+    JSON.stringify({ entries: again, findings: saidAgain }),
+  )
+  const takenBack = findingsOf(went, "went-back")
+  check(
+    "a page that starts for another page of its server and takes that back is read as it was served",
+    notRunOf("went-back").length === 0 &&
+      has(takenBack, "image-alt", ({ selector }) => selector === "#going-bare") &&
+      has(takenBack, "console_error", ({ excerpt }) => excerpt === SAID_BEFORE_GOING),
+    JSON.stringify({ entries: notRunOf("went-back"), findings: takenBack }),
+  )
+  check(
+    "a page that went on while it was read is in not_run, not in redirected",
+    only(
+      went.not_run.map(({ page, reason }) => `${page} ${reason}`),
+      ["went-scroll navigated", "went-focus navigated", "went-again navigated"],
+    ) && went.redirected.length === 0,
+    JSON.stringify({ redirected: went.redirected, not_run: went.not_run }),
+  )
+  const later = await reportOf(dir, origin, ["went-later"], [DESKTOP], { wait_for: "#arrived-slowly" })
+  const arrived = findingsOf(later, "went-later")
+  check(
+    "a page that goes on to the page its wait_for names is read as that page once it has loaded, and redirected says where it ended",
+    later.not_run.length === 0 &&
+      later.redirected.length === 1 &&
+      later.redirected[0].page === "went-later" &&
+      later.redirected[0].url === `${origin}${ARRIVES_SLOWLY}` &&
+      has(arrived, "button-name", ({ selector }) => selector === "#slow-bare-button") &&
+      !has(later.findings, "image_loading"),
+    JSON.stringify({ not_run: later.not_run, redirected: later.redirected, findings: later.findings }),
   )
   const refusal = await call(dir, [{ name: "outside", url: `http://${OUTSIDE}/` }], [DESKTOP])
   check(

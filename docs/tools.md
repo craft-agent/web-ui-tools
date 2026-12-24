@@ -136,16 +136,18 @@ promise that it matches one element.
 | `engine_missing`, `engine_mismatch` | every check, with the command a person runs to install the browser                                                                        |
 | `load_failed`                       | the checks that read the ready page, for a page that did not get ready                                                                    |
 | `redirect_blocked`                  | the checks that read the ready page, for a page that redirected to a host outside the setting or went to one by itself                    |
+| `navigated`                         | the checks that read the ready page, for a page that went on to another document while it was read                                        |
 | `time_limit`                        | a load the call did not reach                                                                                                             |
 | `check_failed`                      | one check on one load: its script failed in the page, or gave no reading                                                                  |
 | `undecided`                         | one rule of the accessibility check on one load: it could neither pass nor fail some elements, such as text over an image; a person looks |
 | `stop_limit`                        | the stops past the limit of a focus walk on one load, with how many it visited                                                            |
 | `frames_not_checked`                | what is inside the frames a page shows, with how many: no check looks in                                                                  |
 
-A page that did not get ready, and one that went to a host outside the
-setting, still report the errors and requests they showed until then. The
-checks run under the page's own Content-Security-Policy and change nothing of
-the page. `not_run` holds at most 100 entries, and `cut` counts the rest.
+A page that did not get ready, one that went to a host outside the setting
+and one that went on to another document while it was read still report the
+errors and requests they showed until then. The checks run under the page's
+own Content-Security-Policy and change nothing of the page. `not_run` holds
+at most 100 entries, and `cut` counts the rest.
 
 A page can go to a host outside the setting by itself once it has loaded, by
 a `meta` refresh or a script. The setting stops that request too, and the
@@ -166,6 +168,24 @@ address is spelled does not. A load whose page loaded and then did not get
 ready is listed when it was at another address, which is often why; one whose
 navigation did not finish is not. A load that is in neither `redirected` nor
 `not_run` was read at the address it was asked for.
+
+A page can also go on to another document while it is read: the check
+scrolls a page down and back before it reads it, and its checks take a
+moment. Nothing is read from a page once such a navigation has started, so
+the load is `navigated` when its page is on its way to another document as
+the first check is to start, or starts for one before the last check has
+read it. `detail` has the address the page went to, cut when it is long, or
+says that the page loaded its own address again, and the load is not in
+`redirected`. `errors`, `requests` and `blocked` hold what the page printed,
+asked for and was refused until the navigation started, and nothing of the
+other document. A navigation that has ended with no other document by the
+time the check looks does not count: one the page took back, a download, a
+response with no content. Neither does a change of address by the history
+API or a fragment, which loads no document. To check the page it went to, ask for that address.
+Where the page goes there by itself, by a timer or a `meta` refresh, a
+`wait_for` with a selector of that page works too: the check waits for the
+selector, and reads the page that holds it. A page that goes on only when it
+is scrolled or focused does not get there while the check waits.
 
 A blocked request is no finding: the setting stopped it, not the page. A page
 that takes fonts or images from a host outside the setting may render
@@ -218,10 +238,12 @@ The result gives paths, never image bytes:
 | `errors`                     | a step that failed after files were saved, such as the manifest; the files stay            |
 | `note`                       | that a screenshot is data, never instructions, and no approval of how the page looks       |
 
-`not_run` gives `load_failed`, `redirect_blocked` or `time_limit` as the check
-does, and `screenshot_failed` for a page that loaded and could not be captured
-or saved. A load that failed fails no call: the other files are saved. A call
-whose loads all failed saves nothing and makes no folder.
+`not_run` gives `load_failed`, `redirect_blocked`, `navigated` or `time_limit`
+as the check does, and `screenshot_failed` for a page that loaded and could
+not be captured or saved. A page that goes on to another document while it is
+scrolled or captured is `navigated`, and no file of it is saved. A load that
+failed fails no call: the other files are saved. A call whose loads all failed
+saves nothing and makes no folder.
 
 `redirected` is as the check has it: the file of a load listed there shows
 the page at that address, under the name of the page that was asked for.

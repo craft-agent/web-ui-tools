@@ -4,7 +4,7 @@ import type { JsonValue } from "../errors"
 import { MAX_PAGE_HOSTS } from "./hosts"
 
 /** The version of the request and the reply; a driver of another version is not spoken to. */
-export const DRIVER_PROTOCOL = 3
+export const DRIVER_PROTOCOL = 4
 /** How many loads one request holds: the conventions' 24 loads in all. */
 export const MAX_LOADS = 24
 /** How many named scripts one request carries for its steps. */
@@ -141,7 +141,7 @@ const cutCount = count.positive().optional()
 /** What the driver saw of one load. */
 export const loadReplySchema = z.strictObject({
   id: text,
-  outcome: z.enum(["loaded", "load_failed", "redirect_blocked", "time_limit"]),
+  outcome: z.enum(["loaded", "load_failed", "redirect_blocked", "navigated", "time_limit"]),
   detail: text.optional(),
   status: count.nullable(),
   final_url: text.nullable(),

@@ -34,7 +34,7 @@ afterEach(async () => {
 const pagesNamed = (...names: string[]) => createArgs({ pages: names.map((name) => ({ name, url: HOME_URL })) })
 
 describe("loads that gave no file", () => {
-  test("one that failed, one redirected outside the rule and one not reached are not_run; the others are saved", async () => {
+  test("one that failed, one redirected outside the rule, one that went on and one not reached are not_run; the others are saved", async () => {
     const setup = await screenshotSetup()
     await setup.host.leave("shot-1.png", pngOf("one"))
     await answerWith(setup, [
@@ -42,14 +42,17 @@ describe("loads that gave no file", () => {
       loadReply(2, { outcome: "load_failed", detail: "x".repeat(MAX_EXCERPT * 2) }),
       loadReply(3, { outcome: "redirect_blocked", detail: "went to another host" }),
       loadReply(4, { outcome: "time_limit", detail: "took too long" }),
+      loadReply(5, { outcome: "navigated", detail: "went on to another address" }),
     ])
-    const result = await invoke(screenshotCreate, pagesNamed("one", "two", "three", "four"), setup.ctx)
+    const result = await invoke(screenshotCreate, pagesNamed("one", "two", "three", "four", "five"), setup.ctx)
     expect(result.files.map(({ page }) => page)).toEqual(["one"])
     expect(result.not_run.map(({ reason, page }) => [reason, page])).toEqual([
       ["load_failed", "two"],
       ["redirect_blocked", "three"],
       ["time_limit", "four"],
+      ["navigated", "five"],
     ])
+    expect(result.not_run[3]!.detail).toBe("went on to another address")
     expect(result.not_run[0]).toMatchObject({ viewport: "1280x800", color_scheme: "light" })
     expect(pointsOf(result.not_run[0]!.detail!)).toBe(MAX_EXCERPT)
     expect(result.not_run[1]!.detail).toBe("went to another host")

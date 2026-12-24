@@ -9,6 +9,7 @@ import { COLOR_SCHEMES } from "../page/viewport"
 export const SCREENSHOT_NOT_RUN_REASONS = [
   "load_failed",
   "redirect_blocked",
+  "navigated",
   "time_limit",
   "screenshot_failed",
 ] as const
@@ -50,7 +51,7 @@ const notRun = z.object({
   reason: z
     .enum(SCREENSHOT_NOT_RUN_REASONS)
     .describe(
-      "Why the load gave no file: it did not load, it was redirected outside the rule, it ran out of time, or its screenshot could not be taken or saved.",
+      "Why the load gave no file: it did not load, it was redirected outside the rule, its page went on to another document while it was read, it ran out of time, or its screenshot could not be taken or saved.",
     ),
   ...place,
   detail: z

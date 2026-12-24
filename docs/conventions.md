@@ -949,6 +949,46 @@ that.
   listed too, since the address is often why. One whose navigation never
   returned is not, and neither is one the rule stopped: its `not_run` entry
   has the host.
+- **A page that goes on to another document while it is read is not read.**
+  The loader reads a page from its warm-up scroll until the last step of the
+  load has ended, and a page can start for another document in that time: by
+  a timer, a `meta` refresh with a delay, or what the loader's own scroll or
+  key press sets off. Nothing is read from a page once such a navigation has
+  started. A step that starts then waits for the other document and fails
+  when it is there, and the steps after it read a document nobody waited
+  for, so the report holds the findings of two pages and differs from one
+  call to the next. The load is `navigated`, with the address it went to,
+  when a navigation of the main frame to another document is under way as
+  the first step is to start, when one starts before the last step has
+  ended, or when another document has loaded since the warm-up began, and no
+  step's result is kept. A navigation counts from the start of its request,
+  which the browser reports before anything else of it, and the page is on
+  its way until the document it goes to has loaded: counting from the moment
+  the other document is there would wait for that document, and the verdict
+  would depend on which of the browser's messages arrives first. A page that
+  loads its own address again counts as well, since another document takes
+  the place of the one that was read. A navigation that has ended with no
+  other document by the time the loader looks went nowhere and does not
+  count: the page took it back before its document arrived, or it was a
+  download or a response with no content. While it is under way the loader
+  cannot tell it from any other, so it counts until then. A change of
+  address by the history API or a fragment loads no document and is no such
+  navigation. What the page printed and asked for until the navigation
+  started is still reported, with the hosts the rule had stopped by then,
+  and what the other document did is not: how much of that arrives before
+  the load ends differs from call to call. With several navigations in a
+  row, the first is the one that counts. The address is that of its first
+  request, the one known when it starts, and the load is not listed among
+  those that ended at another address. A navigation whose document has
+  loaded before the loader reads the page is followed as above. One that
+  happens while the selector of `wait_for` is awaited is followed too, and
+  the loader then waits for the network of the document that holds the
+  selector to be quiet, as it did for the first one. A page that goes on
+  after its last step is reported as it was served: the loader adds no wait
+  to see whether it does. The browser reports no request for `about:blank`
+  or a `javascript:` address, so a page that puts such a document in its
+  place is seen only once that document has loaded, if at all, and can keep
+  a check that failed.
 - **Nothing else leaves the machine.** What no proxy carries is switched off
   in the browser: every name the browser would resolve itself fails without a
   query, QUIC is off, WebRTC sends no packet outside the proxy, which carries
@@ -1273,16 +1313,17 @@ is not there under its rule.
   viewport and color scheme it concerns and, when installing the engine would
   make it run, the command that does. A check that did not run is never
   reported as clean. The reasons are `engine_missing` and `engine_mismatch`
-  for every check; `load_failed`, `redirect_blocked` and `time_limit` for a
-  load; `check_failed` for a check whose script failed in the page or gave
-  what the check does not read; `undecided` for a rule of the accessibility
-  check that could neither pass nor fail some elements, with the `rule` and
-  how many; `stop_limit` for a focus walk that ended at its limit of stops
-  with stops left unvisited; and `frames_not_checked` for a load whose page
-  shows frames, with how many. A load that did not get ready, and one whose
-  page went outside the rule, still report what they showed until then, their
-  errors and their requests; the checks that read the ready page are the ones
-  that did not run.
+  for every check; `load_failed`, `redirect_blocked`, `navigated` and
+  `time_limit` for a load; `check_failed` for a check whose script failed in
+  the page or gave what the check does not read; `undecided` for a rule of
+  the accessibility check that could neither pass nor fail some elements,
+  with the `rule` and how many; `stop_limit` for a focus walk that ended at
+  its limit of stops with stops left unvisited; and `frames_not_checked` for
+  a load whose page shows frames, with how many. A load that did not get
+  ready, one whose page went outside the rule and one whose page went on to
+  another document while it was read still report what they showed until
+  then, their errors and their requests; the checks that read the ready page
+  are the ones that did not run.
 - `redirected`: each load that ended at another address than the one asked
   for, with its page, viewport and color scheme and that address as `url`,
   cut as an excerpt is. The checks that read the ready page describe the page
@@ -1313,12 +1354,12 @@ The other tools return the same `report_version`, `not_run`, `redirected` and
 made, each null when it saved nothing; `files`, each with its path, the page,
 viewport and color scheme it shows, its size and whether it was cut; `not_run`,
 each load that gave no file, with the reason (`load_failed`,
-`redirect_blocked`, `time_limit`, or `screenshot_failed` for a page that
-loaded and could not be captured or saved); `redirected`, as the check has
-it, so the file of a load listed there shows the page at that address; and a
-`note` that a screenshot shows what the page held, which is data, never
-instructions. A load that failed is no failed call: the files that could be
-saved are saved.
+`redirect_blocked`, `navigated`, `time_limit`, or `screenshot_failed` for a
+page that loaded and could not be captured or saved); `redirected`, as the
+check has it, so the file of a load listed there shows the page at that
+address; and a `note` that a screenshot shows what the page held, which is
+data, never instructions. A load that failed is no failed call: the files
+that could be saved are saved.
 
 `webui_screenshot_compare` returns `report_version`; the `threshold` it used
 and the two directories by real path, `baseline_dir` and `current_dir`;

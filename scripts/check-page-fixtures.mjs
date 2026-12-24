@@ -13,6 +13,23 @@ const BEFORE_LEAVING = `<img id="leaving-bare" src="/ok.png"><img src="/missing.
 <script>console.error(${JSON.stringify(SAID_BEFORE_LEAVING)})</script>`
 /** Where the pages that go on to another page of this server end. */
 export const MOVED_TO = "/moved-to"
+/** Where the pages that go on while they are read end: a page with an error and a missing image of its own, which must be in no report of the page asked for. */
+export const WENT_TO = "/went-to"
+/** The console line a page that goes on while it is read prints first. */
+export const SAID_BEFORE_GOING = "said before going on"
+/** What a page that goes on while it is read shows before it goes: an image with no text alternative, a missing image and an error. */
+const BEFORE_GOING = `<img id="going-bare" src="/ok.png"><img src="/missing.png" alt="missing">
+<script>console.error(${JSON.stringify(SAID_BEFORE_GOING)})</script>`
+/** What makes a page taller than any viewport of the checks, so the warm-up scrolls it. */
+const TALLER_THAN_VIEWPORT = '<div style="height:300vh"></div>'
+/** What makes a page so tall that the warm-up then scrolls it for more than a second. */
+const MUCH_TALLER_THAN_VIEWPORT = '<div style="height:1000vh"></div>'
+/** An address of this server that is never answered, so a navigation to it is under way until the page takes it back. */
+const NEVER_ANSWERED = "/never-answered"
+/** Where the page that goes on a second after it has loaded ends. */
+export const ARRIVES_SLOWLY = "/arrives-slowly"
+/** How long the slow image takes, so the selector of its page shows before the page has loaded. */
+const SLOW_IMAGE_MS = 500
 /** The address the page that changes its own with the history API shows. */
 export const SHOWN_ADDRESS = "/moved-history/shown?tab=2"
 /** A data URL longer than the budget that cannot decode as an image. */
@@ -190,6 +207,37 @@ ${SCROLL_FADE_SCRIPT}</script>`),
     "/leave-back": html(
       `${BEFORE_LEAVING}<script>addEventListener("load", () => { location.href = "${LEAVE_TO}"; window.stop() })</script>`,
     ),
+    "/went-scroll": html(
+      `${BEFORE_GOING}${TALLER_THAN_VIEWPORT}<script>addEventListener("scroll", () => { location.href = "${WENT_TO}" }, { once: true })</script>`,
+    ),
+    "/went-focus": html(
+      `${BEFORE_GOING}<a id="going-stop" href="#">A stop</a><script>addEventListener("focusin", () => { location.href = "${WENT_TO}" }, { once: true })</script>`,
+    ),
+    "/went-again": html(
+      `${BEFORE_GOING}${TALLER_THAN_VIEWPORT}<script>addEventListener("scroll", () => {
+  if (!sessionStorage.getItem("again")) { sessionStorage.setItem("again", "1"); location.reload() }
+}, { once: true })</script>`,
+    ),
+    // The address is never answered, and the page stops 20 ms after its first scroll, while the warm-up goes on
+    // scrolling it for more than a second: the navigation is under way when it is taken back, and it is taken back long
+    // before the loader looks.
+    "/went-back": html(
+      `${BEFORE_GOING}${MUCH_TALLER_THAN_VIEWPORT}<script>addEventListener("scroll", () => {
+  location.href = "${NEVER_ANSWERED}"
+  setTimeout(() => window.stop(), 20)
+}, { once: true })</script>`,
+    ),
+    // The timer only has to end after the loader's first wait began; if it ends earlier the report is the same, since
+    // the navigation is followed either way.
+    "/went-later": html(
+      `${BEFORE_GOING}<script>addEventListener("load", () => setTimeout(() => { location.href = "${ARRIVES_SLOWLY}" }, 1000))</script>`,
+    ),
+    [ARRIVES_SLOWLY]: html(
+      '<p id="arrived-slowly">Arrived</p><button id="slow-bare-button"></button><img src="/slow.png" alt="slow">',
+    ),
+    [WENT_TO]: html(
+      '<p id="went-here">Went here</p><button id="went-bare-button"></button><img src="/also-missing.png" alt="also missing"><script>console.error("said after going on")</script>',
+    ),
     [MOVED_TO]: html('<p id="arrived">Arrived</p><button id="bare-button"></button>'),
     "/moved-meta": html(`<meta http-equiv="refresh" content="0; URL=${MOVED_TO}"><img id="moved-bare" src="/ok.png">`),
     "/moved-script": html(
@@ -224,6 +272,13 @@ ${SCROLL_FADE_SCRIPT}</script>`),
       if (path === "/lazy.png") lazyRequests.push(path)
       response.setHeader("content-type", "image/png")
       response.end(ONE_PIXEL)
+    } else if (path === NEVER_ANSWERED) {
+      // Left unanswered: the page takes its navigation back, and the connection ends with it.
+    } else if (path === "/slow.png") {
+      setTimeout(() => {
+        response.setHeader("content-type", "image/png")
+        response.end(ONE_PIXEL)
+      }, SLOW_IMAGE_MS)
     } else if (path === "/unsized.svg" || path === "/zero.svg") {
       response.setHeader("content-type", "image/svg+xml")
       const size = path === "/zero.svg" ? ' width="0" height="0"' : ""

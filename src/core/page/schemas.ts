@@ -38,6 +38,7 @@ export const NOT_RUN_REASONS = [
   "engine_mismatch",
   "load_failed",
   "redirect_blocked",
+  "navigated",
   "time_limit",
   "check_failed",
   "undecided",

@@ -11,9 +11,9 @@ import {
 import { TIME_UP, attempt, errorLine, isTimeoutError } from "./failure"
 import type { Browser, Page, PageResponse } from "./library"
 import type { FilterProxy, Refused } from "./proxy"
-import { awaitReady, timeoutOf } from "./ready"
+import { awaitReady, timeoutOf, warmUp } from "./ready"
 import { runStep } from "./steps"
-import { watchPage, type Watch } from "./watch"
+import { watchPage, withKinds, type Navigation, type Watch } from "./watch"
 
 /** What a load needs of the run it belongs to. */
 export type LoadEnv = {
@@ -33,6 +33,7 @@ export type LoadEnv = {
 }
 
 const SELECTOR_MISSING = "The selector did not appear within the page's time."
+const RELOADED = "The page loaded its address again while it was read."
 
 type Outcome = DriverLoadReply["outcome"]
 /** How a load ended; a load that did not load says why. */
@@ -48,6 +49,8 @@ type Progress = {
   redirectedTo: string | null
   ready: DriverLoadReply["ready"]
   steps: DriverStepResult[]
+  /** What the reply keeps of what the page showed and of the hosts refused; everything when absent. */
+  upTo: Navigation["held"] | undefined
 }
 
 /** The reply of a load that did not run, because the run's time was up before it could. */
@@ -92,11 +95,39 @@ function leftVerdict(watch: Watch): Verdict | undefined {
 }
 
 /**
- * The address the page is at, when it is not the one asked for; nothing when the navigation never returned, or when the
- * page is blocked and so at no address a caller could ask for.
+ * The first navigation that was under way when the reading began or started since, which is the one past the `over`
+ * that were over then; nothing when the page stayed.
+ */
+function wentOn(watch: Watch, over: number): Navigation | undefined {
+  return watch.navigations[over]
+}
+
+/**
+ * Remembers the last navigation listed now and whether one is under way; what it gives says whether the page was on
+ * its way then, is now, or went on in between.
+ */
+function goneOnFrom(watch: Watch): () => boolean {
+  const last = watch.navigations.at(-1)
+  const pending = watch.underWay !== undefined
+  return () => pending || watch.underWay !== undefined || watch.navigations.at(-1) !== last
+}
+
+/** The verdict of a load whose page went on to another document while it was read. */
+function navigatedVerdict(navigation: Navigation): Verdict {
+  return {
+    outcome: "navigated",
+    detail: navigation.again ? RELOADED : `The page went on to ${navigation.url} while it was read.`,
+  }
+}
+
+/**
+ * The address the page is at, when it is not the one asked for; nothing when the navigation never returned, when the
+ * page is blocked and so at no address a caller could ask for, or when it went on while it was read, which its detail
+ * says.
  */
 function redirectedTo(page: Page, load: DriverLoad, progress: Progress): string | null {
-  if (progress.finalUrl === null || progress.verdict.outcome === "redirect_blocked") return null
+  const { outcome } = progress.verdict
+  if (progress.finalUrl === null || outcome === "redirect_blocked" || outcome === "navigated") return null
   const url = page.url()
   return sameAddress(load.url, url) ? null : url
 }
@@ -130,7 +161,8 @@ async function navigate(
 
 /**
  * Loads the page, waits until it is ready and runs the load's steps; what went wrong is the outcome, never a throw.
- * A page that goes to a host outside the rule by itself before its last step ended is `redirect_blocked`.
+ * A page that goes to a host outside the rule by itself before its last step ended is `redirect_blocked`; else one
+ * that goes on to another document while it is read, from the warm-up until its last step has ended, is `navigated`.
  * The address the page is at is read last, once no step is left to read the page.
  */
 async function drive(env: LoadEnv, load: DriverLoad, page: Page, watch: Watch): Promise<Progress> {
@@ -141,11 +173,21 @@ async function drive(env: LoadEnv, load: DriverLoad, page: Page, watch: Watch): 
     redirectedTo: null,
     ready: { selector: null, quiet: false, warmed: false },
     steps: [],
+    upTo: undefined,
   }
+  /** How many navigations were over when the reading began; one listed after them took the page from what is read. */
+  let over = 0
   if (progress.verdict.outcome === "loaded") {
-    const { ready, selectorFound } = await awaitReady(page, load, () => Math.max(0, readyBy - env.now()))
+    const timeLeft = () => Math.max(0, readyBy - env.now())
+    const { ready, selectorFound } = await awaitReady(page, load, timeLeft, () => goneOnFrom(watch))
     progress.ready = ready
-    if (!selectorFound) progress.verdict = { outcome: "load_failed", detail: SELECTOR_MISSING }
+    if (!selectorFound) {
+      progress.verdict = { outcome: "load_failed", detail: SELECTOR_MISSING }
+    } else {
+      over = watch.navigations.length - (watch.underWay === undefined ? 0 : 1)
+      // A warm-up of a page that is on its way could only wait for that navigation.
+      if (load.warm_up && watch.underWay === undefined) ready.warmed = await warmUp(page, timeLeft)
+    }
     // A page that left for a host outside the rule while it got ready is blocked, whatever else went wrong meanwhile.
     progress.verdict = leftVerdict(watch) ?? progress.verdict
   }
@@ -160,16 +202,18 @@ async function drive(env: LoadEnv, load: DriverLoad, page: Page, watch: Watch): 
       remaining: () => env.deadline - env.now(),
     }
     for (const step of load.steps) {
-      if (watch.outsideNavigation !== undefined) break
+      if (watch.outsideNavigation !== undefined || wentOn(watch, over) !== undefined) break
       progress.steps.push(
         env.now() >= env.deadline ? { ok: false, kind: step.kind, error: TIME_UP } : await runStep(stepEnv, step),
       )
     }
-    const left = leftVerdict(watch)
-    if (left !== undefined) {
-      // No step's result is kept: a step may have read the document the stopped navigation left.
-      progress.verdict = left
+    const went = wentOn(watch, over)
+    const stopped = leftVerdict(watch) ?? (went && navigatedVerdict(went))
+    if (stopped !== undefined) {
+      // No step's result is kept: a step may have read another document than the one that got ready.
+      progress.verdict = stopped
       progress.steps = []
+      if (stopped.outcome === "navigated") progress.upTo = went?.held
     }
   }
   progress.redirectedTo = redirectedTo(page, load, progress)
@@ -188,6 +232,7 @@ function replyOf(load: DriverLoad, progress: Progress, watch: Watch, refused: re
     progress.verdict.outcome === "loaded"
       ? progress.verdict
       : { outcome: progress.verdict.outcome, detail: replyText(progress.verdict.detail) }
+  const blocked = progress.upTo?.blocked ?? withKinds(watch, refused)
   return {
     id: replyText(load.id),
     ...verdict,
@@ -196,17 +241,17 @@ function replyOf(load: DriverLoad, progress: Progress, watch: Watch, refused: re
     redirects: keep("redirects", progress.redirects.map(replyText)),
     redirected_to: progress.redirectedTo === null ? null : replyText(progress.redirectedTo),
     ready: progress.ready,
-    console: keep("console", watch.console),
-    page_errors: keep("page_errors", watch.pageErrors),
-    http_failures: keep("http_failures", watch.httpFailures),
-    failed_requests: keep("failed_requests", watch.failedRequests),
+    console: keep("console", watch.console.slice(0, progress.upTo?.console)),
+    page_errors: keep("page_errors", watch.pageErrors.slice(0, progress.upTo?.pageErrors)),
+    http_failures: keep("http_failures", watch.httpFailures.slice(0, progress.upTo?.httpFailures)),
+    failed_requests: keep("failed_requests", watch.failedRequests.slice(0, progress.upTo?.failedRequests)),
     blocked: keep(
       "blocked",
-      refused.map(({ host, port, count }) => ({
+      blocked.map(({ host, port, count, kinds }) => ({
         host: replyText(host),
         port,
         count,
-        kinds: watch.kindsOf(host, port).slice(0, MAX_KINDS).map(replyText),
+        kinds: kinds.slice(0, MAX_KINDS).map(replyText),
       })),
     ),
     dismissed: watch.dismissed,
@@ -235,7 +280,7 @@ export async function runLoad(env: LoadEnv, load: DriverLoad): Promise<DriverLoa
   let refused: Refused[]
   try {
     const page = await context.newPage()
-    watch = watchPage(page, context, env.rule)
+    watch = watchPage(page, context, env.rule, () => env.proxy.refusedSoFar())
     progress = await drive(env, load, page, watch)
   } finally {
     await attempt(() => context.close())

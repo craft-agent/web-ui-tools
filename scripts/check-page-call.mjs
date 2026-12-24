@@ -45,9 +45,12 @@ export async function callTool(tool, flags, input) {
   return { status, resources: target.resources, ...json }
 }
 
-/** Calls the command line with one `check` call and the flags after its own; gives its exit status with the JSON it printed. */
-export async function call(dir, pages, viewports, flags = []) {
-  const input = { method: "check", pages, viewports, color_schemes: ["light"], ignore_console: [IGNORED] }
+/**
+ * Calls the command line with one `check` call, the flags after its own and what else the call asks for, such as
+ * `wait_for`; gives its exit status with the JSON it printed.
+ */
+export async function call(dir, pages, viewports, flags = [], more = {}) {
+  const input = { method: "check", pages, viewports, color_schemes: ["light"], ignore_console: [IGNORED], ...more }
   const { status, json } = await runCli(
     ["run", TOOL, "--cwd", ROOT, "--state-dir", dir, ...flags],
     JSON.stringify(input),
@@ -55,10 +58,13 @@ export async function call(dir, pages, viewports, flags = []) {
   return { status, ...json }
 }
 
-/** The report of the named pages of the server at `origin`, or the end of the run when the engine is not there. */
-export async function reportOf(dir, origin, names, viewports) {
+/**
+ * The report of the named pages of the server at `origin`, or the end of the run when the engine is not there; `more` is
+ * what else the call asks for, such as `wait_for`.
+ */
+export async function reportOf(dir, origin, names, viewports, more = {}) {
   const pages = names.map((name) => ({ name, url: `${origin}/${name}` }))
-  const callResult = await call(dir, pages, viewports)
+  const callResult = await call(dir, pages, viewports, [], more)
   const { status, result, error } = callResult
   if (status !== 0 || result === undefined) throw new Error(`The command failed: ${JSON.stringify(error)}`)
   const engine = result.not_run.find(({ reason }) => reason === "engine_missing" || reason === "engine_mismatch")

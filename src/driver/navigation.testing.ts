@@ -1,0 +1,107 @@
+import type { DriverLoad, DriverLoadReply, DriverStep } from "../core/page/protocol"
+import {
+  fakeLibrary,
+  fakeRequest,
+  fakeResponse,
+  loadEnv,
+  type Emission,
+  type FakeOptions,
+  type FakePage,
+  type PageScript,
+} from "./library.testing"
+import { runLoad, type LoadEnv } from "./load"
+import { PAGE_URL as URL, driverLoad } from "./request.testing"
+import { watchPage, type Watch } from "./watch"
+
+/** Two addresses a page goes on to. */
+export const NEXT = "http://localhost:3000/next"
+export const LATER = "http://localhost:3000/later"
+/** The detail of a load whose page went on to `NEXT`. */
+export const WENT_ON = `The page went on to ${NEXT} while it was read.`
+
+/** A request of a navigation of the main frame. */
+export const navigation = (url: string, init: Parameters<typeof fakeRequest>[1] = {}) =>
+  fakeRequest(url, { navigation: true, kind: "document", ...init })
+export const starts = (url: string): Emission => ({ event: "request", payload: navigation(url) })
+export const loaded: Emission = { event: "load", payload: {} }
+
+export const step: DriverStep = { kind: "evaluate", script: "() => 1" }
+
+/** A navigation to `NEXT`: its request, what starts it and what ends the request, and one the page takes back. */
+export const next = navigation(NEXT)
+export const begins: Emission = { event: "request", payload: next }
+export const finishes: Emission = { event: "requestfinished", payload: next }
+export const took = navigation(NEXT, { error: "net::ERR_ABORTED" })
+
+/** A console error, an uncaught error, a failed response and a failed request, each naming when it was shown. */
+export const shows = (when: string): Emission[] => [
+  { event: "console", payload: { type: () => "error", text: () => when, location: () => ({ url: "" }) } },
+  { event: "pageerror", payload: new Error(when) },
+  { event: "response", payload: fakeResponse(`${URL}${when}.png`, 404) },
+  { event: "requestfailed", payload: fakeRequest(`${URL}${when}.js`, { error: "net::ERR_FAILED" }) },
+]
+
+/** What a reply holds of what its page showed, and what it left out. */
+export function keptOf(reply: DriverLoadReply) {
+  return {
+    console: reply.console.map(({ text }) => text),
+    page_errors: reply.page_errors,
+    http_failures: reply.http_failures.map(({ url }) => url),
+    failed_requests: reply.failed_requests.map(({ url }) => url),
+    cut: reply.cut,
+  }
+}
+
+/** What `keptOf` gives of a page whose reply keeps only what it showed `before`. */
+export const KEPT_BEFORE = {
+  console: ["before"],
+  page_errors: ["before"],
+  http_failures: [`${URL}before.png`],
+  failed_requests: [`${URL}before.js`],
+  cut: {},
+}
+
+/** Runs one load of the URL on a fake library whose page does what the script says. */
+export async function load(
+  script: PageScript,
+  overrides: Partial<DriverLoad> = {},
+  env: Partial<LoadEnv> = {},
+  options: Omit<FakeOptions, "scripts"> = {},
+): Promise<{ reply: DriverLoadReply; page: FakePage }> {
+  const fakes = fakeLibrary({ ...options, scripts: { [URL]: script } })
+  const reply = await runLoad(loadEnv(fakes, env), driverLoad({ url: URL, ...overrides }))
+  return { reply, page: fakes.browser.contexts[0].pages[0] }
+}
+
+/** A watch on a fake page that is at the address, with the rule of a load's environment. */
+export async function watched(
+  address: string = URL,
+  options: Pick<FakeOptions, "refusedSoFar"> = {},
+): Promise<{ page: FakePage; watch: Watch }> {
+  const fakes = fakeLibrary(options)
+  const context = await fakes.browser.newContext({
+    viewport: { width: 1280, height: 800 },
+    deviceScaleFactor: 1,
+    colorScheme: "light",
+    reducedMotion: "reduce",
+    hasTouch: false,
+    isMobile: false,
+    acceptDownloads: false,
+  })
+  await context.newPage()
+  const page = fakes.browser.contexts[0].pages[0]
+  const watch = watchPage(page, context, loadEnv(fakes).rule, () => fakes.proxy.refusedSoFar())
+  await moveTo(page, address)
+  return { page, watch }
+}
+
+/** Puts the page at the address, which emits nothing by itself. */
+export async function moveTo(page: FakePage, address: string): Promise<void> {
+  await page.goto(address, { waitUntil: "load", timeout: 1 })
+}
+
+export function emitAll(page: FakePage, emissions: Emission[]): void {
+  emissions.forEach((emission) => page.emit(emission))
+}
+
+export const urlsOf = (watch: Watch) => watch.navigations.map(({ url }) => url)

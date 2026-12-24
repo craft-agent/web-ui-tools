@@ -21,8 +21,8 @@ import type { DriverDeps } from "./run"
 export const MAIN_FRAME: Frame = { name: "main" }
 export const CHILD_FRAME: Frame = { name: "child" }
 
-/** One event a page emits, whatever its kind. */
-export type Emission = { [E in keyof PageEvents]: { event: E; payload: PageEvents[E] } }[keyof PageEvents]
+/** One event a page emits, whatever its kind; with a `url`, the page is at it from this event on. */
+export type Emission = { [E in keyof PageEvents]: { event: E; payload: PageEvents[E]; url?: string } }[keyof PageEvents]
 
 /** What a fake page does when it is sent to a URL. */
 export type PageScript = {
@@ -30,6 +30,8 @@ export type PageScript = {
   events?: Emission[]
   /** Emitted in order when the page is first asked whether its network went quiet, as a loaded page does. */
   afterLoad?: Emission[]
+  /** Emitted in order as the page's selector is awaited. */
+  selecting?: Emission[]
   /** Emitted in order as an evaluation starts; `call` counts the page's evaluations from 0. */
   evaluating?: (call: number) => Emission[]
   /** Emitted in order as the page's context closes, which is what a page does after its last step. */
@@ -50,8 +52,8 @@ export type PageScript = {
   evaluate?: (expression: string, call: number) => unknown
   /** Whether the selector appears; it does when left out. */
   selector?: boolean
-  /** Whether the network goes quiet; it does when left out. */
-  idle?: boolean
+  /** Whether the network goes quiet, which it does when left out; `wait` counts the page's waits for it from 0. */
+  idle?: boolean | ((wait: number) => boolean)
   /** How many pages the context opens as `goto` starts. */
   popups?: number
   /** The size of the image a screenshot writes. */
@@ -66,6 +68,8 @@ export type FakePage = Page & {
   selectors: { selector: string; timeout: number }[]
   idles: number[]
   screenshots: ScreenshotOptions[]
+  /** Emits one event to the page's listeners. */
+  emit(emission: Emission): void
   /** Emits what the page's script says it does as its context closes. */
   closing(): void
 }
@@ -96,6 +100,8 @@ export type FakeOptions = {
   scripts?: Record<string, PageScript>
   /** What each `takeRefused` returns, one entry per call; none left means nothing was refused. */
   refusals?: Refused[][]
+  /** What `refusedSoFar` gives: what had been refused when a navigation started; nothing when left out. */
+  refusedSoFar?: Refused[]
   launchError?: Error
   version?: string
 }
@@ -137,7 +143,8 @@ function fakePage(context: FakeContext, scripts: Record<string, PageScript>): Fa
   const listeners = new Map<string, ((payload: unknown) => void)[]>()
   let script: PageScript = {}
   let current = "about:blank"
-  const emit = ({ event, payload }: Emission) => {
+  const emit = ({ event, payload, url }: Emission) => {
+    current = url ?? current
     for (const listener of listeners.get(event) ?? []) listener(payload)
   }
   const page: FakePage = {
@@ -148,6 +155,7 @@ function fakePage(context: FakeContext, scripts: Record<string, PageScript>): Fa
     selectors: [],
     idles: [],
     screenshots: [],
+    emit,
     on(event, listener) {
       listeners.set(event, [...(listeners.get(event) ?? []), listener as (payload: unknown) => void])
     },
@@ -171,10 +179,12 @@ function fakePage(context: FakeContext, scripts: Record<string, PageScript>): Fa
         current = script.urlAfterLoad ?? current
         script.afterLoad?.forEach(emit)
       }
-      if (script.idle === false) throw timeoutError()
+      const quiet = typeof script.idle === "function" ? script.idle(page.idles.length - 1) : script.idle
+      if (quiet === false) throw timeoutError()
     },
     async waitForSelector(selector, options) {
       page.selectors.push({ selector, timeout: options.timeout })
+      script.selecting?.forEach(emit)
       if (script.selector === false) throw timeoutError()
     },
     async evaluate(expression) {
@@ -228,7 +238,7 @@ function fakeContext(options: ContextOptions, scripts: Record<string, PageScript
 }
 
 /** A proxy on a fixed port; `takeRefused` gives the queued refusals one call at a time. */
-export function fakeProxy(log: string[], refusals: Refused[][] = []): FakeProxy {
+export function fakeProxy(log: string[], refusals: Refused[][] = [], soFar: Refused[] = []): FakeProxy {
   const queue = [...refusals]
   const proxy: FakeProxy = {
     port: 4_321,
@@ -237,6 +247,7 @@ export function fakeProxy(log: string[], refusals: Refused[][] = []): FakeProxy 
       log.push("refused taken")
       return queue.shift() ?? []
     },
+    refusedSoFar: () => soFar.map((entry) => ({ ...entry })),
     async close() {
       proxy.closed = true
       log.push("proxy closed")
@@ -246,7 +257,8 @@ export function fakeProxy(log: string[], refusals: Refused[][] = []): FakeProxy 
 }
 
 /** A library whose browser starts at once and whose pages do what their URL's script says. */
-export function fakeLibrary({ scripts = {}, refusals, launchError, version = "Fake/1.0" }: FakeOptions = {}): Fakes {
+export function fakeLibrary(options: FakeOptions = {}): Fakes {
+  const { scripts = {}, refusals, refusedSoFar, launchError, version = "Fake/1.0" } = options
   const log: string[] = []
   const launches: LaunchOptions[] = []
   const browser: FakeBrowser = {
@@ -272,7 +284,7 @@ export function fakeLibrary({ scripts = {}, refusals, launchError, version = "Fa
       },
     },
   }
-  return { library, browser, proxy: fakeProxy(log, refusals), launches, log }
+  return { library, browser, proxy: fakeProxy(log, refusals, refusedSoFar), launches, log }
 }
 
 /** The dependencies of a run that use the fakes; the clock stands still unless given. */
