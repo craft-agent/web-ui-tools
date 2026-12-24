@@ -40,9 +40,12 @@ type Outcome = DriverLoadReply["outcome"]
 /**
  * How a load ended; a load that did not load says why. `took` is the navigation that took the page from what the load
  * would have read, when one did: the reply then keeps what the page showed until it started, and names no address
- * the load ended at.
+ * the load ended at. `failedOwn` is the loader's own navigation when the detail says its failure: the reply then does
+ * not list its failed request again.
  */
-type Verdict = { outcome: "loaded" } | { outcome: Exclude<Outcome, "loaded">; detail: string; took?: Navigation }
+type Verdict =
+  | { outcome: "loaded" }
+  | { outcome: Exclude<Outcome, "loaded">; detail: string; took?: Navigation; failedOwn?: Navigation }
 
 /** What the load itself found out, before the page's events and the proxy's refusals are added. */
 type Progress = {
@@ -128,25 +131,30 @@ function navigatedVerdict(navigation: Navigation): Verdict {
 }
 
 /**
- * The navigation the page made by itself that did not load, when it is the last one listed; nothing when the page
- * stayed, went on to a document that loaded, or is on its way to one whose request has not failed.
+ * The last navigation listed, the loader's own or one the page made by itself, when its request has failed; nothing
+ * when it has not, as of a page that went on to a document that loaded or is still on its way.
  */
-function failedOnward(watch: Watch): Navigation | undefined {
+function lastFailed(watch: Watch): Navigation | undefined {
   const last = watch.navigations.at(-1)
-  return last?.own === false && last.failure !== undefined ? last : undefined
+  return last?.failure === undefined ? undefined : last
 }
 
 /**
- * The verdict of a load whose page went on to an address that did not load. The error comes before the addresses, so
- * that a long address does not push it out of what a report keeps: the address that failed, then the one the page
- * went to when a redirect led from it.
+ * The verdict of a load whose page is at an address that did not load, its own or one it went on to. The error comes
+ * before the addresses, so that a long address does not push it out of what a report keeps: the address that failed,
+ * then the one the page went to when a redirect led from it.
  */
 function failedVerdict(navigation: Navigation): Verdict {
   const { url, error } = navigation.failure!
   const from = sameAddress(url, navigation.url) ? "" : `, reached from ${navigation.url}`
+  const failure = `${error} at ${url}${from}`
+  // Nothing took the page from its own document, so the reply keeps everything the page showed.
+  if (navigation.own) {
+    return { outcome: "load_failed", detail: `The page did not load: ${failure}`, failedOwn: navigation }
+  }
   return {
     outcome: "load_failed",
-    detail: `The page went on to an address that did not load: ${error} at ${url}${from}`,
+    detail: `The page went on to an address that did not load: ${failure}`,
     took: navigation,
   }
 }
@@ -181,17 +189,40 @@ function wentOnStatuses(watch: Watch, took: Navigation | undefined): Progress["w
     )
 }
 
+/** The loader's own navigation, once the browser has told of it. */
+function ownNavigation(watch: Watch): Navigation | undefined {
+  return watch.navigations.find(({ own }) => own)
+}
+
+/** How the load's navigation went, as far as the navigation itself tells. */
+type Arrival = Pick<Progress, "verdict" | "status" | "finalUrl" | "redirects">
+
+/** How it went when the navigation `failed` ended the wait for the load's own. */
+function failedArrival(watch: Watch, failed: Navigation): Arrival {
+  const own = ownNavigation(watch)
+  return {
+    verdict: leftVerdict(watch) ?? failedVerdict(failed),
+    // A document that did not load is told of by its failure, not by its status, as one the page went on to is.
+    status: own?.failure === undefined ? (own?.answer?.status ?? null) : null,
+    finalUrl: own?.answer?.url ?? null,
+    redirects: [],
+  }
+}
+
 /** Navigates the page, and says how that went; the page's events have told `watch` what was asked of the rule. */
-async function navigate(
-  page: Page,
-  load: DriverLoad,
-  watch: Watch,
-  budget: number,
-): Promise<Pick<Progress, "verdict" | "status" | "finalUrl" | "redirects">> {
+async function navigate(page: Page, load: DriverLoad, watch: Watch, budget: number): Promise<Arrival> {
   const refusal = (verdict: Verdict) => ({ verdict, status: null, finalUrl: null, redirects: [] })
   let response: PageResponse | null
   try {
-    response = await page.goto(load.url, { waitUntil: "load", timeout: timeoutOf(budget) })
+    const going = page.goto(load.url, { waitUntil: "load", timeout: timeoutOf(budget) })
+    // The failure comes first, so that one already known wins; both are one `then` deep, which keeps that order. The
+    // losing wait is abandoned: that for a document whose body failed, which never loads, ends as the context closes.
+    const came = await Promise.race([
+      watch.onceFailed().then((failed) => ({ failed })),
+      going.then((response) => ({ response })),
+    ])
+    if ("failed" in came) return failedArrival(watch, came.failed)
+    response = came.response
   } catch (error) {
     const left = leftVerdict(watch)
     if (left !== undefined) return refusal(left)
@@ -204,7 +235,7 @@ async function navigate(
     verdict: { outcome: "loaded" },
     status: response?.status() ?? null,
     // Where the load's own document arrived, since the page may be at another by now.
-    finalUrl: watch.navigations.find(({ own }) => own)?.answer?.url ?? page.url(),
+    finalUrl: ownNavigation(watch)?.answer?.url ?? page.url(),
     redirects: redirectsOf(response),
   }
 }
@@ -212,8 +243,9 @@ async function navigate(
 /**
  * Loads the page, waits until it is ready and runs the load's steps; what went wrong is the outcome, never a throw.
  * A page that goes to a host outside the rule by itself before its last step ended is `redirect_blocked`; else one
- * that had gone on to an address that did not load, as it was to be read, is `load_failed`; else one that goes on to
- * another document while it is read, from the warm-up until its last step has ended, is `navigated`.
+ * that was at an address that did not load, its own or one it had gone on to, as it was to be read, is `load_failed`;
+ * else one that goes on to another document while it is read, from the warm-up until its last step has ended, is
+ * `navigated`.
  * The address the page is at is read last, once no step is left to read the page.
  */
 async function drive(env: LoadEnv, load: DriverLoad, page: Page, watch: Watch): Promise<Progress> {
@@ -232,18 +264,24 @@ async function drive(env: LoadEnv, load: DriverLoad, page: Page, watch: Watch): 
    * The navigation that did not load, looked for once, as the page is to be read: here when the navigation did not
    * return a loaded page, else once the page is ready.
    */
-  let failed = progress.verdict.outcome === "loaded" ? undefined : failedOnward(watch)
+  let failed = progress.verdict.outcome === "loaded" ? undefined : lastFailed(watch)
   if (progress.verdict.outcome === "loaded") {
     const timeLeft = () => Math.max(0, readyBy - env.now())
-    const { ready, selectorFound } = await awaitReady(page, load, timeLeft, () => goneOnFrom(watch))
+    const { ready, selectorFound } = await awaitReady(
+      page,
+      load,
+      timeLeft,
+      () => goneOnFrom(watch),
+      () => watch.onceFailed(),
+    )
     progress.ready = ready
-    failed = failedOnward(watch)
+    failed = lastFailed(watch)
     if (!selectorFound) {
       progress.verdict = { outcome: "load_failed", detail: SELECTOR_MISSING }
     } else {
       over = watch.navigations.length - (watch.underWay === undefined ? 0 : 1)
-      // A warm-up of a page that is on its way could only wait for that navigation, and one of a page that went on to
-      // an address that did not load would scroll what took its place.
+      // A warm-up of a page that is on its way could only wait for that navigation, and one of a page at an address
+      // that did not load would scroll what took its place.
       if (load.warm_up && failed === undefined && watch.underWay === undefined) {
         ready.warmed = await warmUp(page, timeLeft)
       }
@@ -276,8 +314,8 @@ async function drive(env: LoadEnv, load: DriverLoad, page: Page, watch: Watch): 
       progress.steps = []
     }
   }
-  // A page that went on to an address that did not load is at none a caller could ask for, also when the time limit
-  // has replaced that verdict.
+  // A page at an address that did not load is at none a caller could ask for, also when the time limit has replaced
+  // that verdict.
   progress.redirectedTo = failed === undefined ? redirectedTo(page, load, progress) : null
   progress.wentOnStatuses = wentOnStatuses(watch, tookOf(progress.verdict))
   return progress
@@ -297,6 +335,10 @@ function replyOf(load: DriverLoad, progress: Progress, watch: Watch, refused: re
       : { outcome: progress.verdict.outcome, detail: replyText(progress.verdict.detail) }
   const held = tookOf(progress.verdict)?.held
   const blocked = held?.blocked ?? withKinds(watch, refused)
+  const failedOwn = progress.verdict.outcome === "loaded" ? undefined : progress.verdict.failedOwn
+  // The detail says this failure, so the list does not say it again.
+  const said = failedOwn && watch.failedRequestOf(failedOwn)
+  const failedRequests = watch.failedRequests.slice(0, held?.failedRequests).filter((entry) => entry !== said)
   return {
     id: replyText(load.id),
     ...verdict,
@@ -312,7 +354,7 @@ function replyOf(load: DriverLoad, progress: Progress, watch: Watch, refused: re
     console: keep("console", watch.console.slice(0, held?.console)),
     page_errors: keep("page_errors", watch.pageErrors.slice(0, held?.pageErrors)),
     http_failures: keep("http_failures", watch.httpFailures.slice(0, held?.httpFailures)),
-    failed_requests: keep("failed_requests", watch.failedRequests.slice(0, held?.failedRequests)),
+    failed_requests: keep("failed_requests", failedRequests),
     blocked: keep(
       "blocked",
       blocked.map(({ host, port, count, kinds }) => ({

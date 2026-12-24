@@ -116,18 +116,6 @@ describe("a page that went on to an address that did not load", () => {
     expect(page.evaluated).toEqual([])
   })
 
-  test.each<[string, Emission[]]>([
-    ["", []],
-    [", after a document that came with no request", [loaded]],
-  ])("gives the library's line when the load's own navigation is the one that failed%s", async (_after, before) => {
-    const request = navigation(URL, { error: RESET })
-    const { reply } = await load({
-      events: [...before, { event: "request", payload: request }, { event: "requestfailed", payload: request }],
-      error: new Error(`page.goto: ${RESET} at ${URL}`),
-    })
-    expect(reply).toMatchObject({ outcome: "load_failed", detail: `page.goto: ${RESET} at ${URL}` })
-  })
-
   test("is blocked, with nothing cut, when the address is outside the rule", async () => {
     const outside = navigation("https://elsewhere.example/", { error: "net::ERR_TUNNEL_CONNECTION_FAILED" })
     const { reply } = await load({

@@ -61,29 +61,48 @@ export async function warmUp(page: Page, left: () => number): Promise<boolean> {
   return warmed
 }
 
+/** Whether the selector appeared within the time, and before `failed` settled. */
+async function appears(
+  page: Page,
+  selector: string,
+  left: () => number,
+  failed: () => Promise<unknown>,
+): Promise<boolean> {
+  const appearing = page.waitForSelector(selector, { state: "visible", timeout: timeoutOf(left()) })
+  // The failure comes first, so that one already known wins; both are one `then` deep, which keeps that order. The
+  // losing wait is abandoned: that for the selector ends as the context closes.
+  return Promise.race([
+    failed().then(() => false),
+    appearing.then(
+      () => true,
+      () => false,
+    ),
+  ])
+}
+
 /**
  * Waits for a page that has loaded to be ready, as the load asks: quiet, then its selector; `left` gives the
  * milliseconds the page has. Returns what was reached, and whether the selector (when asked for) appeared. `since` is
  * called once the first wait for quiet has ended, and what it gives says whether the page went on after that. A
  * selector that appeared on a page that did is followed by a second wait for quiet, so `ready.quiet` says whether the
- * network of the page that is read went quiet.
+ * network of the page that is read went quiet. `failed` settles once the page is at an address that did not load: the
+ * selector is then waited for no longer, and counts as missing.
  */
 export async function awaitReady(
   page: Page,
   load: Pick<DriverLoad, "wait_for">,
   left: () => number,
   since: () => () => boolean,
+  failed: () => Promise<unknown>,
 ): Promise<{ ready: DriverLoadReply["ready"]; selectorFound: boolean }> {
   const ready: DriverLoadReply["ready"] = { selector: null, quiet: await settles(page, left), warmed: false }
   const hasGoneOn = since()
   if (load.wait_for !== undefined) {
-    try {
-      await page.waitForSelector(load.wait_for, { state: "visible", timeout: timeoutOf(left()) })
-      ready.selector = "found"
-    } catch {
+    if (!(await appears(page, load.wait_for, left, failed))) {
       ready.selector = "missing"
       return { ready, selectorFound: false }
     }
+    ready.selector = "found"
     // The document the page went on to, which holds the selector, gets the wait the first one had.
     if (hasGoneOn()) ready.quiet = await settles(page, left)
   }
