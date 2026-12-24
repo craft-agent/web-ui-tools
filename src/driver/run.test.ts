@@ -92,6 +92,7 @@ describe("the loads", () => {
       final_url: null,
       redirects: [],
       redirected_to: null,
+      went_on_statuses: [],
       ready: { selector: null, quiet: false, warmed: false },
       console: [],
       page_errors: [],

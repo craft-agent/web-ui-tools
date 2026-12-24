@@ -59,6 +59,7 @@ const loadReply: DriverLoadReply = {
   final_url: "http://localhost:3000/",
   redirects: [],
   redirected_to: null,
+  went_on_statuses: [{ url: "http://localhost:3000/gone", status: 404 }],
   ready: { selector: "found", quiet: true, warmed: true },
   console: [{ type: "error", text: "boom", url: null }],
   page_errors: ["TypeError: x"],
@@ -255,8 +256,18 @@ describe("driverReplySchema", () => {
     expect(driverReplySchema.safeParse({ ...reply, loads: [without] }).success).toBe(false)
   })
 
+  test("refuses a load that does not say what the page went on to answered", () => {
+    const { went_on_statuses: _, ...without } = loadReply
+    expect(driverReplySchema.safeParse({ ...reply, loads: [without] }).success).toBe(false)
+  })
+
   test.each([
     ["an unknown outcome", { outcome: "ok" }],
+    [
+      "too many statuses of documents the page went on to",
+      { went_on_statuses: Array.from({ length: MAX_ENTRIES + 1 }, () => ({ url: "http://a/", status: 404 })) },
+    ],
+    ["a status of such a document without its address", { went_on_statuses: [{ status: 404 }] }],
     ["an unknown key", { extra: 1 }],
     ["a cut of zero", { cut: { console: 0 } }],
     ["a cut with an unknown key", { cut: { images: 1 } }],
@@ -276,7 +287,16 @@ describe("driverReplySchema", () => {
   test("accepts entries and texts at their bounds", () => {
     const edge = {
       page_errors: Array.from({ length: MAX_ENTRIES }, () => "x".repeat(4 * MAX_TEXT)),
-      cut: { console: 1, page_errors: 1, http_failures: 1, failed_requests: 1, blocked: 1, redirects: 1 },
+      went_on_statuses: Array.from({ length: MAX_ENTRIES }, () => ({ url: "http://a/", status: 500 })),
+      cut: {
+        console: 1,
+        page_errors: 1,
+        http_failures: 1,
+        failed_requests: 1,
+        blocked: 1,
+        redirects: 1,
+        went_on_statuses: 1,
+      },
     }
     expect(driverReplySchema.safeParse({ ...reply, loads: [{ ...loadReply, ...edge }] }).success).toBe(true)
   })

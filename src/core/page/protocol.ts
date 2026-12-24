@@ -4,7 +4,7 @@ import type { JsonValue } from "../errors"
 import { MAX_PAGE_HOSTS } from "./hosts"
 
 /** The version of the request and the reply; a driver of another version is not spoken to. */
-export const DRIVER_PROTOCOL = 4
+export const DRIVER_PROTOCOL = 5
 /** How many loads one request holds: the conventions' 24 loads in all. */
 export const MAX_LOADS = 24
 /** How many named scripts one request carries for its steps. */
@@ -150,6 +150,11 @@ export const loadReplySchema = z.strictObject({
   redirects: entries(text),
   /** The address the page was at when the load ended, when that is not the address the load asked for. */
   redirected_to: text.nullable(),
+  /**
+   * The HTTP errors of the documents the page went on to by itself before it was read, each with the address that
+   * answered, in the order they came. The answer to the load's own navigation is `status`.
+   */
+  went_on_statuses: entries(z.strictObject({ url: text, status: count })),
   ready: z.strictObject({
     selector: z.enum(["found", "missing"]).nullable(),
     quiet: z.boolean(),
@@ -169,6 +174,7 @@ export const loadReplySchema = z.strictObject({
     failed_requests: cutCount,
     blocked: cutCount,
     redirects: cutCount,
+    went_on_statuses: cutCount,
   }),
 })
 

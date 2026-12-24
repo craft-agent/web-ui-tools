@@ -25,6 +25,14 @@ export const navigation = (url: string, init: Parameters<typeof fakeRequest>[1] 
 export const starts = (url: string): Emission => ({ event: "request", payload: navigation(url) })
 export const loaded: Emission = { event: "load", payload: {} }
 
+const ownRequest = navigation(URL)
+/** The loader's own navigation, loaded: a script emits it first, so that the next navigation is the page's. */
+export const OWN_LOAD: Emission[] = [
+  { event: "request", payload: ownRequest },
+  { event: "requestfinished", payload: ownRequest },
+  loaded,
+]
+
 export const step: DriverStep = { kind: "evaluate", script: "() => 1" }
 
 /** A navigation to `NEXT`: its request, what starts it and what ends the request, and one the page takes back. */
