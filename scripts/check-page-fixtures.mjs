@@ -28,6 +28,8 @@ const MUCH_TALLER_THAN_VIEWPORT = '<div style="height:1000vh"></div>'
 const NEVER_ANSWERED = "/never-answered"
 /** An address of this server whose connection is closed with no answer, so a navigation to it does not load. */
 export const NO_ANSWER = "/no-answer"
+/** An address this server answers with a file to save, so a navigation to it ends with no other document. */
+const DOWNLOAD = "/download.bin"
 /** The page whose body is said to be gzip and is not, so its document fails after its answer. */
 export const UNDECODED = "/undecoded"
 /** The address that redirects to the one whose connection is closed with no answer. */
@@ -237,6 +239,14 @@ ${SCROLL_FADE_SCRIPT}</script>`),
   setTimeout(() => window.stop(), 20)
 }, { once: true })</script>`,
     ),
+    // The download starts at the page's first focus, while the focus check's step runs, and the page stays where it is.
+    "/went-download": html(
+      `${BEFORE_GOING}<a id="going-stop" href="#">A stop</a><script>addEventListener("focusin", () => { location.href = "${DOWNLOAD}" }, { once: true })</script>`,
+    ),
+    // A screenshot of a page taller than the viewport resizes it, so the page goes on while its screenshot is taken.
+    "/went-resize": html(
+      `${BEFORE_GOING}${TALLER_THAN_VIEWPORT}<script>addEventListener("resize", () => { location.href = "${WENT_TO}" }, { once: true })</script>`,
+    ),
     // The timer only has to end after the loader's first wait began; if it ends earlier the report is the same, since
     // the navigation is followed either way.
     "/went-later": html(
@@ -308,6 +318,10 @@ ${SCROLL_FADE_SCRIPT}</script>`),
     } else if (path === NO_ANSWER) {
       // Closed unanswered: the navigation to it fails.
       request.socket.destroy()
+    } else if (path === DOWNLOAD) {
+      response.setHeader("content-type", "application/octet-stream")
+      response.setHeader("content-disposition", 'attachment; filename="download.bin"')
+      response.end("bytes")
     } else if (path === "/slow.png") {
       setTimeout(() => {
         response.setHeader("content-type", "image/png")

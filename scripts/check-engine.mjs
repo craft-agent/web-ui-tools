@@ -30,6 +30,10 @@ import {
 const CLI = "web-ui-tools-cli"
 /** How much of a load's JSON a failed check shows. */
 const DETAIL_LIMIT = 300
+/** The page's time of the call whose page goes on at its first focus: a few seconds, which that navigation is waited for. */
+const SHORT_PAGE_MS = 4_000
+/** What that call gets: it ends long before a check's 300 seconds if a step is still waited for. */
+const SHORT_CALL_MS = 30_000
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 
 /** The page under check: it asks for things inside and outside the rule in every way a page can. */
@@ -101,7 +105,13 @@ function serve(outside) {
     } else if (request.url === "/goes-nowhere") {
       html(`<!doctype html><title>goes nowhere</title><meta http-equiv="refresh" content="0; URL=/no-answer">`)
     } else if (request.url === "/no-answer") request.socket.destroy()
-    else if (request.url === "/undecoded") {
+    else if (request.url === "/goes-at-focus") {
+      html(
+        `<!doctype html><title>goes at its first focus</title><button type="button">A stop</button><script>addEventListener("focusin", () => { location.href = "/never-answered" }, { once: true })</script>`,
+      )
+    } else if (request.url === "/never-answered") {
+      // Left unanswered: the connection ends when the load's context closes.
+    } else if (request.url === "/undecoded") {
       response.setHeader("content-encoding", "gzip")
       html(`<!doctype html><title>undecoded</title><p>not gzip</p>`)
     } else if (request.url === "/goes-missing") {
@@ -436,6 +446,54 @@ try {
     )
   })
 
+  let first
+  let second
+  const from = performance.now()
+  await loadPages(
+    context,
+    {
+      loads: [
+        {
+          id: "goes-at-focus",
+          url: `${origin}/goes-at-focus`,
+          viewport,
+          colorScheme: "light",
+          steps: [{ kind: "tab", max: 2, script: "() => ({ done: document.activeElement === document.body })" }],
+        },
+        {
+          id: "after",
+          url: `${origin}/landed`,
+          viewport,
+          colorScheme: "light",
+          steps: [{ kind: "evaluate", script: "() => document.title" }],
+        },
+      ],
+      pageTimeoutMs: SHORT_PAGE_MS,
+      budgetMs: SHORT_CALL_MS,
+    },
+    (pages) => {
+      if (!pages.available) notRun(`the engine is ${pages.status}; run: ${pages.command}`)
+      ;[first, second] = pages.loads
+    },
+  )
+  const ms = Math.round(performance.now() - from)
+  check(
+    "a page that goes at its first focus to an address that is never answered is navigated once that navigation has had the page's time and no sooner, no step of it is answered, and the load after it runs",
+    first.outcome === "navigated" &&
+      first.detail === `The page went on to ${origin}/never-answered while it was read.` &&
+      first.steps.length === 0 &&
+      second.outcome === "loaded" &&
+      second.steps[0]?.ok &&
+      second.steps[0].value === "landed" &&
+      ms >= SHORT_PAGE_MS &&
+      ms < SHORT_CALL_MS / 2,
+    JSON.stringify({
+      ms,
+      first: [first.outcome, first.detail, first.steps],
+      second: [second.outcome, second.steps],
+    }).slice(0, DETAIL_LIMIT),
+  )
+
   check("the server outside the rule was never reached", reached.length === 0, JSON.stringify(reached))
   check("no WebRTC packet arrived", packets.length === 0, `${packets.length} packets`)
   check("the scratch directory is gone", scratch !== undefined && !existsSync(scratch), String(scratch))
@@ -466,6 +524,7 @@ try {
     String(refusal),
   )
 } finally {
+  insideServer?.closeAllConnections()
   insideServer?.close()
   outsideServer.close()
   stun.close()

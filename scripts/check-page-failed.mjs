@@ -1,10 +1,8 @@
 /** The lines of `check-page.mjs` for pages whose own document does not load. */
 import { NO_ANSWER, REDIRECTS_NOWHERE, UNDECODED } from "./check-page-fixtures.mjs"
-import { DESKTOP, findingsOf, has, only, reportOf, rulesOf } from "./check-page-call.mjs"
+import { DESKTOP, LONG_BEFORE_MS, findingsOf, has, only, reportOf, rulesOf } from "./check-page-call.mjs"
 import { check } from "./check-shared.mjs"
 
-/** Half the page's time of 30 seconds: a call that waited for a load that could not come took all of it. */
-const LONG_BEFORE_MS = 15_000
 /** How the detail of a page whose own document did not load begins. */
 const DID_NOT_LOAD = "The page did not load: net::ERR_"
 

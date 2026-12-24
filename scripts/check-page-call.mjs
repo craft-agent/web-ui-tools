@@ -14,6 +14,8 @@ export const DESKTOP = "1280x800"
 export const PHONE = "375x812"
 /** The touch viewport. */
 export const TOUCH = `${PHONE}-touch`
+/** Half the page's time of 30 seconds: a call that waited out a page, or the library's own 30 seconds, took all of it. */
+export const LONG_BEFORE_MS = 15_000
 /** The checks a page that ran them all lists, in the order of a report. */
 const CHECKS = ["overflow", "accessibility", "focus", "errors", "requests", "images"]
 
