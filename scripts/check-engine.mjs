@@ -101,7 +101,10 @@ function serve(outside) {
     } else if (request.url === "/goes-nowhere") {
       html(`<!doctype html><title>goes nowhere</title><meta http-equiv="refresh" content="0; URL=/no-answer">`)
     } else if (request.url === "/no-answer") request.socket.destroy()
-    else if (request.url === "/goes-missing") {
+    else if (request.url === "/undecoded") {
+      response.setHeader("content-encoding", "gzip")
+      html(`<!doctype html><title>undecoded</title><p>not gzip</p>`)
+    } else if (request.url === "/goes-missing") {
       html(`<!doctype html><title>goes missing</title><meta http-equiv="refresh" content="0; URL=/missing">`)
     } else if (request.url === "/missing") {
       response.statusCode = 404
@@ -238,6 +241,13 @@ try {
       steps: [{ kind: "evaluate", script: "() => document.title" }],
     },
     { id: "no-answer", url: `${origin}/no-answer`, viewport, colorScheme: "light" },
+    {
+      id: "undecoded",
+      url: `${origin}/undecoded`,
+      viewport,
+      colorScheme: "light",
+      steps: [{ kind: "evaluate", script: "() => document.title" }],
+    },
   ]
 
   let scratch
@@ -257,6 +267,7 @@ try {
       goesMissing,
       missing,
       noAnswer,
+      undecoded,
     ] = pages.loads
     const blocked = (host, port) => main.blocked.find((entry) => entry.host === host && entry.port === port)
     const outside = blocked(OUTSIDE, outsidePort)
@@ -402,13 +413,26 @@ try {
       JSON.stringify(missing).slice(0, DETAIL_LIMIT),
     )
     check(
-      "a page asked for at an address that does not answer is a failed load with the browser's own line, not one that went on",
+      "a page asked for at an address that does not answer is a failed load that says so with the error and the address, and its own request is not among the failed ones",
       noAnswer.outcome === "load_failed" &&
-        noAnswer.detail?.startsWith("page.goto: net::ERR_") === true &&
-        !noAnswer.detail.includes("went on") &&
+        noAnswer.detail?.startsWith("The page did not load: net::ERR_") === true &&
+        noAnswer.detail.endsWith(` at ${origin}/no-answer`) &&
         noAnswer.status === null &&
-        noAnswer.redirected_to === null,
+        noAnswer.redirected_to === null &&
+        noAnswer.failed_requests.length === 0,
       JSON.stringify(noAnswer).slice(0, DETAIL_LIMIT),
+    )
+    check(
+      "a page whose body cannot be decoded is a failed load that says so, with the address of its document and no status of it, and no step of it is answered",
+      undecoded.outcome === "load_failed" &&
+        undecoded.detail?.startsWith("The page did not load: net::ERR_") === true &&
+        undecoded.detail.endsWith(` at ${origin}/undecoded`) &&
+        undecoded.status === null &&
+        undecoded.final_url === `${origin}/undecoded` &&
+        undecoded.redirected_to === null &&
+        undecoded.failed_requests.length === 0 &&
+        undecoded.steps.length === 0,
+      JSON.stringify(undecoded).slice(0, DETAIL_LIMIT),
     )
   })
 

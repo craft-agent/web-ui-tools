@@ -132,8 +132,6 @@ describe("a page that goes on while it is read", () => {
     expect(reply.outcome).toBe("navigated")
   })
 
-  const refused = navigation(NEXT, { error: "net::ERR_CONNECTION_REFUSED" })
-
   test.each<[string, PageScript]>([
     ["the other document had loaded before it was read", { afterLoad: [begins, finishes, loaded] }],
     [
@@ -149,12 +147,6 @@ describe("a page that goes on while it is read", () => {
     [
       "a child frame of it went on",
       { afterLoad: [{ event: "request", payload: navigation(NEXT, { frame: CHILD_FRAME }) }] },
-    ],
-    [
-      "the error page of a failed navigation had loaded before it was read",
-      {
-        afterLoad: [{ event: "request", payload: refused }, { event: "requestfailed", payload: refused }, loaded],
-      },
     ],
   ])("is loaded, with its step's result, when %s", async (_when, script) => {
     const { reply } = await load({ ...script, evaluate: () => 7 }, { steps: [step] })

@@ -30,7 +30,7 @@ export type PageScript = {
   events?: Emission[]
   /** Emitted in order when the page is first asked whether its network went quiet, as a loaded page does. */
   afterLoad?: Emission[]
-  /** Emitted in order as the page's selector is awaited. */
+  /** Emitted in order while the page's selector is awaited, once the wait is under way. */
   selecting?: Emission[]
   /** Emitted in order as an evaluation starts; `call` counts the page's evaluations from 0. */
   evaluating?: (call: number) => Emission[]
@@ -40,6 +40,8 @@ export type PageScript = {
   response?: PageResponse | null
   /** What `goto` rejects with, instead of a response. */
   error?: Error
+  /** `goto` never settles once its events are emitted: a document that never loads. */
+  hangs?: boolean
   /** Run as `goto` starts, such as a test moving its clock. */
   during?: () => void
   /** The page's URL once it has loaded; the URL it was sent to when left out. */
@@ -52,6 +54,8 @@ export type PageScript = {
   evaluate?: (expression: string, call: number) => unknown
   /** Whether the selector appears; it does when left out. */
   selector?: boolean
+  /** The wait for the selector never settles once `selecting` is emitted. */
+  selectorHangs?: boolean
   /** Whether the network goes quiet, which it does when left out; `wait` counts the page's waits for it from 0. */
   idle?: boolean | ((wait: number) => boolean)
   /** How many pages the context opens as `goto` starts. */
@@ -165,6 +169,7 @@ function fakePage(context: FakeContext, scripts: Record<string, PageScript>): Fa
       script.during?.()
       for (let index = 0; index < (script.popups ?? 0); index += 1) context.opened(await context.newPage())
       script.events?.forEach(emit)
+      if (script.hangs) return new Promise<never>(() => {})
       if (script.error !== undefined) throw script.error
       current = script.url ?? url
       return script.response === undefined
@@ -184,7 +189,10 @@ function fakePage(context: FakeContext, scripts: Record<string, PageScript>): Fa
     },
     async waitForSelector(selector, options) {
       page.selectors.push({ selector, timeout: options.timeout })
+      // Yields first, so that the events come to a caller that is already waiting, as they do in a browser.
+      await Promise.resolve()
       script.selecting?.forEach(emit)
+      if (script.selectorHangs) return new Promise<never>(() => {})
       if (script.selector === false) throw timeoutError()
     },
     async evaluate(expression) {

@@ -4,6 +4,7 @@ import { checkAccessibility } from "./check-page-accessibility.mjs"
 import { checkPages } from "./check-page-basics.mjs"
 import { CLI } from "./check-page-call.mjs"
 import { checkCompare } from "./check-page-compare.mjs"
+import { checkFailedPages } from "./check-page-failed.mjs"
 import { serve } from "./check-page-fixtures.mjs"
 import { checkFocus } from "./check-page-focus.mjs"
 import { checkScreenshots } from "./check-page-screenshots.mjs"
@@ -18,6 +19,7 @@ try {
   const origin = `http://localhost:${port}`
   const dir = stateDir(process.argv.slice(2), process.env)
   await checkPages(dir, origin, lazyRequests)
+  await checkFailedPages(dir, origin)
   await checkAccessibility(dir, origin)
   await checkFocus(dir, origin)
   await checkScreenshots(dir, origin)

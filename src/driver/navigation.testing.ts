@@ -1,5 +1,6 @@
 import type { DriverLoad, DriverLoadReply, DriverStep } from "../core/page/protocol"
 import {
+  MAIN_FRAME,
   fakeLibrary,
   fakeRequest,
   fakeResponse,
@@ -9,6 +10,7 @@ import {
   type FakePage,
   type PageScript,
 } from "./library.testing"
+import type { PageRequest } from "./library"
 import { runLoad, type LoadEnv } from "./load"
 import { PAGE_URL as URL, driverLoad } from "./request.testing"
 import { watchPage, type Watch } from "./watch"
@@ -24,6 +26,16 @@ export const navigation = (url: string, init: Parameters<typeof fakeRequest>[1] 
   fakeRequest(url, { navigation: true, kind: "document", ...init })
 export const starts = (url: string): Emission => ({ event: "request", payload: navigation(url) })
 export const loaded: Emission = { event: "load", payload: {} }
+/** What the browser tells of one request: that it was made, answered, finished or failed. */
+export const asks = (request: PageRequest): Emission => ({ event: "request", payload: request })
+export const answers = (request: PageRequest, status = 200): Emission => ({
+  event: "response",
+  payload: fakeResponse(request.url(), status, request),
+})
+export const ends = (request: PageRequest): Emission => ({ event: "requestfinished", payload: request })
+export const fails = (request: PageRequest): Emission => ({ event: "requestfailed", payload: request })
+/** The main frame's change to the address, as when a document arrives there. */
+export const arrives = (url: string): Emission => ({ event: "framenavigated", payload: MAIN_FRAME, url })
 
 const ownRequest = navigation(URL)
 /** The loader's own navigation, loaded: a script emits it first, so that the next navigation is the page's. */

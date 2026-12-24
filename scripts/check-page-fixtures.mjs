@@ -28,6 +28,10 @@ const MUCH_TALLER_THAN_VIEWPORT = '<div style="height:1000vh"></div>'
 const NEVER_ANSWERED = "/never-answered"
 /** An address of this server whose connection is closed with no answer, so a navigation to it does not load. */
 export const NO_ANSWER = "/no-answer"
+/** The page whose body is said to be gzip and is not, so its document fails after its answer. */
+export const UNDECODED = "/undecoded"
+/** The address that redirects to the one whose connection is closed with no answer. */
+export const REDIRECTS_NOWHERE = "/redirects-nowhere"
 /** An address this server does not know, which it answers 404 with a page of its own, as it does every such address. */
 export const NOT_HERE = "/not-here"
 /** The page that is answered 404 and goes on to another page of this server before it has loaded. */
@@ -276,6 +280,15 @@ ${SCROLL_FADE_SCRIPT}</script>`),
       response.statusCode = 404
       response.setHeader("content-type", "text/html")
       response.end(html(`<script>location.href = "${MOVED_TO}"</script><p>Missing</p>`))
+    } else if (path === UNDECODED) {
+      // The browser cannot decode a body that is not the gzip it is said to be.
+      response.setHeader("content-type", "text/html")
+      response.setHeader("content-encoding", "gzip")
+      response.end(html("<p>Not gzip</p>"))
+    } else if (path === REDIRECTS_NOWHERE) {
+      response.statusCode = 302
+      response.setHeader("location", NO_ANSWER)
+      response.end()
     } else if (Object.hasOwn(pages, path)) {
       response.setHeader("content-type", "text/html")
       if (path.startsWith("/policy")) response.setHeader("content-security-policy", CSP)
