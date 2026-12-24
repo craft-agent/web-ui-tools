@@ -9,7 +9,7 @@ import {
   type DriverLoadReply,
   type DriverStepResult,
 } from "../core/page/protocol"
-import { TIME_UP, attempt, errorLine, isTimeoutError } from "./failure"
+import { TIME_UP, allowance, attempt, errorLine, isTimeoutError } from "./failure"
 import type { Browser, Page, PageResponse } from "./library"
 import type { FilterProxy, Refused } from "./proxy"
 import { awaitReady, timeoutOf, warmUp } from "./ready"
@@ -119,6 +119,39 @@ function goneOnFrom(watch: Watch): () => boolean {
   const last = watch.navigations.at(-1)
   const pending = watch.underWay !== undefined
   return () => pending || watch.underWay !== undefined || watch.navigations.at(-1) !== last
+}
+
+/**
+ * Tells when a navigation has taken the page from a step that is running. `gone` settles with the first navigation
+ * listed after the `over` that were over when the reading began, once the page can no longer take one back, or once
+ * the page has been on its way, with one of them listed, for `patienceMs` in all since this wait began, and is then.
+ * Until then the page may take its navigation back, and the step goes on. `stop` ends the wait for good.
+ */
+function goneFromStep(watch: Watch, over: number, patienceMs: number): { gone: Promise<Navigation>; stop: () => void } {
+  let stopped = false
+  const onItsWay = allowance(patienceMs)
+  /** Lets the allowance run while the page is on its way. */
+  const follow = async () => {
+    while (!stopped) {
+      await watch.onceListed(over)
+      if (!stopped) onItsWay.run()
+      await watch.onceNoneListed(over)
+      onItsWay.hold()
+    }
+  }
+  const gone = new Promise<Navigation>((resolve) => {
+    const settle = (navigation: Navigation | undefined) => {
+      if (!stopped && navigation !== undefined) resolve(navigation)
+    }
+    void watch.onceArrived(over).then(settle)
+    void onItsWay.over.then(() => settle(wentOn(watch, over)))
+  })
+  void follow()
+  const stop = () => {
+    stopped = true
+    onItsWay.hold()
+  }
+  return { gone, stop }
 }
 
 /** The verdict of a load whose page went on to another document while it was read. */
@@ -246,6 +279,9 @@ async function navigate(page: Page, load: DriverLoad, watch: Watch, budget: numb
  * that was at an address that did not load, its own or one it had gone on to, as it was to be read, is `load_failed`;
  * else one that goes on to another document while it is read, from the warm-up until its last step has ended, is
  * `navigated`.
+ * The browser holds what a step asks of the page until a navigation has ended, so a running step is left, and the load
+ * is `navigated`, once the page can no longer take back its navigation, or once it has been on its way while the steps
+ * ran for as long in all as a page has to be ready, and is then.
  * The address the page is at is read last, once no step is left to read the page.
  */
 async function drive(env: LoadEnv, load: DriverLoad, page: Page, watch: Watch): Promise<Progress> {
@@ -300,13 +336,31 @@ async function drive(env: LoadEnv, load: DriverLoad, page: Page, watch: Watch): 
       sources: env.sources,
       remaining: () => env.deadline - env.now(),
     }
-    for (const step of load.steps) {
-      if (watch.outsideNavigation !== undefined || wentOn(watch, over) !== undefined) break
-      progress.steps.push(
-        env.now() >= env.deadline ? { ok: false, kind: step.kind, error: TIME_UP } : await runStep(stepEnv, step),
-      )
+    const leaving = goneFromStep(watch, over, env.pageTimeoutMs)
+    /** The navigation a step was left for, when one was. */
+    let leftFor: Navigation | undefined
+    try {
+      for (const step of load.steps) {
+        if (watch.outsideNavigation !== undefined || wentOn(watch, over) !== undefined) break
+        if (env.now() >= env.deadline) {
+          progress.steps.push({ ok: false, kind: step.kind, error: TIME_UP })
+          continue
+        }
+        // The step comes first, so that one that has ended wins; both are one `then` deep, which keeps that order.
+        const came = await Promise.race([
+          runStep(stepEnv, step).then((result) => ({ result })),
+          leaving.gone.then((navigation) => ({ navigation })),
+        ])
+        if ("navigation" in came) {
+          leftFor = came.navigation
+          break
+        }
+        progress.steps.push(came.result)
+      }
+    } finally {
+      leaving.stop()
     }
-    const went = wentOn(watch, over)
+    const went = leftFor ?? wentOn(watch, over)
     const stopped = leftVerdict(watch) ?? (went && navigatedVerdict(went))
     if (stopped !== undefined) {
       // No step's result is kept: a step may have read another document than the one that got ready.

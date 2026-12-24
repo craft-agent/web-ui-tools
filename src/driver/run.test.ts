@@ -3,7 +3,8 @@ import { isToolError } from "../core/errors"
 import { DRIVER_PROTOCOL } from "../core/page/protocol"
 import { LAUNCH_ARGS } from "./library"
 import { fakeClock, fakeDeps, fakeLibrary } from "./library.testing"
-import { driverLoad, driverRequest } from "./request.testing"
+import { NEXT, OWN_LOAD, answers, arrives, begins, next, step } from "./navigation.testing"
+import { PAGE_URL, driverLoad, driverRequest } from "./request.testing"
 import { runDriver } from "./run"
 
 describe("the browser it starts", () => {
@@ -64,6 +65,21 @@ describe("the loads", () => {
       "context closed",
       "refused taken",
     ])
+  })
+
+  test("go on after one whose page went to another document while a step of it was never answered", async () => {
+    const fakes = fakeLibrary({
+      scripts: {
+        [PAGE_URL]: {
+          events: OWN_LOAD,
+          evaluating: () => [begins, answers(next), arrives(NEXT)],
+          evaluate: () => new Promise(() => {}),
+        },
+      },
+    })
+    const loads = [driverLoad({ id: "left", steps: [step] }), driverLoad({ id: "next", url: "http://localhost/next" })]
+    const reply = await runDriver(driverRequest({ loads }), fakeDeps(fakes))
+    expect(reply.loads.map((load) => load.outcome)).toEqual(["navigated", "loaded"])
   })
 
   test("are answered with the protocol, the browser's version and one reply each", async () => {

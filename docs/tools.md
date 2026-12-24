@@ -207,7 +207,12 @@ asked for and was refused until the navigation started, and nothing of the
 other document. A navigation that has ended with no other document by the
 time the check looks does not count: one the page took back, a download, a
 response with no content. Neither does a change of address by the history
-API or a fragment, which loads no document. To check the page it went to, ask for that address.
+API or a fragment, which loads no document. A check that is running when a
+navigation starts waits for it to end, though the checks of a load wait no
+longer than 30 seconds in all for such navigations, the time a page has to
+be ready: a page that starts for an address that is never answered is
+`navigated` then, and the pages after it in the call are still read. To
+check the page it went to, ask for that address.
 Where the page goes there by itself, by a timer or a `meta` refresh, a
 `wait_for` with a selector of that page works too: the check waits for the
 selector, and reads the page that holds it. A page that goes on only when it

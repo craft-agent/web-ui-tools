@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs
 import { tmpdir } from "node:os"
 import { basename, dirname, join } from "node:path"
 import { MOVED_TO, NO_ANSWER, SHOWN_ADDRESS, TALL_HEIGHT, WENT_TO } from "./check-page-fixtures.mjs"
-import { DESKTOP, TOUCH, callTool, only, runCli } from "./check-page-call.mjs"
+import { DESKTOP, LONG_BEFORE_MS, TOUCH, callTool, only, runCli } from "./check-page-call.mjs"
 import { ROOT, check, notRun } from "./check-shared.mjs"
 
 /** The tool a call runs. */
@@ -187,6 +187,22 @@ export async function checkScreenshots(dir, origin) {
         went.redirected.length === 0 &&
         JSON.stringify(manifestOf(went).not_run) === JSON.stringify(went.not_run),
       JSON.stringify({ files: went.files, not_run: went.not_run, redirected: went.redirected }),
+    )
+
+    const resizedFrom = performance.now()
+    const resized = await shoot(flags, [pageOf("went-resize"), pageOf("clean")], [DESKTOP], ["light"])
+    const resizedMs = Math.round(performance.now() - resizedFrom)
+    check(
+      "a page that goes on to another page as its screenshot is taken is not_run as navigated with the address, long before the page's time is up, and the page after it is saved",
+      resized.files.length === 1 &&
+        resized.files[0].page === "clean" &&
+        resized.not_run.length === 1 &&
+        resized.not_run[0].page === "went-resize" &&
+        resized.not_run[0].reason === "navigated" &&
+        resized.not_run[0].detail === `The page went on to ${origin}${WENT_TO} while it was read.` &&
+        resized.redirected.length === 0 &&
+        resizedMs < LONG_BEFORE_MS,
+      JSON.stringify({ files: resized.files, not_run: resized.not_run, redirected: resized.redirected, ms: resizedMs }),
     )
 
     const nowhere = await shoot(flags, [pageOf("clean"), pageOf("moved-nowhere")], [DESKTOP], ["light"])

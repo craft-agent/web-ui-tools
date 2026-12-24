@@ -293,7 +293,12 @@ export async function checkPages(dir, origin, lazyRequests) {
     ) && leaving.redirected.length === 0,
     JSON.stringify({ redirected: leaving.redirected, not_run: leaving.not_run }),
   )
-  const went = await reportOf(dir, origin, ["went-scroll", "went-focus", "went-again", "went-back"], [DESKTOP])
+  const went = await reportOf(
+    dir,
+    origin,
+    ["went-scroll", "went-focus", "went-again", "went-back", "went-download"],
+    [DESKTOP],
+  )
   const notRunOf = (page) => went.not_run.filter((entry) => entry.page === page)
   const showedUntilGoing = (findings) =>
     only(
@@ -335,6 +340,14 @@ export async function checkPages(dir, origin, lazyRequests) {
       has(takenBack, "image-alt", ({ selector }) => selector === "#going-bare") &&
       has(takenBack, "console_error", ({ excerpt }) => excerpt === SAID_BEFORE_GOING),
     JSON.stringify({ entries: notRunOf("went-back"), findings: takenBack }),
+  )
+  const downloaded = findingsOf(went, "went-download")
+  check(
+    "a page that starts a download at its first focus is read as it was served",
+    notRunOf("went-download").length === 0 &&
+      has(downloaded, "image-alt", ({ selector }) => selector === "#going-bare") &&
+      has(downloaded, "console_error", ({ excerpt }) => excerpt === SAID_BEFORE_GOING),
+    JSON.stringify({ entries: notRunOf("went-download"), findings: downloaded }),
   )
   check(
     "a page that went on while it was read is in not_run, not in redirected",

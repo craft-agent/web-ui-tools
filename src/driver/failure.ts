@@ -46,6 +46,36 @@ export function withTimeout<T>(start: () => Promise<T>, ms: number): Promise<T> 
   })
 }
 
+/**
+ * A wait that is over once it has run for `ms` milliseconds in all: it runs from `run` to `hold`, and stands still
+ * otherwise. Calling `run` while it runs, or `hold` while it stands, does nothing.
+ */
+export function allowance(ms: number): { over: Promise<void>; run: () => void; hold: () => void } {
+  let left = ms
+  let ended = false
+  let running: { handle: ReturnType<typeof setTimeout>; since: number } | undefined
+  let end: () => void
+  const over = new Promise<void>((resolve) => {
+    end = resolve
+  })
+  const run = () => {
+    if (ended || running !== undefined) return
+    const finish = () => {
+      ended = true
+      running = undefined
+      end()
+    }
+    running = { handle: setTimeout(finish, Math.max(0, left)), since: performance.now() }
+  }
+  const hold = () => {
+    if (running === undefined) return
+    clearTimeout(running.handle)
+    left -= performance.now() - running.since
+    running = undefined
+  }
+  return { over, run, hold }
+}
+
 /** Runs the action and drops its failure: for what ends a thing that is already over, such as closing a page. */
 export async function attempt(action: () => Promise<unknown>): Promise<void> {
   try {

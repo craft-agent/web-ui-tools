@@ -1027,7 +1027,25 @@ that.
   other document by the time the loader looks went nowhere and does not
   count: the page took it back before its document arrived, or it was a
   download or a response with no content. While it is under way the loader
-  cannot tell it from any other, so it counts until then. A change of
+  cannot tell it from any other, so it counts until then. The loader looks
+  as each step is to start and when the last has ended. While a step runs,
+  the browser holds what the step asks of the page for as long as a
+  navigation is under way, and gives it once the navigation has ended: the
+  loader waits with it, so a page that starts a download at the key press of
+  the focus check is read. It leaves the step, and the load is `navigated`,
+  as soon as the other document has arrived or the navigation's request has
+  failed, since the page can take nothing back then and no result of the
+  step would be kept. It leaves the step too once the page has been on its
+  way, while its steps ran, for as long in all as a page has to be ready:
+  with no such bound, an address that was never answered held a step for the
+  call's whole time, and the loads after it were not reached. The time counts
+  only while a navigation is under way, so one that ends with no other
+  document costs what it took, however late in the load it starts, and the
+  verdict does not depend on how long the page took to be ready. It is one
+  sum for the load, so a page that keeps starting for an address that does
+  not answer is left as well. A shorter bound of the loader's own would make
+  a page `navigated` whose download takes its server that long to answer. A
+  change of
   address by the history API or a fragment loads no document and is no such
   navigation. What the page printed and asked for until the navigation
   started is still reported, with the hosts the rule had stopped by then,
@@ -1572,7 +1590,8 @@ Limits:
 - **A page has 30 seconds to be ready and a call 300 seconds.** A page that
   is not ready is `load_failed`, and a load the call did not reach is
   `not_run` with `time_limit`: a hung page neither holds a harness nor hides
-  the pages after it.
+  the pages after it. The navigations a page starts while its steps run are
+  waited for no longer than 30 seconds in all either.
 - **A screenshot is at most 16,384 pixels high.** A taller page is cut there
   and the result says so, which keeps every screenshot an image the image
   tool can read.
