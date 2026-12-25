@@ -238,6 +238,14 @@ ${SCROLL_FADE_SCRIPT}</script>`),
   if (!sessionStorage.getItem("again")) { sessionStorage.setItem("again", "1"); location.reload() }
 }, { once: true })</script>`,
     ),
+    // They go while they are read to the address whose connection is closed with no answer: at the first scroll, which
+    // the warm-up makes, and at the first focus, which the focus check's step makes.
+    "/went-nowhere-scroll": html(
+      `${BEFORE_GOING}${TALLER_THAN_VIEWPORT}<script>addEventListener("scroll", () => { location.href = "${NO_ANSWER}" }, { once: true })</script>`,
+    ),
+    "/went-nowhere-focus": html(
+      `${BEFORE_GOING}<a id="going-stop" href="#">A stop</a><script>addEventListener("focusin", () => { location.href = "${NO_ANSWER}" }, { once: true })</script>`,
+    ),
     // The address is never answered, and the page stops 20 ms after its first scroll, while the warm-up goes on
     // scrolling it for more than a second: the navigation is under way when it is taken back, and it is taken back long
     // before the loader looks.

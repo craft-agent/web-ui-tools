@@ -196,23 +196,34 @@ describe("the address of a navigation's answer", () => {
 describe("a navigation whose request failed", () => {
   const reset = "net::ERR_EMPTY_RESPONSE"
 
-  test("says so, with the address and the error, when nothing had answered", async () => {
+  test("says so, with the address and the error, and that it cut no document, when nothing had answered", async () => {
     const { page, watch } = await watched()
     const request = navigation(NEXT, { error: reset })
     page.emit({ event: "request", payload: request })
     expect(watch.navigations[0]!.failure).toBeUndefined()
     page.emit({ event: "requestfailed", payload: request })
-    expect(watch.navigations[0]!.failure).toEqual({ url: NEXT, error: reset })
+    expect(watch.navigations[0]!.failure).toEqual({ url: NEXT, error: reset, cut: false })
   })
 
-  test("says so when its body failed after its answer and its document arrived", async () => {
+  test("says that it cut no document when it failed after its answer and before its document arrived", async () => {
+    const { page, watch } = await watched()
+    const request = navigation(NEXT, { error: reset })
+    emitAll(page, [
+      { event: "request", payload: request },
+      answers(request),
+      { event: "requestfailed", payload: request },
+    ])
+    expect(watch.navigations[0]!.failure).toEqual({ url: NEXT, error: reset, cut: false })
+  })
+
+  test("says that it cut its document when its body failed after its answer and its document arrived", async () => {
     const { page, watch } = await watched()
     const undecoded = "net::ERR_CONTENT_DECODING_FAILED"
     const request = navigation(NEXT, { error: undecoded })
     emitAll(page, [{ event: "request", payload: request }, answers(request)])
     await moveTo(page, NEXT)
     emitAll(page, [framenavigated, { event: "requestfailed", payload: request }])
-    expect(watch.navigations[0]!.failure).toEqual({ url: NEXT, error: undecoded })
+    expect(watch.navigations[0]!.failure).toEqual({ url: NEXT, error: undecoded, cut: true })
     expect(watch.underWay).toBe(watch.navigations[0])
   })
 
@@ -225,7 +236,7 @@ describe("a navigation whose request failed", () => {
       { event: "request", payload: second },
       { event: "requestfailed", payload: second },
     ])
-    expect(watch.navigations[0]).toMatchObject({ url: NEXT, failure: { url: LATER, error: reset } })
+    expect(watch.navigations[0]).toMatchObject({ url: NEXT, failure: { url: LATER, error: reset, cut: false } })
   })
 
   test("says nothing of an abort after its document arrived", async () => {

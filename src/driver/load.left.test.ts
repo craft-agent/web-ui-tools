@@ -1,9 +1,12 @@
 import { describe, expect, test } from "bun:test"
 import type { Emission } from "./library.testing"
 import {
+  DID_NOT_LOAD,
   KEPT_BEFORE,
   LATER,
   NEXT,
+  OWN_LOAD,
+  RESET,
   WENT_ON,
   answers,
   arrives,
@@ -26,7 +29,6 @@ const PAST_PAGE_TIME_MS = 60
 /** Timers are in whole milliseconds, so one may be over a little early on a finer clock. */
 const MARGIN_MS = 5
 
-const RESET = "net::ERR_EMPTY_RESPONSE"
 const ABORTED = "net::ERR_ABORTED"
 /** The detail of a load whose page went on to `LATER`. */
 const WENT_ON_LATER = `The page went on to ${LATER} while it was read.`
@@ -48,10 +50,32 @@ describe("a step the page has gone from", () => {
     expect(keptOf(reply)).toEqual(KEPT_BEFORE)
   })
 
-  test("is left once the navigation's request has failed for another reason than an abort", async () => {
+  test("is left, its load failed, once the navigation's request has failed for another reason than an abort", async () => {
     const failed = navigation(NEXT, { error: RESET })
     const { reply } = await load(
-      { evaluating: () => [asks(failed), fails(failed)], evaluate: never },
+      { events: OWN_LOAD, evaluating: () => [asks(failed), fails(failed)], evaluate: never },
+      { steps: [step] },
+    )
+    expect(reply).toMatchObject({ outcome: "load_failed", detail: DID_NOT_LOAD, steps: [] })
+  })
+
+  test("keeps what was shown until the navigation that failed started, without its failed request", async () => {
+    const failed = navigation(NEXT, { error: RESET })
+    const { reply } = await load(
+      {
+        events: OWN_LOAD,
+        evaluating: () => [...shows("before"), asks(failed), fails(failed), ...shows("after")],
+        evaluate: never,
+      },
+      { steps: [step] },
+    )
+    expect(keptOf(reply)).toEqual(KEPT_BEFORE)
+  })
+
+  test("is navigated, not failed, when the body of the other document fails once it has arrived", async () => {
+    const cut = navigation(NEXT, { error: "net::ERR_CONTENT_LENGTH_MISMATCH" })
+    const { reply } = await load(
+      { events: OWN_LOAD, evaluating: () => [asks(cut), answers(cut), arrives(NEXT), fails(cut)], evaluate: never },
       { steps: [step] },
     )
     expect(reply).toMatchObject({ outcome: "navigated", detail: WENT_ON, steps: [] })

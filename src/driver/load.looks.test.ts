@@ -1,15 +1,19 @@
 import { describe, expect, test } from "bun:test"
-import type { DriverLoad, DriverLoadReply } from "../core/page/protocol"
-import { fakeClock, type Emission, type PageScript } from "./library.testing"
-import type { LoadEnv } from "./load"
+import { fakeClock, type Emission } from "./library.testing"
+import {
+  ENDS_IN_MS,
+  MARGIN_MS,
+  loadEndingLater,
+  loadGoingOnAt,
+  navigated,
+  result,
+  twoSteps,
+} from "./load.looks.testing"
 import {
   KEPT_BEFORE,
   LATER,
-  NEXT,
   OWN_LOAD,
-  WENT_ON,
   answers,
-  arrives,
   arrivesThere,
   asks,
   begins,
@@ -17,7 +21,6 @@ import {
   keptOf,
   load,
   loadEmittingLater,
-  loaded,
   navigation,
   shows,
   step,
@@ -27,8 +30,6 @@ import {
 /** A page's time short enough for a test to wait out, and one a later event comes well within. */
 const PAGE_TIME_MS = 50
 const AMPLE_PAGE_TIME_MS = 150
-/** How long after it was asked for a navigation ends, well within the page's time. */
-const ENDS_IN_MS = 20
 /** A run's time short enough for a test to wait out. */
 const RUN_TIME_MS = 40
 /**
@@ -38,82 +39,10 @@ const RUN_TIME_MS = 40
  */
 const HELD_MS = 120
 const TAKEN_BACK_MS = 200
-/** Timers are in whole milliseconds, so one may be over a little early on a finer clock. */
-const MARGIN_MS = 5
 
 /** What the browser tells as a navigation ends with no other document: one the page takes back, and a download. */
 const takenBack: Emission[] = [fails(took)]
 const downloaded: Emission[] = [answers(took), fails(took)]
-
-const twoSteps: DriverLoad["steps"] = [step, step]
-const navigated: Partial<DriverLoadReply> = { outcome: "navigated", detail: WENT_ON, steps: [] }
-const result = (value: number) => ({ ok: true, kind: "evaluate", value }) as const
-
-/**
- * Runs a load of two steps whose page starts the navigation as the evaluation `call` starts, and ends it `rest`
- * `endsInMs` later; the steps give 7 and 8.
- */
-async function loadGoingOnAt(
-  call: number,
-  begun: Emission,
-  rest: Emission[],
-  env: Partial<LoadEnv> = {},
-  endsInMs: number = ENDS_IN_MS,
-) {
-  let evaluations = 0
-  let began = 0
-  const reply = await loadEmittingLater(
-    (emitIn) => ({
-      evaluating: (at) => (at === call ? [begun] : []),
-      evaluate: (_expression, at) => {
-        evaluations += 1
-        if (at === call) {
-          began = performance.now()
-          if (rest.length > 0) void emitIn(endsInMs, rest)
-        }
-        return 7 + at
-      },
-    }),
-    { steps: twoSteps },
-    env,
-  )
-  return { reply, evaluations, elapsed: performance.now() - began }
-}
-
-/**
- * Runs a load whose page emits `later` a little after it is first asked whether it is quiet, which is once `afterLoad`
- * has been emitted, and then does `asItEnds` before the loader hears of them; every evaluation gives 7. `elapsed` is
- * counted from that question.
- */
-async function loadEndingLater(
-  script: PageScript,
-  later: Emission[],
-  overrides: Partial<DriverLoad> = {},
-  env: Partial<LoadEnv> = {},
-  asItEnds: () => void = () => {},
-) {
-  let evaluations = 0
-  let asked = 0
-  const reply = await loadEmittingLater(
-    (emitIn) => ({
-      ...script,
-      idle: (wait) => {
-        if (wait === 0) {
-          asked = performance.now()
-          void emitIn(ENDS_IN_MS, later).then(asItEnds)
-        }
-        return true
-      },
-      evaluate: () => {
-        evaluations += 1
-        return 7
-      },
-    }),
-    overrides,
-    env,
-  )
-  return { reply, evaluations, elapsed: performance.now() - asked }
-}
 
 describe("a navigation that is under way as the loader looks", () => {
   test.each<[string, Emission[]]>([
@@ -173,18 +102,6 @@ describe("a navigation that is under way as the loader looks", () => {
     expect(reply).toMatchObject({ outcome: "loaded", steps: [result(7)] })
   })
 
-  test("is navigated, not failed, when its request fails while it is waited for as the page is ready", async () => {
-    const failing = navigation(NEXT, { error: "net::ERR_EMPTY_RESPONSE" })
-    const { reply, evaluations, elapsed } = await loadEndingLater(
-      { events: OWN_LOAD, afterLoad: [asks(failing)] },
-      [fails(failing)],
-      { steps: [step] },
-    )
-    expect(elapsed).toBeGreaterThanOrEqual(ENDS_IN_MS - MARGIN_MS)
-    expect(reply).toMatchObject(navigated)
-    expect(evaluations).toBe(0)
-  })
-
   test("is blocked when one outside the rule takes its place as the page is ready", async () => {
     const outside = navigation("https://elsewhere.example/landing", { error: "net::ERR_TUNNEL_CONNECTION_FAILED" })
     const reply = await loadEmittingLater(
@@ -211,41 +128,6 @@ describe("a navigation that is under way as the loader looks", () => {
       { warm_up: true, steps: [step] },
     )
     expect(reply).toMatchObject({ ...navigated, ready: { warmed: false } })
-    expect(evaluations).toBe(0)
-  })
-
-  const cut = navigation(NEXT, { error: "net::ERR_CONTENT_LENGTH_MISMATCH" })
-  const back = navigation(LATER, { error: "net::ERR_ABORTED" })
-
-  test.each<[string, Emission[][]]>([
-    ["just before", [[fails(cut), fails(back)]]],
-    ["after", [[fails(back)], [fails(cut)]]],
-  ])("is navigated, not failed, when its document is cut short %s the other one is taken back", async (_at, later) => {
-    let evaluations = 0
-    const reply = await loadEmittingLater(
-      (emitIn) => {
-        later.forEach((emissions, index) => void emitIn((index + 1) * ENDS_IN_MS, emissions))
-        return {
-          events: OWN_LOAD,
-          afterLoad: [asks(cut), answers(cut), arrives(NEXT), asks(back)],
-          evaluate: () => (evaluations += 1),
-        }
-      },
-      { warm_up: true, steps: [step] },
-      {},
-    )
-    expect(reply).toMatchObject({ ...navigated, ready: { warmed: false } })
-    expect(evaluations).toBe(0)
-  })
-
-  test("is navigated, not failed, when it stays at the error page of one that fails meanwhile", async () => {
-    const failing = navigation(NEXT, { error: "net::ERR_EMPTY_RESPONSE" })
-    const { reply, evaluations } = await loadEndingLater(
-      { events: OWN_LOAD, afterLoad: [asks(failing), asks(back)] },
-      [fails(failing), loaded, fails(back)],
-      { steps: [step] },
-    )
-    expect(reply).toMatchObject(navigated)
     expect(evaluations).toBe(0)
   })
 

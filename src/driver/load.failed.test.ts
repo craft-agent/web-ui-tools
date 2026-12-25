@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test"
 import { MAIN_FRAME, fakeClock, fakeResponse, timeoutError, type Emission, type PageScript } from "./library.testing"
 import {
+  DID_NOT_LOAD,
   KEPT_BEFORE,
   LATER,
   NEXT,
   OWN_LOAD,
+  RESET,
   SHORT_PAGE_TIME,
   WENT_ON,
   begins,
@@ -18,8 +20,6 @@ import {
 } from "./navigation.testing"
 import { PAGE_URL as URL } from "./request.testing"
 
-const RESET = "net::ERR_EMPTY_RESPONSE"
-const DID_NOT_LOAD = `The page went on to an address that did not load: ${RESET} at ${NEXT}`
 const ERROR_PAGE = "chrome-error://chromewebdata/"
 
 const failing = navigation(NEXT, { error: RESET })
@@ -147,10 +147,42 @@ describe("a page that went on to an address that did not load", () => {
   })
 
   test.each<[string, PageScript]>([
-    ["during the warm-up", { evaluating: (call) => (call === 0 ? [asks, fails] : []) }],
-    ["during a step", { evaluating: (call) => (call === 1 ? [asks, fails] : []) }],
-  ])("is navigated, not failed, when the navigation started %s", async (_when, script) => {
+    ["during the warm-up", { evaluating: (call) => (call === 0 ? goneNowhere : []) }],
+    ["during a step", { evaluating: (call) => (call === 1 ? goneNowhere : []) }],
+  ])("is a failed load as well when the navigation started %s", async (_when, script) => {
     const { reply } = await load({ ...script, events: OWN_LOAD, evaluate: () => 1 }, { warm_up: true, steps: [step] })
+    expect(reply).toMatchObject({
+      outcome: "load_failed",
+      detail: DID_NOT_LOAD,
+      status: 200,
+      final_url: URL,
+      redirected_to: null,
+      steps: [],
+    })
+  })
+
+  test("names the address a redirect led to when the navigation started during a step", async () => {
+    const first = navigation(NEXT)
+    const second = navigation(LATER, { from: first, error: RESET })
+    const redirected: Emission[] = [
+      { event: "request", payload: first },
+      { event: "request", payload: second },
+      { event: "requestfailed", payload: second },
+    ]
+    const { reply } = await load(
+      { events: OWN_LOAD, evaluating: (call) => (call === 1 ? redirected : []), evaluate: () => 1 },
+      { warm_up: true, steps: [step] },
+    )
+    expect(reply.detail).toBe(
+      `The page went on to an address that did not load: ${RESET} at ${LATER}, reached from ${NEXT}`,
+    )
+  })
+
+  test("is navigated, not failed, when the document that arrived during a step is cut short", async () => {
+    const { reply } = await load(
+      { events: OWN_LOAD, evaluating: (call) => (call === 1 ? cutShort : []), evaluate: () => 1 },
+      { warm_up: true, steps: [step] },
+    )
     expect(reply).toMatchObject({ outcome: "navigated", detail: WENT_ON, steps: [] })
   })
 

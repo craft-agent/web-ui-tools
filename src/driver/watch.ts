@@ -33,11 +33,11 @@ export type Navigation = {
   /** Whether it is the first navigation that came with a request: the one the loader itself made. */
   own: boolean
   /**
-   * The error its request failed with and the address that failed, once it has failed for another reason than an abort.
-   * Before its answer the browser's own error page takes the document's place; after it the document is cut short and
-   * never loads.
+   * The error its request failed with and the address that failed, once it has failed for another reason than an abort,
+   * and whether its document had arrived by then (`cut`). A document that had arrived is cut short and never loads;
+   * where none had, the browser's own error page takes the document's place.
    */
-  failure: { url: string; error: string } | undefined
+  failure: { url: string; error: string; cut: boolean } | undefined
   /**
    * The address that answered its latest request, and the status, once it was answered. From the document's arrival the
    * address is the one the page is at then, which carries the fragment a request leaves out and is the one the
@@ -345,9 +345,9 @@ export function watchPage(
         publish()
       } else {
         // The document is there with its body cut, or the browser's error page takes its place.
+        if (error !== ABORTED_FAILURE) course.navigation.failure = { url: request.url(), error, cut: course.arrived }
         course.arrived = true
         course.ended = true
-        if (error !== ABORTED_FAILURE) course.navigation.failure = { url: request.url(), error }
       }
     }
     if (!note(request, error === ABORTED_FAILURE) && error !== ABORTED_FAILURE) {

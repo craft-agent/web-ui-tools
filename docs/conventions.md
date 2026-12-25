@@ -999,11 +999,31 @@ that.
   the browser has told of the failure, as for a page whose own document
   failed. What the page printed and asked for until the navigation started is
   still reported, as for a page that goes on while it is read, and the load
-  is not listed among those that ended at another address. A navigation
-  whose request fails only after that makes the load `navigated`, like one
-  whose document arrives then (see the next rule), also where the loader was
-  waiting for it to end: the page left once it was ready, which is what that
-  entry says, and a call for the address in it says how the address fails.
+  is not listed among those that ended at another address. A page that goes
+  there while it is read, from the moment it is ready until its last step has
+  ended, is a failed load in the same words when the navigation's request
+  fails before a document has arrived, and no step's result is kept. The
+  loader waits for a navigation that is under way until it knows how it ends
+  (see the next rule), so it has that failure in hand, wherever it learns of
+  it: as it looks, or while a step runs. Such a load was `navigated` before,
+  with the address and without the error. One address so made a load failed
+  when a timer sent the page there 400 ms after it had loaded and `navigated`
+  when the timer took 500, and it took a second call, for the address in the
+  entry, to learn that nothing answers there. The entry does not say when
+  the page went: a page whose navigation starts about when it is ready would
+  have one entry in one call and another in the next. While the page is
+  read, a navigation whose document has arrived by the time its request
+  fails makes the load `navigated`, like any whose document arrives then: the
+  page is left as the document arrives, and the loader does not wait to learn
+  how its body ends. The watch notes, as it hears of a failure, whether the
+  document had arrived, so that the verdict does not depend on when the
+  loader looks. The browser asks again for an address whose connection is
+  closed with no answer, three times in all where this was measured, so such
+  a navigation fails only after that many times as long as the address takes
+  to close. One that is still under way once the page has been on its way for
+  the page's time makes the load `navigated`: the browser has told of no
+  failure then, and an address that is slow to answer is not one that does
+  not load.
 - **A page that goes on to another document while it is read is not read.**
   The loader reads a page from its warm-up scroll until the last step of the
   load has ended, and a page can start for another document in that time: by
@@ -1017,7 +1037,9 @@ that.
   from the moment the page is ready until its last step has ended, and no
   step's result is kept. The page has gone once the other document has
   arrived or the navigation's request has failed, since it can take nothing
-  back then. A page that loads its own address again counts as well, since
+  back then. Where the request failed before a document arrived, the load is
+  a failed one, as the rule before says, and `navigated` in every other
+  case. A page that loads its own address again counts as well, since
   another document takes the place of the one that was read. A navigation
   that ends with no other document went nowhere and does not count: the page
   took it back before its document arrived, or it was a download or a

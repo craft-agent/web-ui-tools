@@ -109,6 +109,10 @@ function serve(outside) {
       html(
         `<!doctype html><title>goes at its first focus</title><button type="button">A stop</button><script>addEventListener("focusin", () => { location.href = "/never-answered" }, { once: true })</script>`,
       )
+    } else if (request.url === "/goes-nowhere-at-focus") {
+      html(
+        `<!doctype html><title>goes nowhere at its first focus</title><button type="button">A stop</button><script>addEventListener("focusin", () => { location.href = "/no-answer" }, { once: true })</script>`,
+      )
     } else if (request.url === "/goes-at-scroll") {
       html(
         `<!doctype html><title>goes at its first scroll</title><p>goes at its first scroll</p><div style="height:3000px"></div><script>addEventListener("scroll", () => { location.href = "/never-answered" }, { once: true })</script>`,
@@ -509,6 +513,27 @@ try {
   checkNeverAnswered(
     "a page that goes at its first scroll, which the warm-up makes, to an address that is never answered is navigated once that navigation has had the page's time and no sooner, no step of it is answered, and the load after it runs",
     await loadBeforeLanded("goes-at-scroll", [{ kind: "evaluate", script: "() => document.title" }]),
+  )
+  const nowhereAtFocus = await loadBeforeLanded("goes-nowhere-at-focus", [
+    { kind: "tab", max: 2, script: "() => ({ done: document.activeElement === document.body })" },
+  ])
+  check(
+    "a page that goes at its first focus to an address that does not answer is a failed load that says so with the error and the address, no step of it is answered, and the load after it runs",
+    nowhereAtFocus.first.outcome === "load_failed" &&
+      nowhereAtFocus.first.detail?.startsWith("The page went on to an address that did not load: net::ERR_") === true &&
+      nowhereAtFocus.first.detail.endsWith(` at ${origin}/no-answer`) &&
+      nowhereAtFocus.first.status === 200 &&
+      nowhereAtFocus.first.steps.length === 0 &&
+      nowhereAtFocus.first.redirected_to === null &&
+      !nowhereAtFocus.first.failed_requests.some((entry) => entry.url.endsWith("/no-answer")) &&
+      nowhereAtFocus.second.outcome === "loaded" &&
+      nowhereAtFocus.second.steps[0]?.ok &&
+      nowhereAtFocus.second.steps[0].value === "landed",
+    JSON.stringify({
+      ms: nowhereAtFocus.ms,
+      first: nowhereAtFocus.first,
+      second: [nowhereAtFocus.second.outcome, nowhereAtFocus.second.steps],
+    }).slice(0, DETAIL_LIMIT),
   )
 
   check("the server outside the rule was never reached", reached.length === 0, JSON.stringify(reached))

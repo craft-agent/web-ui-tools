@@ -300,6 +300,8 @@ export async function checkPages(dir, origin, lazyRequests) {
       "went-scroll",
       "went-focus",
       "went-again",
+      "went-nowhere-scroll",
+      "went-nowhere-focus",
       "went-back",
       "went-download",
       "went-late-download",
@@ -341,6 +343,25 @@ export async function checkPages(dir, origin, lazyRequests) {
       saidAgain.every(({ count }) => count === undefined),
     JSON.stringify({ entries: again, findings: saidAgain }),
   )
+  for (const [page, when] of [
+    ["went-nowhere-scroll", "at its first scroll"],
+    ["went-nowhere-focus", "at its first focus"],
+  ]) {
+    const entries = notRunOf(page)
+    const findings = findingsOf(went, page)
+    check(
+      `a page that goes on ${when} to an address that does not answer is load_failed with the error and the address, and reports only what it showed until then`,
+      entries.length === 1 &&
+        entries[0].reason === "load_failed" &&
+        entries[0].detail?.startsWith("The page went on to an address that did not load: net::ERR_") === true &&
+        entries[0].detail.endsWith(` at ${origin}${NO_ANSWER}`) &&
+        only(rulesOf(findings), ["console_error", "page_failed", "subresource_status"]) &&
+        has(findings, "page_failed", ({ excerpt, severity }) => severity === "fail" && excerpt === entries[0].detail) &&
+        has(findings, "console_error", ({ excerpt }) => excerpt === SAID_BEFORE_GOING) &&
+        has(findings, "subresource_status", ({ excerpt }) => excerpt.endsWith("/missing.png")),
+      JSON.stringify({ entries, findings }),
+    )
+  }
   const takenBack = findingsOf(went, "went-back")
   check(
     "a page that starts for another page of its server and takes that back is read as it was served",
@@ -374,10 +395,16 @@ export async function checkPages(dir, origin, lazyRequests) {
     JSON.stringify({ entries: notRunOf("went-ready-download"), findings: downloadedOnceReady }),
   )
   check(
-    "a page that went on while it was read is in not_run, not in redirected",
+    "a page that went on while it was read is in not_run, as navigated or as load_failed, not in redirected",
     only(
       went.not_run.map(({ page, reason }) => `${page} ${reason}`),
-      ["went-scroll navigated", "went-focus navigated", "went-again navigated"],
+      [
+        "went-scroll navigated",
+        "went-focus navigated",
+        "went-again navigated",
+        "went-nowhere-scroll load_failed",
+        "went-nowhere-focus load_failed",
+      ],
     ) && went.redirected.length === 0,
     JSON.stringify({ redirected: went.redirected, not_run: went.not_run }),
   )

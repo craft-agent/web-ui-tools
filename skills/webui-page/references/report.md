@@ -160,6 +160,15 @@ and `requests` hold what the page printed and asked for until it left, and
 - **A page that loaded its own address again** may stay the second time: call
   once more, and say so when the reason stays.
 
+Where the address the page went on to fails before any document arrives, as
+when nothing answers there or its connection is closed, the load is
+`load_failed` and not `navigated`: `detail` and the `page_failed` finding
+begin "The page went on to an address that did not load:", with the browser's
+error and the address, as for a page that goes there before it is read (see
+[`requests`](#requests)). A `navigated` load so does not say that the address
+in its `detail` loads: a document that arrived there may have broken off
+since, and an address that is slow to answer is named the same way.
+
 A page that changes its own address with the history API or a fragment loads
 no other document: it is read, and `redirected` lists it.
 
