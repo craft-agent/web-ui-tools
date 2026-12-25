@@ -20,6 +20,10 @@ export const NEXT = "http://localhost:3000/next"
 export const LATER = "http://localhost:3000/later"
 /** The detail of a load whose page went on to `NEXT`. */
 export const WENT_ON = `The page went on to ${NEXT} while it was read.`
+/** The error of a request whose connection was closed with no answer. */
+export const RESET = "net::ERR_EMPTY_RESPONSE"
+/** The detail of a load whose page went on to `NEXT`, which did not load for that reason. */
+export const DID_NOT_LOAD = `The page went on to an address that did not load: ${RESET} at ${NEXT}`
 
 /** A request of a navigation of the main frame. */
 export const navigation = (url: string, init: Parameters<typeof fakeRequest>[1] = {}) =>

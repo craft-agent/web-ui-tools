@@ -221,6 +221,16 @@ function failedVerdict(navigation: Navigation): Verdict {
   }
 }
 
+/**
+ * The verdict of a load whose page the navigation took from what was read, once the page was ready. One whose request
+ * failed before its document arrived brought none, and the browser's error page takes its place: the page went on to
+ * an address that did not load, as when that is known as the page is ready. Any other took the page to another
+ * document, cut short since or not, or was still on its way when the page was left for it.
+ */
+function tookVerdict(navigation: Navigation): Verdict {
+  return navigation.failure?.cut === false ? failedVerdict(navigation) : navigatedVerdict(navigation)
+}
+
 /** The navigation that took the page from what the load would have read, when one did. */
 function tookOf(verdict: Verdict): Navigation | undefined {
   return verdict.outcome === "loaded" ? undefined : verdict.took
@@ -307,12 +317,13 @@ async function navigate(page: Page, load: DriverLoad, watch: Watch, budget: numb
  * A page that goes to a host outside the rule by itself before its last step ended is `redirect_blocked`; else one
  * that was at an address that did not load, its own or one it had gone on to, as it was to be read, is `load_failed`;
  * else one that goes on to another document while it is read, from the moment it is ready until its last step has
- * ended, is `navigated`.
+ * ended, is `navigated`, or `load_failed` as well when the request for that address fails before a document arrives.
  * A navigation that is under way then may still end with no other document, so the loader waits for it: as it looks,
  * which is when the page is ready, as each step is to start and when the last has ended, and with a step that is
- * running, since the browser holds what a step asks of the page until a navigation has ended. The load is `navigated`
- * once the page can no longer take back its navigation, or once it has been on its way since it was ready for as long
- * in all as a page has to be ready, and is then; a page whose navigation ended with no other document is read.
+ * running, since the browser holds what a step asks of the page until a navigation has ended. The page is left once
+ * it can no longer take back its navigation, or once it has been on its way since it was ready for as long in all as
+ * a page has to be ready, and is then; the load is then `navigated`, or `load_failed` when the request failed before
+ * a document arrived. A page whose navigation ended with no other document is read.
  * The address the page is at is read last, once no step is left to read the page.
  */
 async function drive(env: LoadEnv, load: DriverLoad, page: Page, watch: Watch): Promise<Progress> {
@@ -330,7 +341,8 @@ async function drive(env: LoadEnv, load: DriverLoad, page: Page, watch: Watch): 
   /**
    * The navigation that did not load, as known when the page is to be read: looked for here when the navigation did not
    * return a loaded page, else once the page is ready. A page that was on its way then from one that had failed, and
-   * stayed there, has that one. A failure that comes later is none of it.
+   * stayed there, has that one. A failure that comes later is none of it: the navigation the page is then left for
+   * tells of such a failure.
    */
   let failed = progress.verdict.outcome === "loaded" ? undefined : lastFailed(watch)
   /** What follows the page from the moment it is read; none before that. */
@@ -366,8 +378,9 @@ async function drive(env: LoadEnv, load: DriverLoad, page: Page, watch: Watch): 
           // That wait is none of the time the page has to be ready, which the warm-up has the rest of.
           readyBy += env.now() - since
           timeUp = leftFor === undefined && wentOn(watch, over) !== undefined
-          // The navigation that ended may have started from an address that did not load, or from a document that had
-          // arrived and not loaded: the page is then where that one left it.
+          // The navigation that ended may have started from an address that did not load, from a document that had
+          // arrived and not loaded, or from the error page of one whose request failed during the wait: the page is
+          // then where that one left it.
           if (leftFor === undefined && !timeUp) {
             failed = failedBefore
             if (failed === undefined) leftFor = watch.underWay ?? lastFailed(watch)
@@ -416,7 +429,7 @@ async function drive(env: LoadEnv, load: DriverLoad, page: Page, watch: Watch): 
         progress.steps.push(came.result)
       }
       if (!left()) leftFor = (await leaving.stays(timeToRun())) ?? wentOn(watch, over)
-      const stopped = leftVerdict(watch) ?? (leftFor && navigatedVerdict(leftFor))
+      const stopped = leftVerdict(watch) ?? (leftFor && tookVerdict(leftFor))
       if (stopped !== undefined) {
         // No step's result is kept: a step may have read another document than the one that got ready.
         progress.verdict = stopped

@@ -3,10 +3,12 @@ import type { DriverLoad, DriverLoadReply } from "../core/page/protocol"
 import { fakeClock, type Emission, type PageScript } from "./library.testing"
 import type { LoadEnv } from "./load"
 import {
+  DID_NOT_LOAD,
   KEPT_BEFORE,
   LATER,
   NEXT,
   OWN_LOAD,
+  RESET,
   WENT_ON,
   answers,
   arrives,
@@ -47,6 +49,7 @@ const downloaded: Emission[] = [answers(took), fails(took)]
 
 const twoSteps: DriverLoad["steps"] = [step, step]
 const navigated: Partial<DriverLoadReply> = { outcome: "navigated", detail: WENT_ON, steps: [] }
+const didNotLoad: Partial<DriverLoadReply> = { outcome: "load_failed", detail: DID_NOT_LOAD, steps: [] }
 const result = (value: number) => ({ ok: true, kind: "evaluate", value }) as const
 
 /**
@@ -64,6 +67,7 @@ async function loadGoingOnAt(
   let began = 0
   const reply = await loadEmittingLater(
     (emitIn) => ({
+      events: OWN_LOAD,
       evaluating: (at) => (at === call ? [begun] : []),
       evaluate: (_expression, at) => {
         evaluations += 1
@@ -173,15 +177,14 @@ describe("a navigation that is under way as the loader looks", () => {
     expect(reply).toMatchObject({ outcome: "loaded", steps: [result(7)] })
   })
 
-  test("is navigated, not failed, when its request fails while it is waited for as the page is ready", async () => {
-    const failing = navigation(NEXT, { error: "net::ERR_EMPTY_RESPONSE" })
+  test("is a failed load, and not warmed up, when its request fails as it is waited for as the page is ready", async () => {
     const { reply, evaluations, elapsed } = await loadEndingLater(
       { events: OWN_LOAD, afterLoad: [asks(failing)] },
       [fails(failing)],
-      { steps: [step] },
+      { warm_up: true, steps: [step] },
     )
     expect(elapsed).toBeGreaterThanOrEqual(ENDS_IN_MS - MARGIN_MS)
-    expect(reply).toMatchObject(navigated)
+    expect(reply).toMatchObject({ ...didNotLoad, ready: { warmed: false } })
     expect(evaluations).toBe(0)
   })
 
@@ -214,6 +217,8 @@ describe("a navigation that is under way as the loader looks", () => {
     expect(evaluations).toBe(0)
   })
 
+  /** A navigation that fails with no document, one whose document is cut short, and one the page takes back. */
+  const failing = navigation(NEXT, { error: RESET })
   const cut = navigation(NEXT, { error: "net::ERR_CONTENT_LENGTH_MISMATCH" })
   const back = navigation(LATER, { error: "net::ERR_ABORTED" })
 
@@ -238,14 +243,16 @@ describe("a navigation that is under way as the loader looks", () => {
     expect(evaluations).toBe(0)
   })
 
-  test("is navigated, not failed, when it stays at the error page of one that fails meanwhile", async () => {
-    const failing = navigation(NEXT, { error: "net::ERR_EMPTY_RESPONSE" })
+  test.each<[string, Emission[]]>([
+    ["has loaded", [fails(failing), loaded, fails(back)]],
+    ["has not loaded yet", [fails(failing), fails(back)]],
+  ])("is a failed load when it stays where one failed meanwhile, whose error page %s", async (_how, later) => {
     const { reply, evaluations } = await loadEndingLater(
       { events: OWN_LOAD, afterLoad: [asks(failing), asks(back)] },
-      [fails(failing), loaded, fails(back)],
+      later,
       { steps: [step] },
     )
-    expect(reply).toMatchObject(navigated)
+    expect(reply).toMatchObject(didNotLoad)
     expect(evaluations).toBe(0)
   })
 
@@ -286,6 +293,18 @@ describe("a navigation that is under way as the loader looks", () => {
     expect(elapsed).toBeGreaterThanOrEqual(ENDS_IN_MS - MARGIN_MS)
     expect(reply).toMatchObject(navigated)
     expect(evaluations).toBe(1)
+  })
+
+  test("is a failed load, with no later step, when its request fails as a step is to start", async () => {
+    const { reply, evaluations, elapsed } = await loadGoingOnAt(0, asks(failing), [fails(failing)])
+    expect(elapsed).toBeGreaterThanOrEqual(ENDS_IN_MS - MARGIN_MS)
+    expect(reply).toMatchObject(didNotLoad)
+    expect(evaluations).toBe(1)
+  })
+
+  test("is a failed load when its request fails once the last step has ended", async () => {
+    const { reply } = await loadGoingOnAt(1, asks(failing), [fails(failing)])
+    expect(reply).toMatchObject(didNotLoad)
   })
 
   test("is navigated once the page has been on its way for the page's time as a step is to start", async () => {
