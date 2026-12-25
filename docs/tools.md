@@ -187,18 +187,21 @@ browser is then left with its own error page, or with a document cut short,
 and no check reads either. The load is `load_failed` when the navigation has
 failed by the time the check would start to read the page, and the check
 waits no longer for the page to load, or for the selector of `wait_for`, once
-the browser has told of the failure. `detail` and the `page_failed` finding
-say how that failed and where: "The page went on to an address that did not
-load:", the browser's error, and the address. The load is not in
-`redirected`, and `errors` and `requests` hold what the page printed and
-asked for until it went.
+the browser has told of the failure. It is `load_failed` as well when the
+page goes there while it is read, as a scroll, a focus or a timer can send
+it, and the navigation fails with no document: an address that brings no
+document is reported the same whenever the page goes there. `detail` and the
+`page_failed` finding say how that failed and where: "The page went on to an
+address that did not load:", the browser's error, and the address. The load
+is not in `redirected`, and `errors` and `requests` hold what the page
+printed and asked for until it went.
 
 A page can also go on to another document while it is read: the check
 scrolls a page down and back before it reads it, and its checks take a
 moment. Nothing is read from a page once such a navigation has started, so
 the load is `navigated` when its page goes on to another document from the
-moment it is ready until the last check has read it. A navigation that has
-failed by the time the page is ready makes the load `load_failed`, as above.
+moment it is ready until the last check has read it. A navigation that fails
+with no document, then or before, makes the load `load_failed`, as above.
 `detail` has the address the page went to, cut when it is long, or says that
 the page loaded its own address again, and the load is not in `redirected`.
 `errors`, `requests` and `blocked` hold what the page printed, asked for and
@@ -207,13 +210,14 @@ A navigation that ends with no other document does not count: one the page
 took back, a download, a response with no content. Neither does a change of
 address by the history API or a fragment, which loads no document. While a
 navigation is under way the check cannot tell how it will end, so it waits:
-the page is read once the navigation has ended with no other document, and
-the load is `navigated` once the other document has arrived or the
-navigation has failed. It waits no longer than 30 seconds in all for the
-navigations of a load, the time a page has to be ready: a page that starts
-for an address that is never answered is `navigated` then, and the pages
-after it in the call are still read. The call's own time ends the wait as it
-ends every load. To check the page it went to, ask for that address.
+the page is read once the navigation has ended with no other document, the
+load is `navigated` once the other document has arrived, also when its body
+then breaks off, and `load_failed` once the navigation has failed with no
+document. It waits no longer than 30 seconds in all for the navigations of a
+load, the time a page has to be ready: a page that starts for an address
+that is never answered is `navigated` then, and the pages after it in the
+call are still read. The call's own time ends the wait as it ends every
+load. To check the page it went to, ask for that address.
 Where the page goes there by itself, by a timer or a `meta` refresh, a
 `wait_for` with a selector of that page works too: the check waits for the
 selector, and reads the page that holds it. A page that goes on only when it
