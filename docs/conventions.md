@@ -988,10 +988,10 @@ that.
   document, or with a document cut short that never loads, and a check that
   read either would report its faults as the page's. The load is
   `load_failed`, as when that address is asked for, when the navigation's
-  request has failed by the time the loader would start to read the page: no
-  step runs, and the entry names the error, the address that failed, and the
-  address of the navigation's first request when a redirect led from it to
-  another. The error comes first, so that a long address does not push it
+  request has failed by the time the page is ready: no step runs, and the
+  entry names the error, the address that failed, and the address of the
+  navigation's first request when a redirect led from it to another. The
+  error comes first, so that a long address does not push it
   out of an excerpt. A request the page or the browser cancelled is no
   failure: that navigation went nowhere. The failure is said before a
   selector that did not appear and before a page that was not ready in time,
@@ -999,11 +999,11 @@ that.
   the browser has told of the failure, as for a page whose own document
   failed. What the page printed and asked for until the navigation started is
   still reported, as for a page that goes on while it is read, and the load
-  is not listed among those that ended at another address. A navigation that
-  starts once the loader reads the page, or has neither loaded nor failed by
-  then, makes the load `navigated` whatever becomes of it: learning how it
-  ends would take a wait, and the verdict would depend on how fast an address
-  fails.
+  is not listed among those that ended at another address. A navigation
+  whose request fails only after that makes the load `navigated`, like one
+  whose document arrives then (see the next rule), also where the loader was
+  waiting for it to end: the page left once it was ready, which is what that
+  entry says, and a call for the address in it says how the address fails.
 - **A page that goes on to another document while it is read is not read.**
   The loader reads a page from its warm-up scroll until the last step of the
   load has ended, and a page can start for another document in that time: by
@@ -1013,48 +1013,56 @@ that.
   when it is there, and the steps after it read a document nobody waited
   for, so the report holds the findings of two pages and differs from one
   call to the next. The load is `navigated`, with the address it went to,
-  when a navigation of the main frame to another document is under way as
-  the first step is to start, its request not having failed, when one starts
-  before the last step has ended, or when another document has loaded since
-  the warm-up began, and no step's result is kept. A navigation counts from
-  the start of its request,
-  which the browser reports before anything else of it, and the page is on
-  its way until the document it goes to has loaded: counting from the moment
-  the other document is there would wait for that document, and the verdict
-  would depend on which of the browser's messages arrives first. A page that
-  loads its own address again counts as well, since another document takes
-  the place of the one that was read. A navigation that has ended with no
-  other document by the time the loader looks went nowhere and does not
-  count: the page took it back before its document arrived, or it was a
-  download or a response with no content. While it is under way the loader
-  cannot tell it from any other, so it counts until then. The loader looks
-  as each step is to start and when the last has ended. While a step runs,
-  the browser holds what the step asks of the page for as long as a
-  navigation is under way, and gives it once the navigation has ended: the
-  loader waits with it, so a page that starts a download at the key press of
-  the focus check is read. It leaves the step, and the load is `navigated`,
-  as soon as the other document has arrived or the navigation's request has
-  failed, since the page can take nothing back then and no result of the
-  step would be kept. It leaves the step too once the page has been on its
-  way, while its steps ran, for as long in all as a page has to be ready:
-  with no such bound, an address that was never answered held a step for the
+  when a navigation of the main frame takes the page to another document
+  from the moment the page is ready until its last step has ended, and no
+  step's result is kept. The page has gone once the other document has
+  arrived or the navigation's request has failed, since it can take nothing
+  back then. A page that loads its own address again counts as well, since
+  another document takes the place of the one that was read. A navigation
+  that ends with no other document went nowhere and does not count: the page
+  took it back before its document arrived, or it was a download or a
+  response with no content. A navigation is under way from the start of its
+  request, which the browser reports before anything else of it, and while
+  it is the loader cannot tell which of these it will be. So it waits for
+  the navigation to end, and starts no step meanwhile. It waits as it looks,
+  which is when the page is ready, as each step is to start and when the
+  last has ended, and it waits with a step that is running, since the
+  browser holds what a step asks of the page for as long as a navigation is
+  under way. Ending the load as soon as a navigation was seen under way made
+  the verdict depend on how fast an address answers: a page that started a
+  download while it was read was read when the answer came at once, and was
+  `navigated`, with an entry that said it had gone on to the download's
+  address, when the answer took 300 ms. A page that is on its way when it is
+  ready is warmed up once its navigation has ended with no other document,
+  with the time it had left when it was ready, so that its report depends
+  neither on when the navigation started nor on how long it took. A page
+  that does go on is `navigated` when its other document arrives, which
+  takes as long as that address takes to answer. The loader waits no longer
+  than a page has to be ready: once the page has been on its way for that
+  long in all since it was ready, and is then, the load is `navigated`. With
+  no such bound, an address that was never answered held a step for the
   call's whole time, and the loads after it were not reached. The time counts
   only while a navigation is under way, so one that ends with no other
   document costs what it took, however late in the load it starts, and the
   verdict does not depend on how long the page took to be ready. It is one
-  sum for the load, so a page that keeps starting for an address that does
-  not answer is left as well. A shorter bound of the loader's own would make
-  a page `navigated` whose download takes its server that long to answer. A
-  change of
-  address by the history API or a fragment loads no document and is no such
-  navigation. What the page printed and asked for until the navigation
-  started is still reported, with the hosts the rule had stopped by then,
-  and what the other document did is not: how much of that arrives before
-  the load ends differs from call to call. With several navigations in a
-  row, the first is the one that counts. The address is that of its first
+  sum for the load, whether the loader waits as it looks or with a step, so
+  a page that keeps starting for an address that does not answer is left as
+  well. A shorter bound of the loader's own would make a page `navigated`
+  whose download takes its server that long to answer. The call's time ends
+  a wait too. The load is then `time_limit` where the loader waited for a
+  page that was ready and not yet read, as for any load whose call ran out
+  of time before its steps, and `navigated` where it waited as a step was to
+  start or once the last had ended, since the page was on its way while it
+  was read. A change of address by the history API or a fragment loads no
+  document and is no such navigation. What the page printed and asked for
+  until the navigation started is still reported, with the hosts the rule
+  had stopped by then, and what the other document did is not: how much of
+  that arrives before the load ends differs from call to call. With several
+  navigations in a row, the first is the one that counts. The address is
+  that of its first
   request, the one known when it starts, and the load is not listed among
   those that ended at another address. A navigation whose document has
-  loaded before the loader reads the page is followed as above. One that
+  loaded by the time the page is ready is followed as above. One that
   happens while the selector of `wait_for` is awaited is followed too, and
   the loader then waits for the network of the document that holds the
   selector to be quiet, as it did for the first one. A page that goes on
@@ -1590,7 +1598,7 @@ Limits:
 - **A page has 30 seconds to be ready and a call 300 seconds.** A page that
   is not ready is `load_failed`, and a load the call did not reach is
   `not_run` with `time_limit`: a hung page neither holds a harness nor hides
-  the pages after it. The navigations a page starts while its steps run are
+  the pages after it. From the moment a page is ready, its navigations are
   waited for no longer than 30 seconds in all either.
 - **A screenshot is at most 16,384 pixels high.** A taller page is cut there
   and the result says so, which keeps every screenshot an image the image

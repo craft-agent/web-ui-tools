@@ -7,6 +7,7 @@ import {
   arrives,
   asks,
   emitAll,
+  ends,
   fails,
   loaded,
   moveTo,
@@ -114,6 +115,17 @@ describe("a wait for a navigation the page can no longer take back", () => {
     page.emit(answers(request))
     expect(await settled(wait)).toBe(false)
     page.emit(arrives(NEXT))
+    expect(await settled(wait)).toBe(true)
+    expect(await wait).toBe(watch.navigations[0]!)
+  })
+
+  test("settles once its document has loaded, also when the browser told of no arrival", async () => {
+    const { page, watch } = await watched()
+    const request = navigation(NEXT)
+    const wait = watch.onceArrived(0)
+    emitAll(page, [asks(request), ends(request)])
+    expect(await settled(wait)).toBe(false)
+    page.emit(loaded)
     expect(await settled(wait)).toBe(true)
     expect(await wait).toBe(watch.navigations[0]!)
   })

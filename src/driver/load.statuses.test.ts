@@ -38,15 +38,8 @@ describe("the statuses of the documents a page went on to", () => {
   })
 
   test("leave out the load's own, which is its status", async () => {
-    const request = navigation(URL)
-    const response = fakeResponse(URL, 404, request)
-    const { reply } = await load({
-      events: [
-        { event: "request", payload: request },
-        { event: "response", payload: response },
-      ],
-      response,
-    })
+    const response = fakeResponse(URL, 404, fakeRequest(URL, { navigation: true }))
+    const { reply } = await load({ events: answered(URL, 404), response })
     expect(reply).toMatchObject({ status: 404, went_on_statuses: [] })
   })
 

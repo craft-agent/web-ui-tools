@@ -3,7 +3,9 @@ import { CHILD_FRAME, fakeClock, type Emission, type PageScript } from "./librar
 import {
   KEPT_BEFORE,
   NEXT,
+  SHORT_PAGE_TIME,
   WENT_ON,
+  arrivesThere,
   begins,
   finishes,
   keptOf,
@@ -18,9 +20,16 @@ import {
 } from "./navigation.testing"
 import { PAGE_URL as URL } from "./request.testing"
 
+/** A navigation to `NEXT` whose document arrives. */
+const goesThere: Emission[] = [begins, ...arrivesThere]
+
 describe("a page that goes on while it is read", () => {
   test("is navigated when it is on its way as its first step is to start: no step runs, and its own status stays", async () => {
-    const { reply, page } = await load({ afterLoad: [begins], urlAfterLoad: `${URL}pushed` }, { steps: [step, step] })
+    const { reply, page } = await load(
+      { afterLoad: [begins], urlAfterLoad: `${URL}pushed` },
+      { steps: [step, step] },
+      SHORT_PAGE_TIME,
+    )
     expect(reply).toMatchObject({
       outcome: "navigated",
       detail: WENT_ON,
@@ -33,14 +42,14 @@ describe("a page that goes on while it is read", () => {
   })
 
   test("is not warmed up then", async () => {
-    const { reply, page } = await load({ afterLoad: [begins] }, { warm_up: true })
+    const { reply, page } = await load({ afterLoad: [begins] }, { warm_up: true }, SHORT_PAGE_TIME)
     expect(reply).toMatchObject({ outcome: "navigated", ready: { selector: null, quiet: true, warmed: false } })
     expect(page.evaluated).toEqual([])
   })
 
   test("is navigated when it went on during the warm-up: no step runs", async () => {
     const { reply, page } = await load(
-      { evaluating: (call) => (call === 0 ? [begins] : []), evaluate: () => 1 },
+      { evaluating: (call) => (call === 0 ? goesThere : []), evaluate: () => 1 },
       { warm_up: true, steps: [step] },
     )
     expect(reply).toMatchObject({ outcome: "navigated", detail: WENT_ON, steps: [] })
@@ -49,7 +58,7 @@ describe("a page that goes on while it is read", () => {
 
   test("is navigated when it went on while a step ran: no later step runs and no step's result is kept", async () => {
     const { reply, page } = await load(
-      { evaluating: (call) => (call === 0 ? [begins] : []), evaluate: () => 1 },
+      { evaluating: (call) => (call === 0 ? goesThere : []), evaluate: () => 1 },
       { steps: [step, step] },
     )
     expect(reply).toMatchObject({ outcome: "navigated", detail: WENT_ON, steps: [] })
@@ -58,7 +67,7 @@ describe("a page that goes on while it is read", () => {
 
   test("is navigated when it went on during its last step", async () => {
     const { reply } = await load(
-      { evaluating: (call) => (call === 1 ? [begins] : []), evaluate: () => 1 },
+      { evaluating: (call) => (call === 1 ? goesThere : []), evaluate: () => 1 },
       { steps: [step, step] },
     )
     expect(reply).toMatchObject({ outcome: "navigated", steps: [] })
@@ -106,12 +115,12 @@ describe("a page that goes on while it is read", () => {
   })
 
   test("is still on its way after a document with no request loaded", async () => {
-    const { reply } = await load({ afterLoad: [begins, loaded] })
+    const { reply } = await load({ afterLoad: [begins, loaded] }, {}, SHORT_PAGE_TIME)
     expect(reply).toMatchObject({ outcome: "navigated", detail: WENT_ON })
   })
 
   test("says that it loaded its address again when that is where it went", async () => {
-    const { reply } = await load({ afterLoad: [starts(URL)] })
+    const { reply } = await load({ afterLoad: [starts(URL)] }, {}, SHORT_PAGE_TIME)
     expect(reply).toMatchObject({
       outcome: "navigated",
       detail: "The page loaded its address again while it was read.",
@@ -123,12 +132,12 @@ describe("a page that goes on while it is read", () => {
       event: "request",
       payload: navigation("http://localhost:3000/there", { from: next }),
     }
-    const { reply } = await load({ afterLoad: [begins, finishes, redirected] })
+    const { reply } = await load({ afterLoad: [begins, finishes, redirected] }, {}, SHORT_PAGE_TIME)
     expect(reply).toMatchObject({ outcome: "navigated", detail: WENT_ON })
   })
 
   test("is on its way until the document it goes to has loaded", async () => {
-    const { reply } = await load({ afterLoad: [begins, finishes] })
+    const { reply } = await load({ afterLoad: [begins, finishes] }, {}, SHORT_PAGE_TIME)
     expect(reply.outcome).toBe("navigated")
   })
 
@@ -154,13 +163,14 @@ describe("a page that goes on while it is read", () => {
     expect(reply.steps).toEqual([{ ok: true, kind: "evaluate", value: 7 }])
   })
 
-  test.each<[string, Emission[]]>([
-    ["is still on its way", []],
-    ["has arrived", [finishes, loaded]],
-  ])("names it and keeps what was shown until it started, when the first navigation %s", async (_, rest) => {
+  test.each<[string, Emission[], Parameters<typeof load>[2]]>([
+    ["is still on its way", [], SHORT_PAGE_TIME],
+    ["has arrived", [finishes, loaded], {}],
+  ])("names it and keeps what was shown until it started, when the first navigation %s", async (_, rest, env) => {
     const { reply } = await load(
       { evaluating: () => [...shows("before"), begins, ...rest, ...shows("after")], evaluate: () => 1 },
       { steps: [step] },
+      env,
     )
     expect(reply).toMatchObject({ outcome: "navigated", detail: WENT_ON })
     expect(keptOf(reply)).toEqual(KEPT_BEFORE)

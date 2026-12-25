@@ -296,7 +296,15 @@ export async function checkPages(dir, origin, lazyRequests) {
   const went = await reportOf(
     dir,
     origin,
-    ["went-scroll", "went-focus", "went-again", "went-back", "went-download"],
+    [
+      "went-scroll",
+      "went-focus",
+      "went-again",
+      "went-back",
+      "went-download",
+      "went-late-download",
+      "went-ready-download",
+    ],
     [DESKTOP],
   )
   const notRunOf = (page) => went.not_run.filter((entry) => entry.page === page)
@@ -348,6 +356,22 @@ export async function checkPages(dir, origin, lazyRequests) {
       has(downloaded, "image-alt", ({ selector }) => selector === "#going-bare") &&
       has(downloaded, "console_error", ({ excerpt }) => excerpt === SAID_BEFORE_GOING),
     JSON.stringify({ entries: notRunOf("went-download"), findings: downloaded }),
+  )
+  const downloadedLate = findingsOf(went, "went-late-download")
+  check(
+    "a page that starts at its first scroll a download that is answered once its warm-up has ended is read as it was served",
+    notRunOf("went-late-download").length === 0 &&
+      has(downloadedLate, "image-alt", ({ selector }) => selector === "#going-bare") &&
+      has(downloadedLate, "console_error", ({ excerpt }) => excerpt === SAID_BEFORE_GOING),
+    JSON.stringify({ entries: notRunOf("went-late-download"), findings: downloadedLate }),
+  )
+  const downloadedOnceReady = findingsOf(went, "went-ready-download")
+  check(
+    "a page whose download is still under way when its wait for quiet has run out is read as it was served once the download is answered",
+    notRunOf("went-ready-download").length === 0 &&
+      has(downloadedOnceReady, "image-alt", ({ selector }) => selector === "#going-bare") &&
+      has(downloadedOnceReady, "console_error", ({ excerpt }) => excerpt === SAID_BEFORE_GOING),
+    JSON.stringify({ entries: notRunOf("went-ready-download"), findings: downloadedOnceReady }),
   )
   check(
     "a page that went on while it was read is in not_run, not in redirected",
