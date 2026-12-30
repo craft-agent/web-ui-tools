@@ -37,6 +37,6 @@ export const PROJECT = {
     ocr_program: { type: "paths", max: 1 },
     ocr_languages: { type: "list", max: MAX_OCR_LANGUAGES },
   } as Readonly<Record<string, OptionSpec>>,
-  /** The environment variables the tools read besides the settings, which Codex forwards to the server after them. */
+  /** The environment variables the tools read besides the settings, which Codex forwards to the server after them. One that holds a credential is also in the Hermes plugin's `SECRET_VARIABLES`. */
   toolVariables: ["XDG_STATE_HOME", "TESSDATA_PREFIX"] as readonly string[],
 } as const
